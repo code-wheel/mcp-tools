@@ -44,51 +44,6 @@ AI calls: mcp_redirect_create(
 )
 ```
 
-### Create a Temporary Redirect
-
-```
-User: "Create a temporary redirect from /maintenance to /under-construction"
-
-AI calls: mcp_redirect_create(
-  source: "maintenance",
-  destination: "/under-construction",
-  status_code: 302
-)
-```
-
-### Redirect to External URL
-
-```
-User: "Redirect /partner to our partner site"
-
-AI calls: mcp_redirect_create(
-  source: "partner",
-  destination: "https://partner-site.com",
-  status_code: 301
-)
-```
-
-### Find Existing Redirect
-
-```
-User: "Check if there's already a redirect for /old-blog"
-
-AI calls: mcp_redirect_find(
-  source: "old-blog"
-)
-```
-
-### Update a Redirect
-
-```
-User: "Change redirect 123 to point to /updated-page instead"
-
-AI calls: mcp_redirect_update(
-  id: 123,
-  destination: "/updated-page"
-)
-```
-
 ### Bulk Import Redirects
 
 ```
@@ -111,19 +66,6 @@ User: "Show me all redirects"
 AI calls: mcp_redirect_list(
   limit: 50,
   offset: 0
-)
-```
-
-### Language-Specific Redirect
-
-```
-User: "Create a redirect for the German version of the old about page"
-
-AI calls: mcp_redirect_create(
-  source: "ueber-uns-alt",
-  destination: "/de/ueber-uns",
-  status_code: 301,
-  language: "de"
 )
 ```
 
@@ -154,11 +96,3 @@ Each redirect contains:
 - **Validation:** Source and destination paths validated before save
 - **Access control:** Write operations require appropriate permissions
 - **Audit logging:** All redirect operations are logged
-
-## Common Use Cases
-
-1. **Site migrations:** Redirect old URLs to new structure
-2. **SEO cleanup:** Fix broken links and consolidate duplicate content
-3. **Marketing campaigns:** Create vanity URLs that redirect to campaign pages
-4. **Content reorganization:** Maintain links when moving content
-5. **Domain changes:** Redirect from old domain patterns to new ones

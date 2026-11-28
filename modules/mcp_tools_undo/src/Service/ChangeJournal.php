@@ -55,6 +55,31 @@ class ChangeJournal {
   }
 
   /**
+   * The revision that was live before this save made a new one live.
+   *
+   * @return string|null
+   *   Its ID, or NULL when there was none before.
+   */
+  private function liveBefore(ContentEntityInterface $entity): ?string {
+    $type = $entity->getEntityType();
+    $default = $type->getRevisionMetadataKey('revision_default');
+    $revision = $type->getKey('revision');
+    if (!$default || !$revision) {
+      return NULL;
+    }
+    $found = $this->entityTypeManager->getStorage($type->id())->getQuery()
+      ->accessCheck(FALSE)
+      ->allRevisions()
+      ->condition($type->getKey('id'), $entity->id())
+      ->condition($default, 1)
+      ->condition($revision, $entity->getRevisionId(), '<')
+      ->sort($revision, 'DESC')
+      ->range(0, 1)
+      ->execute();
+    return $found === [] ? NULL : (string) array_key_first($found);
+  }
+
+  /**
    * A content entity the call changed.
    */
   public function entityChanged(ContentEntityInterface $entity): void {
@@ -72,13 +97,59 @@ class ChangeJournal {
       'label' => (string) $original->label(),
       'after' => self::stamp($entity),
     ];
-    // A save without a new revision changed the revision in place: only the
-    // values before can put it back.
-    if ($revisionable && (string) $original->getRevisionId() !== (string) $entity->getRevisionId()) {
+    // The language the save was made in: each has its own versions.
+    $change['langcode'] = $entity->language()->getId();
+    // The revision the change was made on. For a draft that waits that is
+    // the draft, not what is live ("the original"): with the live one as
+    // "before", an undo put a new live revision over the whole draft.
+    $loaded = $revisionable ? (string) $entity->getLoadedRevisionId() : '';
+    if ($loaded !== '' && $loaded !== (string) $entity->getRevisionId()) {
+      $change['revision_before'] = $loaded;
+      // Made from a draft that waited, and live now: what was live before
+      // has to come back too, or the undo leaves the published draft live.
+      // Asked of the storage: Drupal 11 gives the draft as "the original"
+      // of such a save, Drupal 10 what was live.
+      if ($entity instanceof RevisionableInterface && $entity->isDefaultRevision()) {
+        $live = $this->liveBefore($entity);
+        if ($live !== NULL && $live !== $loaded) {
+          $change['live_before'] = $live;
+        }
+      }
+    }
+    elseif ($revisionable && (string) $original->getRevisionId() !== (string) $entity->getRevisionId()) {
       $change['revision_before'] = (string) $original->getRevisionId();
     }
     else {
-      $change['values_before'] = $original->toArray();
+      // A save without a new revision changed the revision in place: only
+      // the values before can put it back. toArray() is one language, the
+      // source one: the others the save changed, added or took away are
+      // kept beside it (a French change was "undone" with nothing put
+      // back).
+      $source = $original->getUntranslated();
+      $change['values_before'] = $source->toArray();
+      $own = $source->language()->getId();
+      $now = $entity->getTranslationLanguages();
+      foreach (array_keys($original->getTranslationLanguages()) as $langcode) {
+        if ($langcode === $own) {
+          continue;
+        }
+        $before = [];
+        foreach ($original->getTranslation($langcode)->getTranslatableFields() as $name => $items) {
+          $before[$name] = $items->getValue();
+        }
+        if (!isset($now[$langcode])) {
+          $change['translations_before'][$langcode] = $before;
+          continue;
+        }
+        $after = [];
+        foreach ($entity->getTranslation($langcode)->getTranslatableFields() as $name => $items) {
+          $after[$name] = $items->getValue();
+        }
+        if ($before != $after) {
+          $change['translations_before'][$langcode] = $before;
+        }
+      }
+      $change['translations_added'] = array_values(array_diff(array_keys($now), array_keys($original->getTranslationLanguages())));
     }
     $this->add($change);
   }
@@ -93,8 +164,32 @@ class ChangeJournal {
       'entity_type' => $entity->getEntityTypeId(),
       'id' => (string) $entity->id(),
       'label' => (string) $entity->label(),
-      'values_before' => $entity->toArray(),
+      'values_before' => $entity->getUntranslated()->toArray(),
+      // toArray() is one language: the others came back missing.
+      'translations_before' => self::otherLanguages($entity),
     ]);
+  }
+
+  /**
+   * The translatable values of every language but the entity's own.
+   *
+   * @return array<string, array>
+   *   Field values by language code.
+   */
+  private static function otherLanguages(ContentEntityInterface $entity): array {
+    $entity = $entity->getUntranslated();
+    $own = $entity->language()->getId();
+    $others = [];
+    foreach (array_keys($entity->getTranslationLanguages()) as $langcode) {
+      if ($langcode === $own) {
+        continue;
+      }
+      $translation = $entity->getTranslation($langcode);
+      foreach ($translation->getTranslatableFields() as $name => $items) {
+        $others[$langcode][$name] = $items->getValue();
+      }
+    }
+    return $others;
   }
 
   /**

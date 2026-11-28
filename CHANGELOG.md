@@ -4,6 +4,469 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta33] - 2026-11-28
+
+### Security
+
+- **An author who may only make drafts could publish an edit through
+  the tools.** With a workflow, an edit of published content keeps its
+  state, and keeping "published" is a transition the author may not use.
+  Content Moderation says so when the content is validated, but the
+  tools' check before a save left out what the unchanged content fails
+  too, and it fails the same way. The edit went live with no review
+  (`mcp_update_content`, `mcp_content_edit_text`, the batch update, the
+  translation update). Now an edit becomes a draft where the user may
+  not keep the state, as on Drupal's own form, and the answer says it
+  waits; a save in a tool call that keeps a state the user may not use
+  is refused. This was in earlier releases too. No report of use is
+  known.
+- **The revision tools showed content a user may not see.** Drupal
+  gives "view all revisions" on the permission alone, and shows a
+  revision's content only to a user who may see it. The list gave every
+  revision's title and the compare gave field text on the permission
+  alone: a user with "view article revisions" read the drafts of an
+  unpublished page of someone else. The list now leaves out the titles
+  of revisions the user may not see, and the compare needs "view
+  revision" on both. No report of use is known.
+- **A page on another port of the site's host passed the Origin check.**
+  With no Origin list set, the HTTP endpoint took an Origin as this site
+  when its host matched, whatever its port, and a browser sends a site's
+  cookies to every port of it. The port counts now; the scheme does not,
+  so a site behind a TLS proxy Drupal is not told of keeps working. The
+  same check guards MCP Server's endpoint with `mcp_tools_policy`. No
+  report of use is known.
+- **The JSON:API tools let a caller say who made a revision, and when.**
+  `revision_user` and `revision_created` could be given as fields, so a
+  revision of a term, a media item or a block was credited to another
+  user and dated back (a node keeps them from everyone). The audit log
+  still named the real user. They are refused now: the site sets them.
+  No report of use is known.
+- **The translate tools read and translated content a translator may
+  not see.** They asked for the translate permission only. A translator
+  read the text of an unpublished page of someone else, and could make a
+  published translation of it. To read an item for translating, or to
+  make a translation of it, the translator now has to be able to see it,
+  as on Drupal's own translation pages. No report of use is known.
+- **The remote file tools refused fewer inner addresses than they
+  should.** The check knew the private and loopback blocks. It did not
+  know the shared address space 100.64.0.0/10, where one cloud keeps its
+  metadata service (100.100.100.200), nor the benchmarking, documentation
+  and multicast blocks. A fetch to such an address was made; its answer
+  was saved only if it was an image or a file of an allowed type. All of
+  RFC 6890's special blocks are refused now.
+  No report of use is known.
+
+### Changed
+
+- **Ready for what Drupal 11.5 deprecates and Drupal 13 removes.** The
+  hooks are classes (`src/Hook`), with `#[LegacyHook]` functions for
+  Drupal 10: code in a .module file is deprecated from 11.5. The security
+  update check asks the update manager where it can (update_get_available()
+  and update_calculate_project_data() go in 13). Every browser test runs
+  in its own process, which Drupal 12 requires. Drupal13ReadyTest holds
+  the first and the last. Found in the Drupal 12.0.0-rc1 trial.
+- **Simple OAuth 6.1.5:** the OAuth login reads the token's client through
+  getClient(), as getConsumer() is deprecated there.
+
+- **Shorter search results.** Each match gives the tool's first sentence
+  and the sentences that name its inputs or other tools; the structured
+  content and `mcp_tools_get_tool_info` keep the whole description. With
+  gpt-oss:20b, 13 to 18% fewer prompt tokens on our 12 plain tasks, the
+  same tasks done; on 12 harder tasks within the runs' own spread.
+
+### Fixed
+
+- **An undo of a call that published a draft left it published.** The
+  journal named the draft as what came before, and the undo made a new
+  draft of it, so what the call published stayed live, and the undo said
+  "Undone". Now what was live before is live again, and the draft waits
+  again on top of it. This came in with beta33's undo of drafts; it was
+  never released.
+- **Another module's tools that pass entities could not be used through
+  the server.** Tool Belt's tools give an entity from call to call. With
+  `--all-tools` the server told a client to "pass an ID or a handle
+  token" for such an input, and took neither ("This input must be an
+  entity"); an entity that a tool returned came back as its PHP class
+  name. About a third of Tool Belt's tools were out of reach. An entity
+  now goes out as Tool API's handle, with a line on what it stands for,
+  and a handle given back is the entity again. An ID or a handle nobody
+  gave is refused with the way on; an empty optional one is not given.
+  Seen with Tool Belt 1.0.0-alpha7 behind the server, before and after;
+  tool_layout_builder 1.0.0-beta5 works through it too.
+- **A null for an optional input was refused.** Clients written in
+  typed languages send every field of a call, with null for the ones
+  left out, and models do it too. The server answered "limit: The data
+  (null) must match the type: integer". A null for an optional input now
+  means it was not given, as in Tool API's own schema. A null for a
+  required input is still refused.
+- **An import run again wrote past a draft that waited.** A second run
+  of an import updates what the first run made. Where an editor's draft
+  waited on such an item, the update of what is live was public at once
+  and the draft was left behind it. That row is now left as it is, with
+  the reason and the way on (publish the draft or take it back, or change
+  the draft); the other rows run. A plan (`dry_run`) says the same.
+- **Drupal 11.5: a body is not built on the deprecated summary type.**
+  11.5 moved `text_with_summary` to a core module of that name and left
+  a deprecated copy in the text module, which Drupal 12 removes. A new
+  content type's body, or a field asked for with a summary, was built on
+  that copy where the new module is not enabled: no schema for its
+  settings, and no field type after the move to 12. There it is a long
+  formatted text now, as on Drupal 12, and the answer says so. Found in a
+  first run of the whole suite on 11.5.0-beta1. On Drupal 12 the type is
+  a contrib module, `drupal/text_with_summary`: with it enabled, a field
+  asked for with a summary gets it (tested on 12.0.0-rc1).
+- **The scheduler tools refuse moderated content.** There the workflow's
+  state decides the status, so a date from Scheduler does nothing by
+  itself, and the tools' save made a new live revision over a draft that
+  waits. The answer names `mcp_moderation_set_state`.
+- **Undo takes back the one change, on a draft and in one language.**
+  For an edit of a draft that waits, the undo was refused ("changed
+  since"); for an edit of one language it put back the source language,
+  which had not changed; a deleted item came back with one language. It
+  now puts back the version the change was made on, in its language, and
+  a deleted item comes back with every language it had. A change saved
+  without a new revision (a term, a paragraph, a menu link) is undone in
+  the language it was made in, and a language version the call added is
+  taken away again.
+- **`openWorldHint` says what is known.** Every tool was announced as
+  working on the site alone. `mcp_fetch_remote_image` fetches from
+  outside and says so; a tool of another module gets no hint, since
+  nothing is known of it.
+- **A change made by a tool says who made it and when.** Most tools
+  made a new revision without the acting user and the time, so the
+  revision history showed the author and the date of the revision before.
+  One rule now stamps every new revision a tool call saves; what a caller
+  sets itself, and every save outside a tool call, is left alone.
+- **A long STDIO session no longer lives at the time it started.** Drupal
+  dates what is made and changed, and tells what has expired, by the
+  request time, and the server kept the one it started with: an hour in,
+  a new account was an hour old and an update was dated before the
+  content it changed. Nodes, media and terms had been given the clock one
+  service at a time. Each call now starts with the request time of now.
+- **`mcp_jsonapi_update_entity` keeps revisions and waiting drafts.** It
+  saved into what is live with no new revision: a change left no history
+  where the content type asks for one (Drupal's own JSON:API makes one),
+  and on moderated content with a waiting draft the change was public at
+  once. It now makes the revision the type asks for, stamped with the
+  user and the time, and edits the draft that waits.
+- **`mcp_batch_update_content` goes to the draft that waits.** On
+  moderated content with a waiting draft it edited what is live: the
+  change was public at once and the draft was left behind. The single
+  update was fixed for this in beta27; the batch was not. Each such item
+  is marked `draft`, and the answer says how to publish.
+- **Metatags can be set on an entity type without revisions, such as a
+  user.** The tool asked every content entity for a new revision and
+  failed with "does not support revisions", since the first release.
+- **A new layout section says what goes in it.** `mcp_layout_add_section`
+  gives its `regions` and says a field is a block too, with one of the
+  type's own (`field_block:node:<type>:<field>`). Two models made a
+  two-column section, put a block in it, and never the field they were
+  asked for.
+- **A new menu says how to show it.** `mcp_menus_create_menu` gives
+  `block_plugin_id` (`system_menu_block:<id>`), and placing the block of
+  a menu not made yet says to make the menu first. A model that tried the
+  block too early took it that custom menus have none.
+- **A view's block can be placed with what the answer says.**
+  `mcp_create_view`, `mcp_create_content_list_view` and
+  `mcp_add_view_display` give `block_plugin_id`; a model guessed
+  `view:...`. `mcp_place_block` names the block meant when an id is off
+  by its first part or lacks its display (`views_block:newest_recipes`). `mcp_create_view` takes `content_type` (a model that
+  took it made a list of every type) and the entity type as its base
+  table (`node` was refused); an unknown content type is refused.
+- **A field of cardinality 0 is refused** in `mcp_structure_add_field`
+  and `mcp_structure_scaffold_content_type` (before the type is made). It
+  took no value, and the first content was refused with "exactly 0
+  elements". The answer says 1 or more, or -1 for no limit.
+- **A menu link with `parent: 0` is refused.** 0 was taken as no parent:
+  the link went to the top and the answer said nothing.
+- **A view sort such as `created:DESC` or `title asc` is taken** as the
+  sort it names; the refusal of an unknown sort names all of them.
+- **The README's table of submodules gave five wrong counts.** The docs
+  check reads that table now.
+- **A waiting draft on a site with more languages is edited, not lost.**
+  An update with `language` edited what is live, so visitors saw the
+  change and the waiting draft was buried (a model gave "en" with its
+  edit). The tools also took the newest revision of all languages, which
+  can hold another language's draft: publishing or editing one language
+  could put another's draft live. Each language now has its own newest
+  version, and an edit is made as Drupal's own form makes it
+  (`createRevision()`). Status in a translation update on moderated
+  content is refused, as it is without a language.
+- **An edit of a waiting draft was refused on any content type that can
+  be translated:** "the content_moderation_state does not pass Drupal's
+  validation". The check before a save no longer validates Content
+  Moderation's own record; the state is checked on the content.
+- **A dry run of an import needs no yes.** The imports say they are
+  destructive, so with "Strong calls need a confirmation" on (the
+  default) a dry run was refused where nobody can be asked, and a client
+  that can ask asked about a preview. A dry run writes nothing; the
+  import itself still needs a yes. A tool says so with the new
+  `DryRunInterface`.
+- **A new translation of moderated content waits as a draft.**
+  `mcp_translate_content` made it in the state of its source, so with the
+  source published it went live at once, past the review the workflow is
+  for. It waits now, and the answer says how to publish it.
+- **A referenced clone is not live.** `mcp_entity_clone_with_refs` saved
+  the clones of referenced content with their source's status, so a
+  published page went live a second time under the same title. They are
+  unpublished now, as the clone itself.
+- **Webform's own check before a save.** `mcp_update_webform` and
+  `mcp_create_webform` checked only that an element has a type. They now
+  run Webform's elements validator, as its source editor does: names,
+  nesting, properties, and no element removed from a webform that has
+  results (their data would no longer show). The answer names Webform's
+  ways on.
+- **An alias pattern for a bundle that is not there is refused.**
+  `mcp_pathauto_create` and `mcp_pathauto_update` saved it, and it
+  matched nothing. The answer names the bundles there are.
+- **The clone tool says a clone is unpublished.** Its status text said
+  "unless the source was not"; a clone is always saved unpublished.
+- **Content by state on a big site.** `mcp_moderation_get_content_by_state`
+  put every id in the state into one query, past the database's limit
+  with tens of thousands of items (SQLite about 32,000 values). It goes
+  in parts now, counted whole, listed in id order.
+- **A write in a workspace says where it went.** With staging on (or a
+  person working in a core workspace), a write answered with the tool's
+  own words, which read as live, and `mcp_update_content` named the
+  staged title as the live one and pointed to moderation. Each write
+  there now says which workspace holds it and that a person publishes it
+  from there.
+- **Ready for Drupal AI 1.6 and 2.0.** The function calls give Drupal AI
+  its data type converter manager, which it warns about from 1.2.0 and
+  requires in 2.0.0. The bridge tests pass on Drupal AI 1.5.3 and
+  1.6.0-beta1 (Drupal 11), and on Drupal 12.0.0-rc1 with 1.6.0-beta1,
+  whose `field_validation` dependency needs the lenient plugin there too.
+- **The settings forms keep their services when Drupal caches them.**
+  The AI, JSON:API and remote settings forms held their services in
+  private readonly properties, which Drupal's serialization cannot put
+  back: a cached form (an AJAX button, a rebuild) had none. They are
+  protected now, as in core's forms.
+- **Each value of a list of formatted text gets a format the user may
+  use.** One value was moved to such a format; a list kept the formats it
+  was given (Drupal then refused the save) and plain strings in it got
+  none.
+- **The batch tools say when a workflow decides the status.** On
+  moderated content, `mcp_batch_publish`, and `status` in
+  `mcp_batch_update_content` and `mcp_batch_create_content`, were refused
+  as a permission ("no argument changes that"), or, with entity access
+  off, set and put back by Content Moderation while the answer said
+  published. The item is refused now with the reason and the way on,
+  `mcp_moderation_set_state`, as the content tools do.
+- **A new alias pattern is answered as Pathauto stored it.**
+  `mcp_pathauto_create` gave the pattern as sent; Pathauto trims it and
+  puts a slash in front.
+- **The two setup tools do what they are given, or say what they
+  cannot.** `mcp_structure_setup_taxonomy` left out a parent that is not
+  among its terms, and a term or a parent that failed, and said success.
+  A parent it does not know is refused before anything is made; a failure
+  is in the answer. `mcp_structure_scaffold_content_type` dropped a field
+  key it does not take (`settings`, `default_value`, a typo): refused now,
+  before anything is made, with the keys it takes.
+- **The config tools say what the site uses.** `mcp_tools_get_config_status`
+  answered "no changes", with success, when the comparison with the sync
+  directory failed: it fails now, with the reason. `mcp_tools_get_config`
+  gave the stored values without a word when settings.php (or a module)
+  sets another value: it names those keys in `overridden` now. Their
+  values are not given, as settings.php often holds secrets.
+- **A field name that is there already keeps its type.** One field name
+  is one storage per entity type, and the storage holds the type.
+  `mcp_structure_add_field` asked for another type, or a reference to
+  another kind of thing, on a second bundle added the field with the old
+  type and said nothing. It is refused now, with the type there is. A
+  reference given no target points where its storage points (it was set
+  for content).
+- **A type deleted with force takes its content, or is refused.**
+  `mcp_structure_delete_content_type` with `force` deleted the type alone
+  and said its content was deleted: the nodes stayed, of a type that was
+  gone. Now it deletes the content first, up to 200 items a call, each
+  one only with the user's delete access and counted against the write
+  limits; the type goes when none is left. `mcp_paragraphs_delete_type`
+  refuses a type that paragraphs use, with `force` too, as the form of
+  Paragraphs does: its paragraphs sit inside content.
+- **The permissions lists read "Array" for the text format permissions,**
+  with a PHP warning, on any site with text formats: core describes them
+  with a render array. `mcp_tools_get_permissions` and
+  `mcp_structure_get_role_permissions` give the words now.
+- **An API key sent as `Authorization: Bearer` works on a site with Simple
+  OAuth.** Simple OAuth took every Bearer request and refused our key as a
+  broken OAuth token (a 401), so the HTTP endpoint failed on any site with
+  it, as sites with MCP Server's OAuth or Agent Access have. The
+  `X-MCP-Api-Key` header was not affected.
+- A content list's block shows the number of items it was given
+  (`block_items`). It showed the page's 10.
+- `items_per_page: 0` shows all items, as the view tools say. A 0 was
+  taken as "not given", so the list showed 10.
+- A content list asked for as a block only no longer also gets a page at
+  `/<id>`. With neither a path nor a block, it still gets that page.
+- The Layout Builder tools say to turn Layout Builder on with
+  `mcp_layout_enable` when it is off, instead of "Display for node.page not
+  found". A content type that is not there gets the list of those that are.
+- A field block asked for by a wrong id, such as `field_code` or
+  `field_block:page:field_code`, gets the id it needs:
+  `field_block:node:page:field_code`.
+- Removing a placed block, a layout section or a layout block counts
+  against the delete limit, as other deletes do since beta31. It counted as
+  a plain write.
+- Content listed by moderation state says which languages are in that
+  state, and shows that translation's title. A French draft under an English
+  page that is live was listed with the English title and no word of the
+  language.
+- Uninstalling MCP Tools removes the list of accounts a connection made
+  and the rate limit counters. They stayed in the database.
+
+### Added
+
+- **Clients nobody registered can log in (experimental, off by
+  default):** `mcp_tools_oauth` takes a client by its client ID metadata
+  document, the way MCP 2026-07-28 names in place of dynamic client
+  registration. Simple OAuth has neither, so every client was made by
+  hand. The site names the hosts it takes documents from and the scopes
+  such a client may ask for; with neither, nothing is taken. The fetch
+  goes only to a public address, follows no redirect and reads 5
+  kilobytes at most; only public clients with PKCE and https or localhost
+  redirect addresses are taken; the consent page shows where the client
+  is from and where the login goes. The module's README says what turning
+  it on opens. Needs Simple OAuth 6.
+- **Language versions of terms, menu links and media:**
+  `mcp_translate_get_entity` and `mcp_translate_entity`. The translate
+  tools knew nodes; a site in two languages has its terms and its menu in
+  two languages too. One language at a time, by field name; a new version
+  starts from the source; Drupal's translate permissions decide, and a
+  field the user may not edit is not set; on moderated content a new
+  version waits.
+- **The text in configuration, in another language:**
+  `mcp_translate_get_config` and `mcp_translate_config`. The site name, a
+  menu's title, the label of a content type or a field are configuration,
+  and no tool reached their translations. Only what the configuration's
+  schema calls text can be set; the configuration itself does not change;
+  an empty text takes a translation back. Needs the core module
+  Configuration Translation and its permission, as Drupal's own pages.
+  245 tools.
+- **More tools take `language`:** `mcp_content_edit_text` changes a part
+  of one language's text; the two metatag tools read and set one
+  language's tags (tags of a field that is not translatable are the same
+  in every language, and the tool says so); `mcp_get_translatable_content`
+  names a draft of the source that waits.
+- **A tool that says it cannot work here is not offered.** Tool API lets
+  a tool of any module say that what it needs is missing, such as an API
+  key (`checkRequirements()`). Such a tool is left off the tool list, and
+  a call by name is refused with the tool's own reason.
+- **`mcp_update_view`:** change a view that is there: the content type
+  it lists, its sort, how many items a page shows, its page path, its
+  label. A view could be made but not changed, so a list with the wrong
+  filter could only be deleted (which asks a person) and made again.
+- **`mcp_list_available_blocks` takes `query` and `theme`:** only the
+  blocks a word finds, and the theme's regions to place them in. It took
+  no inputs, and models that gave one ran out of turns.
+- **`mcp_structure_set_field_widget`:** how a field is edited on the
+  form: its widget (a select list, checkboxes), the widget settings, its
+  place, or hidden from the form. The display tool set how a field is
+  shown; the form had no tool. A required field with no default value
+  cannot be hidden, as the form could not be saved.
+- **`mcp_batch_publish` takes `language`,** as single publish does: the
+  French versions of many items in one call. An item with no such
+  version is named with the languages it has.
+- **Recent content says each item's language** on a site with more than
+  one: `language` and `translations` (the other languages it has). A
+  French page and an English page with a French version looked the same.
+- **`mcp_moderation_set_state` takes `language`.** Moderation is per
+  translation; the tool moved the source only, so a waiting translation
+  could not be published with it.
+- **Put content types under a workflow** (editor lead 8, its safe part):
+  `mcp_moderation_set_workflow_types` adds or removes content types of a
+  content moderation workflow. It asks first, needs the admin scope, and
+  refuses a type in another workflow, or taking a type out while its
+  content waits in a draft. Text formats and editor toolbars stay with a
+  person: a wrong format lets scripts into text. 239 tools.
+- **A review queue** (editor lead 6): `mcp_moderation_review_queue` lists
+  what waits for a person in the moderation workflows, every state that
+  is not published and not a default revision, oldest first, with the
+  moves out of it and the roles that may make each. 238 tools.
+- **Revisions** (editor lead 5): `mcp_content_list_revisions`,
+  `mcp_content_compare_revisions` and `mcp_content_restore_revision`. Undo
+  covers what a tool call did; an earlier version made by a person had no
+  way back. Restoring makes a new revision from the old one, under
+  Drupal's revision permissions; on moderated content it waits as a
+  draft. Content in more than one language: each tool takes `language`,
+  the list holds the revisions that changed that language, and a restore
+  puts that one language back (a revision that did not change it is
+  refused, with the language it did change). 237 tools.
+- **Media and links in text, as the editor puts them** (editor lead 4).
+  `mcp_content_embed_markup` gives the markup of a media embed or a link
+  to content, for an item that is there and the user may see, and says
+  whether a text format shows a media embed. A save now names an embed or
+  a `/node/N` or `/media/N` link that leads nowhere. 234 tools.
+- **`mcp_content_edit_text`: change part of a text.** To fix one sentence a
+  model sent the whole body back, and a long one came back cut short or
+  changed elsewhere. The tool finds words and replaces them (once, or
+  every place with `all`), or adds text at the end or the start, and saves
+  as `mcp_update_content` does: access, drafts, the text warnings, a new
+  revision. 233 tools.
+- **MCP Server's endpoint checks the Origin** (with `mcp_tools_policy`):
+  a request a browser on another site sends is refused, as MCP Tools'
+  own endpoint refuses it and the MCP specification asks. MCP Server took
+  one with a valid session cookie. Other sites are allowed through MCP
+  Tools' `allowed_origins`.
+- **An OAuth token works only for the clients a site names.** Simple
+  OAuth does not bind a token to the server it is for (RFC 8707), so a
+  token another app of the site got would work on the endpoint too. The
+  OAuth settings form lists the site's clients; none is named by default.
+- **Tool API's AI connector keeps this site's rules.** With
+  `tool_ai_connector` on, its function calls ran every tool past the write
+  limits, the audit line, staging and the operations opened to Drupal AI.
+  With `mcp_tools_ai` on, they run through ours, under the same names.
+- **A patch for a Drupal AI crash** (`docs/patches`, steps in the
+  `mcp_tools_ai` README): when a model calls a function the agent does not
+  have, Drupal AI 1.5 and 1.6 end the whole run; patched, it skips that
+  call.
+- **The text warning names Markdown and images a reader will not see.**
+  Text that reads as Markdown in a format that shows it as typed, and an
+  image "Restrict images to this site" replaces with an error mark (not a
+  file of the site), are said in the answer of every tool that writes
+  formatted text, with the way on. The images are found by running the
+  format's own filter.
+- **A settings form for the OAuth scope map** at
+  `/admin/config/services/mcp-tools/oauth`: it lists the site's Simple
+  OAuth scopes for write and for admin. It was config only.
+- **`mcp_update_user` sets the account's own fields,** such as a phone or a
+  bio field, by name. Base fields (name, password and the rest) stay out of
+  reach; field access is checked; mail, status and roles keep their checks.
+- **New submodule MCP Tools - OAuth (experimental): a login per Drupal
+  user** for the HTTP endpoint, on Simple OAuth. A call with a token runs
+  as the token's user, with that user's permissions as the token's scopes
+  allow; our write and admin scopes only through scopes the site names. A
+  401 says where to log in (RFC 9728 and RFC 8414 documents). API keys work
+  as before.
+- **Drupal 12.** The module and its submodules allow Drupal 12. Tool API
+  1.0.0-beta12 does not yet: the README has the steps, with two Composer
+  plugins and a patch of Tool API we made from its own Drupal 12 merge
+  request (`docs/patches/tool-1.0.0-beta12-drupal-12.patch`). Tested on
+  Drupal 12.0.0-beta2: a site built with those steps, our server over
+  STDIO and HTTP with the official JavaScript and Python clients, and the
+  unit and kernel tests. Not yet: every tool, and other modules, on 12.
+- **New submodule MCP Tools - Workspaces (experimental):** AI tool calls
+  write into a core Workspace the site names, so a person looks at the
+  content before it goes live and publishes or discards it in Drupal's
+  Workspaces screens. Config cannot be staged, so MCP Tools' config tools
+  are refused while staging. A named workspace that is gone stops the calls.
+- **Three Drupal AI function calls reach every tool:** find, describe and
+  run, as an MCP client in gateway mode does. A run keeps the rules of one
+  tool's function call, and only the operations the site opened to Drupal
+  AI. With gpt-oss:20b an agent with these three did 60 of 72 tasks, one
+  with the function calls of seven modules 71 of 72: use them when the
+  tasks need tools beyond a list that fits.
+- **`mcp_structure_set_field_display`** sets how a field is shown: its
+  formatter, its label (above, inline, hidden), its place in the order, or
+  hidden, and the formatter's own settings (such as the image style). The
+  answer gives the formatter's summary and the order. With Layout Builder on
+  it refuses and points to the layout tools.
+- **`mcp_structure_update_term`** renames a term, moves it under another
+  term (by id or name) or to the top, and changes its description or
+  weight. A move under the term itself or one of its children is refused.
+- **The batch, JSON:API, translation and import tools say what a text
+  format does not let through,** as the content tools do since beta32. A
+  batch names each item, a translation each paragraph, an import each row.
+
 ## [1.0.0-beta32] - 2026-11-24
 
 ### Security

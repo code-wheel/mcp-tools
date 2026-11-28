@@ -10,6 +10,7 @@ use Drupal\Tests\BrowserTestBase;
 /**
  * A person sees what tool calls changed, and undoes one from Reports.
  */
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_undo')]
 final class ToolCallsPageTest extends BrowserTestBase {
 

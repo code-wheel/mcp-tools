@@ -229,6 +229,41 @@ final class ToolApiGatewayTest extends UnitTestCase {
   }
 
   /**
+   * A match's line has the first sentence of its description.
+   *
+   * Past their first sentence, descriptions were 29 in 100 of the text of
+   * the matches in 36 traces (2026-11-27), and discover's answers half of
+   * all the text the tools gave a model. The structured content keeps the
+   * whole description, and mcp_tools_get_tool_info gives it.
+   */
+  public function testALineHasTheFirstSentence(): void {
+    $this->toolManager->method('getDefinitions')->willReturn([
+      'mcp_tools:test_tool' => $this->createToolDefinition('mcp_tools:test_tool', 'mcp_tools', 'Test Tool', 'Deletes a test field, e.g. Field one. The data in it is lost. Use the list tool first.'),
+    ]);
+    $result = $this->createGateway()->discoverTools('test');
+    $text = $result->content[0]->text;
+    $this->assertStringContainsString('Deletes a test field, e.g. Field one.', $text, 'It was cut at "e.g."');
+    $this->assertStringNotContainsString('The data in it is lost.', $text);
+    $this->assertStringContainsString('Use the list tool first.', (string) $result->structuredContent['tools'][0]['description']);
+  }
+
+  /**
+   * A later sentence that names another tool stays in the line.
+   *
+   * With the first sentence only, gpt-oss:20b lost a task 3 times in 4
+   * (job 35, 2026-11-27): the hint "With field, only the types that have
+   * that field." was gone. Such sentences say how to act.
+   */
+  public function testASentenceNamingAToolStays(): void {
+    $this->toolManager->method('getDefinitions')->willReturn([
+      'mcp_tools:test_tool' => $this->createToolDefinition('mcp_tools:test_tool', 'mcp_tools', 'Test Tool', 'Lists test things. It is fast. Use mcp_tools_other_tool to find their ids.'),
+    ]);
+    $text = $this->createGateway()->discoverTools('test')->content[0]->text;
+    $this->assertStringContainsString('Lists test things. Use mcp_tools_other_tool to find their ids.', $text);
+    $this->assertStringNotContainsString('It is fast.', $text);
+  }
+
+  /**
    * The text the model reads has a path as it is, with no backslash.
    *
    * Plain json_encode() gave "\/about", and a model copied the backslash

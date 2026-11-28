@@ -70,9 +70,14 @@ class GetConfigStatus extends McpToolsToolBase {
    * {@inheritdoc}
    */
   protected function executeLegacy(array $input): array {
+    $status = $this->configAnalysis->getConfigStatus();
+    // A comparison that failed said "no changes", with success.
+    if (isset($status['error'])) {
+      return ['success' => FALSE, 'error' => $status['error']];
+    }
     return [
       'success' => TRUE,
-      'data' => $this->configAnalysis->getConfigStatus(),
+      'data' => $status,
     ];
   }
 

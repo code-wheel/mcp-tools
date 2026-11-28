@@ -48,7 +48,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'updated' => new OutputDefinition(
       data_type: 'list',
       label: new TranslatableMarkup('Updated Items'),
-      description: new TranslatableMarkup('Array of updated items with nid, title, and changed_fields list.'),
+      description: new TranslatableMarkup('Array of updated items with index, nid, title and revision_id. draft is true where the change went to a draft that waits, not to what is live.'),
     ),
     'errors' => new OutputDefinition(
       data_type: 'list',

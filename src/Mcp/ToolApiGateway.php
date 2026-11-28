@@ -341,12 +341,44 @@ class ToolApiGateway {
       $kind = !empty($tool['hints']['read_only']) ? 'reads' : 'writes';
       $inputs = $tool['inputs']['required'] === [] ? '' : ' Needs: ' . implode(', ', $tool['inputs']['required']) . '.';
       $inputs .= $tool['inputs']['optional'] === [] ? '' : ' Optional: ' . implode(', ', $tool['inputs']['optional']) . '.';
-      $lines[] = '- ' . $tool['name'] . ' (' . $kind . '): ' . $tool['description'] . $inputs;
+      $lines[] = '- ' . $tool['name'] . ' (' . $kind . '): ' . self::shortDescription((string) $tool['description'], array_merge($tool['inputs']['required'], $tool['inputs']['optional'])) . $inputs;
     }
     if (isset($structured['hint'])) {
       $lines[] = $structured['hint'];
     }
     return implode("\n", $lines);
+  }
+
+  /**
+   * A description for the line of a match: what says how to act.
+   *
+   * Its first sentence, and each later one that names one of the tool's
+   * inputs or another tool. Past their first sentence, descriptions were 29
+   * in 100 of the text of the matches in 36 traces (2026-11-27); with the
+   * first sentence alone, gpt-oss:20b lost a task 3 times in 4 for want of
+   * "With field, only the types that have that field." (job 35). The whole
+   * description stays in the structured content and in get_tool_info.
+   *
+   * @param string $text
+   *   The description.
+   * @param string[] $inputs
+   *   The tool's input names.
+   */
+  private static function shortDescription(string $text, array $inputs): string {
+    // A full stop, then a space and a capital; not the one of "e.g." or
+    // "i.e.".
+    $sentences = preg_split('/(?<=[.!?])(?<!\be\.g\.)(?<!\bi\.e\.)\s+(?=[A-Z])/u', $text) ?: [$text];
+    $kept = [array_shift($sentences)];
+    foreach ($sentences as $sentence) {
+      $names = preg_match('/\bmcp_[a-z0-9_]+/', $sentence) === 1;
+      foreach ($inputs as $input) {
+        $names = $names || preg_match('/\b' . preg_quote((string) $input, '/') . '\b/', $sentence) === 1;
+      }
+      if ($names) {
+        $kept[] = $sentence;
+      }
+    }
+    return implode(' ', $kept);
   }
 
   /**

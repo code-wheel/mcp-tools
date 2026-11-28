@@ -132,7 +132,7 @@ final class MigrationServiceTest extends UnitTestCase {
     $migrate = $this->createMock(MigrateImport::class);
     // Migrate and migrate_plus are on.
     $migrate->method('ready')->willReturn(TRUE);
-    $migrate->method('made')->willReturn([]);
+    $migrate->method('madeIds')->willReturn([]);
     $migrate->method('save')->willReturnCallback(function (string $id, string $entityType, string $bundle, string $key, array $rows, array $fields) use ($record): void {
       $record->rows = $rows;
       $record->fields = $fields;

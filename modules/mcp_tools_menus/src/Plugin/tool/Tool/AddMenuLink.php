@@ -146,7 +146,8 @@ class AddMenuLink extends McpToolsToolBase {
     if (!empty($input['description'])) {
       $options['description'] = $input['description'];
     }
-    if (!empty($input['parent'])) {
+    // 0 is a parent given, not none: it went to the top with no word.
+    if (isset($input['parent']) && (string) $input['parent'] !== '') {
       $options['parent'] = $input['parent'];
     }
 

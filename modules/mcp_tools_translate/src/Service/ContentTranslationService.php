@@ -10,7 +10,10 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\LatestRevision;
+use Drupal\mcp_tools\Service\WaitingState;
 use Drupal\mcp_tools\Service\TextFormat;
+use Drupal\mcp_tools\Service\TextLoss;
 use Drupal\node\NodeInterface;
 use Drupal\paragraphs\ParagraphInterface;
 
@@ -20,6 +23,13 @@ use Drupal\paragraphs\ParagraphInterface;
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  */
 class ContentTranslationService {
+
+  /**
+   * What the text formats did not let through in this call, as sentences.
+   *
+   * @var string[]
+   */
+  private array $textNotices = [];
 
   /**
    * Translation metadata fields to skip when copying values.
@@ -40,6 +50,7 @@ class ContentTranslationService {
     protected AccessManager $accessManager,
     protected AuditLogger $auditLogger,
     protected ContentTranslationAccess $translationAccess,
+    protected ?object $moderationInformation = NULL,
   ) {}
 
   /**
@@ -72,19 +83,24 @@ class ContentTranslationService {
 
     $readingOrder = $this->buildReadingOrder($node, $nodeFields, $paragraphs);
 
-    return [
-      'success' => TRUE,
-      'data' => [
-        'nid' => $nid,
-        'title' => $node->getTitle(),
-        'type' => $node->bundle(),
-        'source_language' => $sourceLang,
-        'existing_translations' => $existingTranslations,
-        'reading_order' => $readingOrder,
-        'fields' => $nodeFields,
-        'paragraphs' => $paragraphs,
-      ],
+    $data = [
+      'nid' => $nid,
+      'title' => $node->getTitle(),
+      'type' => $node->bundle(),
+      'source_language' => $sourceLang,
+      'existing_translations' => $existingTranslations,
+      'reading_order' => $readingOrder,
+      'fields' => $nodeFields,
+      'paragraphs' => $paragraphs,
     ];
+    // This is the text that is live. With a draft of it waiting, a
+    // translation made now is of text about to be replaced: say so.
+    $newest = LatestRevision::load($this->entityTypeManager, 'node', $nid, $sourceLang);
+    if ($newest instanceof NodeInterface && (int) $newest->getRevisionId() !== (int) $node->getRevisionId() && !$newest->isDefaultRevision()) {
+      $data['source_draft'] = ['revision_id' => (int) $newest->getRevisionId(), 'title' => (string) $newest->getTitle()];
+      $data['message'] = sprintf("This is the text that is live. A draft of the '%s' text waits (revision %d, title '%s'): a translation made now is of the live text, and the draft may replace it. mcp_content_compare_revisions shows what the draft changes.", $sourceLang, $newest->getRevisionId(), $newest->getTitle());
+    }
+    return ['success' => TRUE, 'data' => $data];
   }
 
   /**
@@ -256,7 +272,16 @@ class ContentTranslationService {
         $translations,
       );
       $nodeTranslation = $node->addTranslation($langcode, $nodeValues);
+      // On moderated content the translation took the state of its source
+      // and went live past the workflow when the source was published: it
+      // waits as a draft, as a restored revision does.
+      $waiting = WaitingState::of($this->moderationInformation, $nodeTranslation);
+      if ($waiting !== NULL) {
+        $nodeTranslation->set('moderation_state', $waiting);
+      }
       $nodeTranslation->save();
+      $this->textNotices = [];
+      $this->noteTextLoss($nodeTranslation, array_diff_key($translations, ['paragraphs' => TRUE]));
 
       $translations += ['paragraphs' => []];
       $paragraphTranslations = $translations['paragraphs'];
@@ -281,7 +306,8 @@ class ContentTranslationService {
           'url' => $nodeTranslation->toUrl()->toString(),
           'fields_translated' => count($required['fields']),
           'paragraphs_translated' => $paragraphCount,
-          'message' => "Translation to {$language->getName()} created for '{$node->getTitle()}'." . $summaryNote,
+          'message' => "Translation to {$language->getName()} created for '{$node->getTitle()}'." . $summaryNote . $this->takeTextNotices()
+            . ($waiting !== NULL ? " It waits in the state '$waiting' and is not live: publish it with mcp_moderation_set_state." : ''),
         ],
       ];
     }
@@ -328,7 +354,11 @@ class ContentTranslationService {
       return $denied;
     }
 
-    if (!$node->hasTranslation($langcode)) {
+    // The newest version of this language, a waiting draft too, made into
+    // a new revision as Drupal's edit form does: what is live was edited
+    // and the draft buried (framework run of 2026-11-24).
+    $translation = LatestRevision::forEdit($this->entityTypeManager, 'node', $nid, $langcode);
+    if (!$translation instanceof NodeInterface || $translation->language()->getId() !== $langcode) {
       $existing = implode(', ', array_keys($node->getTranslationLanguages()));
       return [
         'success' => FALSE,
@@ -337,8 +367,13 @@ class ContentTranslationService {
           . ' Use mcp_translate_content to create one.',
       ];
     }
-
-    $translation = $node->getTranslation($langcode);
+    if (array_key_exists('status', $updates) && $this->moderationInformation !== NULL && $this->moderationInformation->isModeratedEntity($translation)) {
+      return [
+        'success' => FALSE,
+        'error' => "Content $nid is under a moderation workflow: its state decides whether it is published. Leave status out, and use mcp_moderation_set_state with language for that. Nothing was saved.",
+        'code' => 'MODERATED',
+      ];
+    }
     $definitions = $this->entityFieldManager->getFieldDefinitions('node', $node->bundle());
 
     $paragraphUpdates = [];
@@ -460,6 +495,8 @@ class ContentTranslationService {
       $translation->setNewRevision(TRUE);
       $translation->setRevisionLogMessage('Updated via MCP Tools (translation)');
       $translation->save();
+      $this->textNotices = [];
+      $this->noteTextLoss($translation, $resolved);
 
       $paragraphFieldsUpdated = 0;
       foreach ($paragraphUpdates as $pid => $fieldValues) {
@@ -496,7 +533,7 @@ class ContentTranslationService {
             "Updated the '%s' translation of '%s'.",
             $langcode,
             $translation->getTitle(),
-          ),
+          ) . $this->takeTextNotices(),
         ],
       ];
     }
@@ -865,6 +902,26 @@ class ContentTranslationService {
       $paragraph->set($fieldName, $normalized);
     }
     $paragraph->save();
+    $this->noteTextLoss($paragraph, $fieldValues, 'paragraph ' . $paragraph->id());
+  }
+
+  /**
+   * Notes what a text format does not let through in what was just saved.
+   */
+  private function noteTextLoss(ContentEntityInterface $entity, array $given, string $where = ''): void {
+    $notice = TextLoss::notice($entity, $given);
+    if ($notice !== '') {
+      $this->textNotices[] = ($where === '' ? '' : "In $where: ") . $notice;
+    }
+  }
+
+  /**
+   * The notes of this call, as text to append, and forgets them.
+   */
+  private function takeTextNotices(): string {
+    $said = $this->textNotices === [] ? '' : ' ' . implode(' ', array_unique($this->textNotices));
+    $this->textNotices = [];
+    return $said;
   }
 
   /**

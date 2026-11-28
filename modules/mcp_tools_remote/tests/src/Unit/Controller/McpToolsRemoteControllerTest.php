@@ -480,6 +480,23 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
     $this->assertSame(404, $response->getStatusCode());
   }
 
+  public function testHandleReturns404ForAnotherPortOfTheHost(): void {
+    $remoteConfig = $this->createRemoteConfig(['enabled' => TRUE]);
+    $configFactory = $this->setupConfigFactory($remoteConfig);
+
+    $controller = $this->createController($configFactory);
+    $request = Request::create('/_mcp_tools', 'POST', [], [], [], [
+      'HTTP_HOST' => 'example.com',
+    ]);
+    // A page on another port of the host is another site (2026-11-29).
+    $request->headers->set('Origin', 'https://example.com:8443');
+    $request->headers->set('Accept', 'application/json, text/event-stream');
+
+    $response = $controller->handle($request);
+
+    $this->assertSame(404, $response->getStatusCode());
+  }
+
   public function testHandleAllowsMatchingOrigin(): void {
     $remoteConfig = $this->createRemoteConfig(['enabled' => TRUE, 'uid' => 0]);
     $configFactory = $this->setupConfigFactory($remoteConfig);

@@ -13,6 +13,7 @@ use Drupal\Component\Uuid\UuidInterface;
 use Drupal\Core\Block\BlockManagerInterface;
 use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Layout\LayoutDefinition;
 use Drupal\Core\Layout\LayoutPluginManagerInterface;
 use Drupal\layout_builder\Section;
 use Drupal\layout_builder\SectionComponent;
@@ -163,10 +164,7 @@ class LayoutBuilderService {
 
     $display = $this->loadDisplay($entityType, $bundle);
     if (!$display) {
-      return [
-        'success' => FALSE,
-        'error' => "Display for $entityType.$bundle not found.",
-      ];
+      return $this->noLayout($entityType, $bundle, TRUE);
     }
 
     if (($unsaved = $this->unsavedByAnEditor($display)) !== NULL) {
@@ -243,17 +241,11 @@ class LayoutBuilderService {
 
     $display = $this->loadDisplay($entityType, $bundle);
     if (!$display) {
-      return [
-        'success' => FALSE,
-        'error' => "Display for $entityType.$bundle not found.",
-      ];
+      return $this->noLayout($entityType, $bundle);
     }
 
     if (!$display->isLayoutBuilderEnabled()) {
-      return [
-        'success' => FALSE,
-        'error' => "Layout Builder is not enabled for $entityType.$bundle. Enable it first.",
-      ];
+      return $this->noLayout($entityType, $bundle);
     }
 
     if (($unsaved = $this->unsavedByAnEditor($display)) !== NULL) {
@@ -306,17 +298,11 @@ class LayoutBuilderService {
   public function getLayout(string $entityType, string $bundle): array {
     $display = $this->loadDisplay($entityType, $bundle);
     if (!$display) {
-      return [
-        'success' => FALSE,
-        'error' => "Display for $entityType.$bundle not found.",
-      ];
+      return $this->noLayout($entityType, $bundle);
     }
 
     if (!$display->isLayoutBuilderEnabled()) {
-      return [
-        'success' => FALSE,
-        'error' => "Layout Builder is not enabled for $entityType.$bundle.",
-      ];
+      return $this->noLayout($entityType, $bundle);
     }
 
     try {
@@ -386,17 +372,11 @@ class LayoutBuilderService {
 
     $display = $this->loadDisplay($entityType, $bundle);
     if (!$display) {
-      return [
-        'success' => FALSE,
-        'error' => "Display for $entityType.$bundle not found.",
-      ];
+      return $this->noLayout($entityType, $bundle);
     }
 
     if (!$display->isLayoutBuilderEnabled()) {
-      return [
-        'success' => FALSE,
-        'error' => "Layout Builder is not enabled for $entityType.$bundle.",
-      ];
+      return $this->noLayout($entityType, $bundle);
     }
 
     // Validate layout plugin.
@@ -418,6 +398,13 @@ class LayoutBuilderService {
       $delta = max(0, min($delta, count($display->getSections())));
       $display->insertSection($delta, $section);
       $display->save();
+      // What goes in it: two models put a block in the columns but never
+      // the field the task named, as nothing said a field is a block too.
+      $definition = $this->layoutPluginManager->getDefinition($layoutId, FALSE);
+      $regions = $definition instanceof LayoutDefinition ? $definition->getRegionNames() : [];
+      $fields = array_keys(array_filter((array) $this->blockManager->getDefinitions(), static fn($definition, string $id): bool => str_starts_with($id, "field_block:$entityType:$bundle:"), ARRAY_FILTER_USE_BOTH));
+      $own = array_values(array_filter($fields, static fn(string $id): bool => str_contains($id, ':field_')));
+      $field = $own[0] ?? $fields[0] ?? NULL;
 
       $this->auditLogger->logSuccess('add_section', 'entity_view_display', "$entityType.$bundle", [
         'layout_id' => $layoutId,
@@ -432,7 +419,10 @@ class LayoutBuilderService {
           'layout_id' => $layoutId,
           'delta' => $delta,
           'section_count' => count($display->getSections()),
-          'message' => "Section with layout '$layoutId' added at position $delta.",
+          'regions' => $regions,
+          'message' => "Section with layout '$layoutId' added at position $delta." . ($regions !== [] ? ' Its regions: ' . implode(', ', $regions) . '.' : '')
+            . " Put a block in with mcp_layout_add_block (section_delta $delta, region)"
+            . ($field !== NULL ? "; a field is a block too, such as $field." : '.'),
         ],
       ];
     }
@@ -462,23 +452,17 @@ class LayoutBuilderService {
    *   Result with success status.
    */
   public function removeSection(string $entityType, string $bundle, int $delta): array {
-    if (!$this->accessManager->canWrite()) {
+    if (!$this->accessManager->canWrite('delete')) {
       return $this->accessManager->getWriteAccessDenied();
     }
 
     $display = $this->loadDisplay($entityType, $bundle);
     if (!$display) {
-      return [
-        'success' => FALSE,
-        'error' => "Display for $entityType.$bundle not found.",
-      ];
+      return $this->noLayout($entityType, $bundle);
     }
 
     if (!$display->isLayoutBuilderEnabled()) {
-      return [
-        'success' => FALSE,
-        'error' => "Layout Builder is not enabled for $entityType.$bundle.",
-      ];
+      return $this->noLayout($entityType, $bundle);
     }
 
     $sections = $display->getSections();
@@ -548,17 +532,11 @@ class LayoutBuilderService {
 
     $display = $this->loadDisplay($entityType, $bundle);
     if (!$display) {
-      return [
-        'success' => FALSE,
-        'error' => "Display for $entityType.$bundle not found.",
-      ];
+      return $this->noLayout($entityType, $bundle);
     }
 
     if (!$display->isLayoutBuilderEnabled()) {
-      return [
-        'success' => FALSE,
-        'error' => "Layout Builder is not enabled for $entityType.$bundle.",
-      ];
+      return $this->noLayout($entityType, $bundle);
     }
 
     $sections = $display->getSections();
@@ -573,7 +551,7 @@ class LayoutBuilderService {
     if (!$this->blockManager->hasDefinition($blockId)) {
       return [
         'success' => FALSE,
-        'error' => "Block plugin '$blockId' not found. Use mcp_list_available_blocks to see available block types.",
+        'error' => $this->unknownBlock($entityType, $bundle, $blockId),
       ];
     }
 
@@ -646,23 +624,17 @@ class LayoutBuilderService {
    *   Result with success status.
    */
   public function removeBlock(string $entityType, string $bundle, string $blockUuid): array {
-    if (!$this->accessManager->canWrite()) {
+    if (!$this->accessManager->canWrite('delete')) {
       return $this->accessManager->getWriteAccessDenied();
     }
 
     $display = $this->loadDisplay($entityType, $bundle);
     if (!$display) {
-      return [
-        'success' => FALSE,
-        'error' => "Display for $entityType.$bundle not found.",
-      ];
+      return $this->noLayout($entityType, $bundle);
     }
 
     if (!$display->isLayoutBuilderEnabled()) {
-      return [
-        'success' => FALSE,
-        'error' => "Layout Builder is not enabled for $entityType.$bundle.",
-      ];
+      return $this->noLayout($entityType, $bundle);
     }
 
     // Find the section containing the block.
@@ -790,6 +762,51 @@ class LayoutBuilderService {
   protected function loadDisplay(string $entityType, string $bundle, string $viewMode = 'default') {
     $displayId = "$entityType.$bundle.$viewMode";
     return $this->entityTypeManager->getStorage('entity_view_display')->load($displayId);
+  }
+
+  /**
+   * Why there is no layout to work on, and what to call.
+   *
+   * A section or block asked for before Layout Builder was on answered
+   * "Display for node.page not found", which names no way on: in the
+   * framework's model runs on beta32 models tried again 17 times.
+   */
+  protected function noLayout(string $entityType, string $bundle, bool $turningOff = FALSE): array {
+    $definition = $this->entityTypeManager->getDefinition($entityType, FALSE);
+    if ($definition === NULL) {
+      return ['success' => FALSE, 'error' => "There is no entity type '$entityType'."];
+    }
+    $bundleType = $definition->getBundleEntityType();
+    $bundles = $bundleType ? array_keys($this->entityTypeManager->getStorage($bundleType)->loadMultiple()) : [$entityType];
+    if (!in_array($bundle, $bundles, TRUE)) {
+      $known = $bundles === [] ? 'It has no types yet.' : 'Its types: ' . implode(', ', $bundles) . '.';
+      return ['success' => FALSE, 'error' => "$entityType has no type '$bundle'. $known"];
+    }
+    return [
+      'success' => FALSE,
+      'error' => $turningOff
+        ? "Layout Builder is not on for $entityType.$bundle, so there is nothing to turn off."
+        : "Layout Builder is not on for $entityType.$bundle. Turn it on with mcp_layout_enable first.",
+    ];
+  }
+
+  /**
+   * The refusal of a block id there is no block for, with the one meant.
+   *
+   * For field_block:node:page:field_code models wrote field_code,
+   * field_block:page:field_code, entity_field:page:field_code and
+   * field_block:node.field_code. A part that is a field of the bundle names
+   * its block.
+   */
+  protected function unknownBlock(string $entityType, string $bundle, string $blockId): string {
+    $prefix = "field_block:$entityType:$bundle:";
+    $error = "Block plugin '$blockId' not found.";
+    foreach (preg_split('/[:.\/]+/', $blockId) as $part) {
+      if ($part !== '' && $this->blockManager->hasDefinition($prefix . $part)) {
+        return "$error For the field $part use $prefix$part.";
+      }
+    }
+    return "$error A field of $entityType.$bundle is {$prefix}FIELD_NAME. For other blocks use mcp_list_available_blocks.";
   }
 
   /**

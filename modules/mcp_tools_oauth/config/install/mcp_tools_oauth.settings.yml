@@ -1,0 +1,21 @@
+# Which of the site's OAuth scopes (by name) give a token MCP Tools' write
+# or admin scope. A token always has read. Nothing is mapped by default:
+# a site chooses what a token may do.
+scopes:
+  write: []
+  admin: []
+# The OAuth clients (by client id) whose tokens may call MCP Tools. Simple
+# OAuth does not bind a token to the server it is for, so a token another
+# app of the site got would work here too. None by default: a site names
+# its MCP clients.
+clients: []
+# Clients known by their client ID metadata document (the way MCP
+# 2026-07-28 names in place of dynamic client registration): a client that
+# nobody registered here names itself by the https address of a JSON
+# document about it, and this site makes its client record from that. Off
+# by default. On, it takes documents only from the hosts named here, and
+# such a client may ask only for the scopes named here.
+cimd:
+  enabled: false
+  hosts: []
+  scopes: []

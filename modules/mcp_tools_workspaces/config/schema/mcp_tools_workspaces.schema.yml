@@ -1,0 +1,7 @@
+mcp_tools_workspaces.settings:
+  type: config_object
+  label: 'MCP Tools - Workspaces settings'
+  mapping:
+    workspace:
+      type: string
+      label: 'The workspace AI tool calls write into'

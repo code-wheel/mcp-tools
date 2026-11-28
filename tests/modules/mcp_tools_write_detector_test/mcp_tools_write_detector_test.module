@@ -3,29 +3,37 @@
 /**
  * @file
  * Tells the write detector about every entity write.
+ *
+ * The hooks are in Hook\WriteDetectorTestHooks; these functions are for
+ * Drupal 10.
  */
 
 declare(strict_types=1);
 
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\mcp_tools_write_detector_test\Hook\WriteDetectorTestHooks;
 
 /**
  * Implements hook_entity_insert().
  */
+#[LegacyHook]
 function mcp_tools_write_detector_test_entity_insert(EntityInterface $entity): void {
-  \Drupal::service('mcp_tools_write_detector_test.detector')->wrote('created ' . $entity->getEntityTypeId() . ' ' . $entity->id());
+  (new WriteDetectorTestHooks())->entityInsert($entity);
 }
 
 /**
  * Implements hook_entity_update().
  */
+#[LegacyHook]
 function mcp_tools_write_detector_test_entity_update(EntityInterface $entity): void {
-  \Drupal::service('mcp_tools_write_detector_test.detector')->wrote('changed ' . $entity->getEntityTypeId() . ' ' . $entity->id());
+  (new WriteDetectorTestHooks())->entityUpdate($entity);
 }
 
 /**
  * Implements hook_entity_delete().
  */
+#[LegacyHook]
 function mcp_tools_write_detector_test_entity_delete(EntityInterface $entity): void {
-  \Drupal::service('mcp_tools_write_detector_test.detector')->wrote('deleted ' . $entity->getEntityTypeId() . ' ' . $entity->id());
+  (new WriteDetectorTestHooks())->entityDelete($entity);
 }

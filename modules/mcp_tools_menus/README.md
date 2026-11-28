@@ -33,26 +33,13 @@ drush en mcp_tools_menus
 ### Create a Menu with Links
 
 ```
-User: "Create a footer menu with About, Contact, and Privacy links"
+User: "Create a legal menu with About, Contact, and Privacy links"
 
 AI calls:
-1. mcp_menus_create_menu(id: "footer", label: "Footer Menu")
-2. mcp_menus_add_menu_link(menu: "footer", title: "About Us", uri: "internal:/about")
-3. mcp_menus_add_menu_link(menu: "footer", title: "Contact", uri: "internal:/contact")
-4. mcp_menus_add_menu_link(menu: "footer", title: "Privacy Policy", uri: "internal:/privacy")
-```
-
-### Add Links to Main Menu
-
-```
-User: "Add a Services link to the main menu"
-
-AI calls: mcp_menus_add_menu_link(
-  menu: "main",
-  title: "Services",
-  uri: "internal:/services",
-  weight: 5
-)
+1. mcp_menus_create_menu(id: "legal", label: "Legal")
+2. mcp_menus_add_menu_link(menu: "legal", title: "About Us", uri: "internal:/about")
+3. mcp_menus_add_menu_link(menu: "legal", title: "Contact", uri: "internal:/contact")
+4. mcp_menus_add_menu_link(menu: "legal", title: "Privacy Policy", uri: "internal:/privacy")
 ```
 
 ### Create Hierarchical Menu

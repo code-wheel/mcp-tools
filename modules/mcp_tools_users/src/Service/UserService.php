@@ -9,6 +9,8 @@ use Drupal\Core\Password\PasswordGeneratorInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\mcp_tools\Service\ControlledAccounts;
 use Drupal\mcp_tools\Service\EntityAccess;
+use Drupal\mcp_tools\Service\EntityReferences;
+use Drupal\mcp_tools\Service\FieldValue;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AdminRoles;
 use Drupal\mcp_tools\Service\AuditLogger;
@@ -188,11 +190,38 @@ class UserService {
       $updates['email'] = $updates['mail'];
     }
     unset($updates['mail']);
-    $unknown = array_diff(array_keys($updates), ['email', 'status', 'roles']);
+    // The account's own fields, by name or without "field_". Base fields
+    // (name, pass and the rest) stay out of reach: mail, status and roles
+    // have their own checks above and below.
+    $own = array_filter($user->getFieldDefinitions(), static fn($definition): bool => !$definition->getFieldStorageDefinition()->isBaseField());
+    $fields = [];
+    $unknown = [];
+    foreach (array_diff(array_keys($updates), ['email', 'status', 'roles']) as $name) {
+      $resolved = FieldValue::fieldName($own, (string) $name);
+      if ($resolved === NULL) {
+        $unknown[] = $name;
+      }
+      else {
+        $fields[$resolved] = $updates[$name];
+      }
+    }
     if ($unknown !== []) {
+      $names = $own === [] ? '' : ' and the account\'s own fields (' . implode(', ', array_keys($own)) . ')';
       return [
         'success' => FALSE,
-        'error' => 'Unknown field(s): ' . implode(', ', $unknown) . '. This tool changes mail, status and roles. Nothing was changed.',
+        'error' => 'Unknown field(s): ' . implode(', ', $unknown) . ". This tool changes mail, status, roles$names. Nothing was changed.",
+      ];
+    }
+    if ($fields !== [] && ($denied = EntityAccess::fieldsDenied($user, array_keys($fields))) !== NULL) {
+      return $denied;
+    }
+    // As for the mail: a field of its own can be a way into an account (a
+    // phone for the codes of a second factor), so not for one with
+    // permissions this connection's own user lacks (found 2026-11-29).
+    if ($fields !== [] && ($above = $this->rolesAbove($user)) !== []) {
+      return [
+        'success' => FALSE,
+        'error' => 'The fields of an account with more permissions than the connection\'s own user are not changed via MCP. Roles: ' . implode(', ', $above) . '. A person can change them. Nothing was changed.',
       ];
     }
 
@@ -264,6 +293,16 @@ class UserService {
           }
         }
         $changedFields[] = 'roles';
+      }
+
+      foreach ($fields as $name => $value) {
+        $user->set($name, FieldValue::normalize($this->entityTypeManager, $own[$name], $value));
+        $changedFields[] = $name;
+      }
+      if ($fields !== [] && ($problem = EntityReferences::problem($user)) !== NULL) {
+        // The account in memory has the refused values: forget it.
+        $this->entityTypeManager->getStorage('user')->resetCache([$uid]);
+        return ['success' => FALSE, 'error' => $problem];
       }
 
       $user->save();

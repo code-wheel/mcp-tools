@@ -223,10 +223,14 @@ class ParagraphsService {
       ->count()
       ->execute();
 
-    if ($usageCount > 0 && !$force) {
+    // Deleting the type left its paragraphs, of a type that is gone, inside
+    // the content that holds them: Paragraphs' own form refuses a type in
+    // use. So does this tool, with force too.
+    if ($usageCount > 0) {
+      $paragraphs = $usageCount == 1 ? '1 paragraph' : "$usageCount paragraphs";
       return [
         'success' => FALSE,
-        'error' => "Paragraph type '$id' is in use by $usageCount paragraphs. Delete paragraphs first or use force=true (dangerous!).",
+        'error' => "Paragraph type '$id' is in use by $paragraphs. Paragraphs does not delete a type in use, and neither does this tool, with force or without: take those paragraphs out of the content that holds them first (mcp_update_content). Nothing was deleted.",
         'usage_count' => (int) $usageCount,
       ];
     }
@@ -237,8 +241,6 @@ class ParagraphsService {
 
       $this->auditLogger->logSuccess('delete_paragraph_type', 'paragraphs_type', $id, [
         'label' => $label,
-        'force' => $force,
-        'deleted_paragraphs' => $force ? (int) $usageCount : 0,
       ]);
 
       return [
@@ -246,7 +248,6 @@ class ParagraphsService {
         'data' => [
           'id' => $id,
           'message' => "Paragraph type '$label' ($id) deleted successfully.",
-          'deleted_paragraphs' => $force ? (int) $usageCount : 0,
         ],
       ];
     }

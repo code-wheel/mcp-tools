@@ -43,22 +43,6 @@ Response includes:
 - Suggestions for fixing issues
 ```
 
-### Content Audit
-
-```
-User: "Find content that hasn't been updated in over a year"
-
-AI calls: mcp_analysis_content_audit(
-  stale_days: 365,
-  include_drafts: true
-)
-
-Response includes:
-- Stale content list with last update dates
-- Orphaned (unpublished) content
-- Draft content awaiting publication
-```
-
 ### SEO Analysis
 
 ```
@@ -74,64 +58,6 @@ Response includes:
 - Issues with title, meta description, headings
 - Missing alt text warnings
 - Content length analysis
-```
-
-### Security Audit
-
-```
-User: "Run a security audit on the site"
-
-AI calls: mcp_analysis_security()
-
-Response includes:
-- Critical issues (dangerous anonymous permissions)
-- Warnings (overly permissive roles)
-- Admin user count
-- Registration mode settings
-```
-
-### Find Unused Fields
-
-```
-User: "What fields are not being used?"
-
-AI calls: mcp_analysis_unused_fields()
-
-Response includes:
-- List of fields with no data
-- Entity type and bundle info
-- Suggestions for cleanup
-```
-
-### Performance Analysis
-
-```
-User: "Check site performance"
-
-AI calls: mcp_analysis_performance()
-
-Response includes:
-- Cache configuration status
-- Recent PHP/system errors from watchdog
-- Largest database tables
-- Performance optimization suggestions
-```
-
-### Accessibility Check
-
-```
-User: "Check accessibility for the homepage node"
-
-AI calls: mcp_analysis_accessibility(
-  entity_type: "node",
-  entity_id: 1
-)
-
-Response includes:
-- Accessibility issues with WCAG references
-- Missing alt text
-- Heading hierarchy problems
-- Generic link text warnings
 ```
 
 ### Find Duplicate Content
@@ -204,7 +130,5 @@ All tools return a consistent structure:
 
 ## Notes
 
-- All tools are read-only and do not modify any data
 - Large site scans may take time - use limit parameters where available
 - Suggestions are informational and should be reviewed before action
-- For comprehensive audits, combine multiple tools

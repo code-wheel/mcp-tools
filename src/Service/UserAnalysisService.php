@@ -66,7 +66,7 @@ class UserAnalysisService {
    */
   public function getPermissions(?string $search = NULL, ?string $provider = NULL): array {
     $permissions = $this->permissionHandler->getPermissions();
-    $plain = static fn(mixed $text): string => trim(html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5));
+    $plain = static fn(mixed $text): string => PermissionText::plain($text);
 
     $providers = array_unique(array_map(static fn(array $permission): string => (string) ($permission['provider'] ?? 'unknown'), $permissions));
     sort($providers);

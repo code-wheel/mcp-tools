@@ -57,7 +57,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'status' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Status'),
-      description: new TranslatableMarkup('published or unpublished: a clone is unpublished unless the source was not.'),
+      description: new TranslatableMarkup('unpublished: a clone is always saved unpublished, to be checked before it goes live.'),
       required: FALSE,
     ),
     'entity_type' => new OutputDefinition(

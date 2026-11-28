@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_migration\Service;
 
+use Drupal\Core\Entity\RevisionableStorageInterface;
+use Drupal\Core\Entity\RevisionableInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\KeyValueStore\KeyValueFactoryInterface;
 use Drupal\migrate\Event\MigrateEvents;
@@ -74,27 +76,59 @@ class MigrateImport {
   }
 
   /**
-   * The keys of these that an earlier run of this import already made.
+   * Of these rows, the ones whose entity has a draft that waits.
+   *
+   * A second run updates what is live, in place. With a newer revision
+   * waiting, on moderated content that update is public at once and the
+   * draft is left behind it; elsewhere the draft later puts the old values
+   * back.
+   *
+   * @param string $entityType
+   *   The entity type the import writes.
+   * @param array<string, int|string> $ids
+   *   Entity IDs by row key.
+   *
+   * @return array<string, int|string>
+   *   The IDs with a waiting draft, by row key.
+   */
+  public function withWaitingDraft(string $entityType, array $ids): array {
+    $storage = $this->entityTypeManager->getStorage($entityType);
+    if (!$storage instanceof RevisionableStorageInterface || !$storage->getEntityType()->isRevisionable()) {
+      return [];
+    }
+    $waiting = [];
+    $entities = $storage->loadMultiple(array_values($ids));
+    foreach ($ids as $key => $id) {
+      $entity = $entities[$id] ?? NULL;
+      if ($entity instanceof RevisionableInterface && (int) $storage->getLatestRevisionId($id) !== (int) $entity->getRevisionId()) {
+        $waiting[$key] = $id;
+      }
+    }
+    return $waiting;
+  }
+
+  /**
+   * The entity each of these rows made in an earlier run, where it is there.
    *
    * @param string $id
    *   The import's migration id.
    * @param string[] $keys
-   *   Source keys.
+   *   Row keys.
    *
-   * @return array<string, true>
-   *   The keys that have a node, as keys.
+   * @return array<string, int|string>
+   *   Entity IDs by row key.
    */
-  public function made(string $id, array $keys): array {
+  public function madeIds(string $id, array $keys): array {
     if (!$this->exists($id)) {
       return [];
     }
-    $made = [];
+    $ids = [];
     foreach ($this->destinations($id, $keys) as $key => [$destination, $there]) {
       if ($there) {
-        $made[$key] = TRUE;
+        $ids[$key] = $destination;
       }
     }
-    return $made;
+    return $ids;
   }
 
   /**
@@ -122,6 +156,30 @@ class MigrateImport {
         $map->setUpdate([$column => (string) $key]);
       }
     }
+  }
+
+  /**
+   * The entities a run saved, by key.
+   *
+   * @param string $id
+   *   The import's migration id.
+   * @param string[] $keys
+   *   Source keys the run saved.
+   *
+   * @return array<string, \Drupal\Core\Entity\EntityInterface>
+   *   By key, those that are there.
+   */
+  public function savedEntities(string $id, array $keys): array {
+    $migration = $this->migrationManager->createInstance($id);
+    $entityType = substr((string) ($migration->getDestinationConfiguration()['plugin'] ?? ''), strlen('entity:'));
+    $storage = $this->entityTypeManager->getStorage($entityType);
+    $entities = [];
+    foreach ($this->destinations($id, $keys) as $key => [$destination, $there]) {
+      if ($there && ($entity = $storage->load($destination)) !== NULL) {
+        $entities[(string) $key] = $entity;
+      }
+    }
+    return $entities;
   }
 
   /**

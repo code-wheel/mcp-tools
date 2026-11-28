@@ -9,3 +9,4 @@ services:
       - '@mcp_tools.audit_logger'
       - '@datetime.time'
       - '@mcp_tools.client_bridge'
+      - '@?content_moderation.moderation_information'

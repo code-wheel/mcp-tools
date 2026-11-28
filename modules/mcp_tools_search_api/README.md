@@ -23,19 +23,6 @@ Manage Search API indexes and servers via MCP.
 
 ## Usage Examples
 
-### List all indexes
-
-```
-mcp_search_api_list_indexes()
-```
-
-### Get index details
-
-```
-mcp_search_api_get_index(id: "content")
-mcp_search_api_get_index(id: "default_solr_index")
-```
-
 ### Check indexing status
 
 ```
@@ -61,53 +48,8 @@ mcp_search_api_reindex(id: "content")
 # Index 100 items (default)
 mcp_search_api_index(id: "content")
 
-# Index a specific number of items
-mcp_search_api_index(id: "content", limit: 500)
-```
-
-### Clear an index
-
-```
-# Clear all indexed data (items will need to be reindexed)
-mcp_search_api_clear(id: "content")
-```
-
-### List servers
-
-```
-mcp_search_api_list_servers()
-```
-
-### Get server details
-
-```
-mcp_search_api_get_server(id: "database")
-mcp_search_api_get_server(id: "solr")
-```
-
-## Common Workflows
-
-### Full reindex
-
-```
-# 1. Clear the index
-mcp_search_api_clear(id: "content")
-
-# 2. Index items in batches
-mcp_search_api_index(id: "content", limit: 500)
-
-# 3. Check status until complete
-mcp_search_api_status(id: "content")
-```
-
-### Check index health
-
-```
-# 1. Get index details
-mcp_search_api_get_index(id: "content")
-
-# 2. Check if server is available
-mcp_search_api_get_server(id: "database")
+# Index a specific number of items (at most 200 a call)
+mcp_search_api_index(id: "content", limit: 200)
 ```
 
 ## Security

@@ -37,7 +37,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'base_table' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Base Table'),
-      description: new TranslatableMarkup('Data source: node_field_data (content), users_field_data (users), taxonomy_term_field_data (terms). Defaults to node_field_data.'),
+      description: new TranslatableMarkup('Data source: node_field_data (content), users_field_data (users), taxonomy_term_field_data (terms), or the entity type (node, user, taxonomy_term). Defaults to node_field_data.'),
       required: FALSE,
     ),
     'description' => new InputDefinition(
@@ -58,6 +58,12 @@ use Drupal\tool\TypedData\InputDefinition;
       description: new TranslatableMarkup('Set true to create a block display. Place with mcp_place_block tool.'),
       required: FALSE,
     ),
+    'content_type' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Content type'),
+      description: new TranslatableMarkup('Only content of this type, such as "article". For a view of content.'),
+      required: FALSE,
+    ),
     'items_per_page' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Items Per Page'),
@@ -72,6 +78,11 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
   output_definitions: [
+    'block_plugin_id' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Block plugin ID'),
+      description: new TranslatableMarkup('With a block: the plugin_id to place it with mcp_place_block.'),
+    ),
     'page_path' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Page path'),
@@ -154,11 +165,15 @@ class CreateView extends McpToolsToolBase {
     if (!empty($input['block'])) {
       $options['block'] = (bool) $input['block'];
     }
-    if (!empty($input['items_per_page'])) {
+    // 0 is all, so a 0 counts as given.
+    if (isset($input['items_per_page']) && $input['items_per_page'] !== '') {
       $options['items_per_page'] = (int) $input['items_per_page'];
     }
     if (!empty($input['sort'])) {
       $options['sort'] = $input['sort'];
+    }
+    if (!empty($input['content_type'])) {
+      $options['content_type'] = (string) $input['content_type'];
     }
 
     return $this->viewsService->createView($id, $label, $baseTable, $options);

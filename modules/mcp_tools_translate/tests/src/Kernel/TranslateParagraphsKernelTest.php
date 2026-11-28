@@ -75,9 +75,8 @@ class TranslateParagraphsKernelTest extends KernelTestBase {
     NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
     ParagraphsType::create(['id' => 'text_block', 'label' => 'Text block'])->save();
 
-    // A paragraph reference field with a NON-hardcoded name proves dynamic
-    // discovery: julien's original patch only handled field_paragraphs and
-    // field_summary_key_facts.
+    // A paragraph reference field with a name of its own proves the fields
+    // are found on the content: the first version knew two fixed names.
     FieldStorageConfig::create([
       'field_name' => 'field_sections',
       'entity_type' => 'node',
@@ -109,7 +108,7 @@ class TranslateParagraphsKernelTest extends KernelTestBase {
     $this->container->get('content_translation.manager')->setEnabled('paragraph', 'text_block', TRUE);
 
     // A translator as Drupal's forms want one (tools follow entity access).
-    $this->setUpCurrentUser([], ['translate article node', 'create content translations', 'update content translations']);
+    $this->setUpCurrentUser([], ['access content', 'translate article node', 'create content translations', 'update content translations']);
     $this->config('mcp_tools.settings')
       ->set('access.allowed_scopes', ['read', 'write'])
       ->set('access.read_only_mode', FALSE)
@@ -249,6 +248,54 @@ class TranslateParagraphsKernelTest extends KernelTestBase {
     $this->assertStringContainsString('field_txt', $result['error']);
     $this->container->get('entity_type.manager')->getStorage('node')->resetCache([$node->id()]);
     $this->assertSame('FR titre', \Drupal\node\Entity\Node::load($node->id())->getTranslation('fr')->label(), 'The node was saved all the same.');
+  }
+
+  /**
+   * A translation says what its text format does not let through.
+   *
+   * The content, batch and JSON:API tools say it (beta32, beta33). A
+   * translation writes the same kind of text, in the node and in its
+   * paragraphs, and said only that it was created or updated.
+   */
+  public function testATranslationSaysWhatTheFormatLoses(): void {
+    \Drupal\filter\Entity\FilterFormat::create([
+      'format' => 'basic_html',
+      'name' => 'Basic',
+      'filters' => ['filter_html' => ['status' => TRUE, 'settings' => ['allowed_html' => '<p> <strong>', 'filter_html_help' => FALSE, 'filter_html_nofollow' => FALSE]]],
+    ])->save();
+    FieldStorageConfig::create(['field_name' => 'field_intro', 'entity_type' => 'node', 'type' => 'text_long', 'translatable' => TRUE])->save();
+    FieldConfig::create(['field_name' => 'field_intro', 'entity_type' => 'node', 'bundle' => 'article', 'translatable' => TRUE])->save();
+    $this->setUpCurrentUser([], ['access content', 'translate article node', 'create content translations', 'update content translations', 'use text format basic_html']);
+    $paragraph = Paragraph::create(['type' => 'text_block', 'langcode' => 'en', 'field_text' => ['value' => '<p>EN</p>', 'format' => 'basic_html']]);
+    $paragraph->save();
+    $node = Node::create([
+      'type' => 'article',
+      'title' => 'EN',
+      'langcode' => 'en',
+      'field_intro' => ['value' => '<p>EN intro</p>', 'format' => 'basic_html'],
+      'field_sections' => [$paragraph],
+    ]);
+    $node->save();
+    $nid = (int) $node->id();
+    $pid = (string) $paragraph->id();
+
+    $result = $this->translationService->translateContent($nid, 'fr', [
+      'title' => 'FR',
+      'field_intro' => '<h2>Titre</h2><p>FR</p>',
+      'paragraphs' => [$pid => ['field_text' => '<table><tr><td>x</td></tr></table>']],
+    ]);
+    $this->assertTrue($result['success'], $result['error'] ?? '');
+    $said = $result['data']['message'];
+    foreach (['field_intro', '<h2>', 'paragraph ' . $pid, '<table>', "'basic_html'"] as $part) {
+      $this->assertStringContainsString($part, $said);
+    }
+
+    $said = $this->translationService->updateTranslation($nid, 'fr', ['paragraphs' => [$pid => ['field_text' => '<h1>x</h1>']]])['data']['message'];
+    $this->assertStringContainsString('<h1>', $said);
+    $said = $this->translationService->updateTranslation($nid, 'fr', ['field_intro' => '<p>ok <strong>b</strong></p>'])['data']['message'];
+    $this->assertStringNotContainsString('text format', $said);
+    $said = $this->translationService->updateTranslation($nid, 'fr', ['title' => 'FR 2'])['data']['message'];
+    $this->assertStringNotContainsString('text format', $said);
   }
 
 }

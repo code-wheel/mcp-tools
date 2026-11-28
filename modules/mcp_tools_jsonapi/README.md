@@ -34,7 +34,7 @@ drush en mcp_tools_jsonapi
 
 Configure at `/admin/config/services/mcp-tools/jsonapi`:
 
-- **Blocked entity types** - Entity types that should never be accessible (default: user, shortcut)
+- **Blocked entity types** - Entity types that should never be accessible (default: user, shortcut, shortcut_set, menu_link_content, path_alias, redirect, webform_submission)
 - **Allowed entity types** - Explicit allowlist (empty = all non-blocked types)
 - **Allow write operations** - Enable/disable create/update/delete
 - **Max items per page** - Pagination limit (default: 50)
@@ -75,7 +75,7 @@ AI calls: mcp_jsonapi_list_entities(
 
 ## Safety Features
 
-- Blocks sensitive entity types by default (user, shortcut)
+- Blocks sensitive entity types by default (user, shortcut, shortcut_set, menu_link_content, path_alias, redirect, webform_submission)
 - Always blocks hardcoded sensitive types (key, oauth2_token, etc.)
 - Respects Drupal entity access permissions
 - Write operations require explicit `write` scope

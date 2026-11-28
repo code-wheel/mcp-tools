@@ -8,7 +8,8 @@ Migrate API.
 - Each import is a migration (migrate_plus), named by its entity type,
   bundle and key. Run the same import again and it updates what it made.
   It makes no copies.
-- `dry_run` says what each row would do and writes nothing.
+- `dry_run` says what each row would do and writes nothing. It needs no
+  yes, where the import itself does.
 - Up to 1000 rows an import, 100 a call. The answer has `remaining` and
   `done`: call again with the same rows and key until `done` is true.
 - Every entity is checked by Drupal's validation before it is saved. A row
@@ -46,6 +47,12 @@ It needs migrate and migrate_plus. migrate_tools is optional, for Drush.
 
 A key is the column whose value names a row for good. A later import with
 the same key updates the row's entity.
+
+A row is left as it is, with the reason, when the entity it would update
+has a draft that waits: an import changes what is live, and the draft
+would be left behind it. Publish the draft or take it back first
+(`mcp_moderation_set_state`), or change the draft with
+`mcp_update_content`. The other rows run.
 
 | Entity type | Key | When the key matches something the import did not make |
 |---|---|---|

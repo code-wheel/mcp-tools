@@ -1,0 +1,9 @@
+name: 'MCP Tools - OAuth'
+type: module
+description: 'A login per Drupal user for the HTTP endpoint, on Simple OAuth: each call runs as the token''s user, with Drupal''s permissions.'
+core_version_requirement: ^10.5 || ^11 || ^12
+package: MCP Tools
+lifecycle: experimental
+dependencies:
+  - mcp_tools:mcp_tools_remote
+  - simple_oauth:simple_oauth (>=6.0)

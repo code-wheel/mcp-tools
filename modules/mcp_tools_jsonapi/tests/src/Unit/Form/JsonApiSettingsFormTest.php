@@ -81,7 +81,6 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
     // Use reflection to call protected method.
     $reflection = new \ReflectionClass($form);
     $method = $reflection->getMethod('getEditableConfigNames');
-    $method->setAccessible(TRUE);
 
     $names = $method->invoke($form);
     $this->assertSame(['mcp_tools_jsonapi.settings'], $names);
@@ -277,7 +276,6 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
     // Use reflection to call protected method.
     $reflection = new \ReflectionClass($form);
     $method = $reflection->getMethod('getEntityTypeOptions');
-    $method->setAccessible(TRUE);
     $options = $method->invoke($form);
 
     $this->assertArrayHasKey('node', $options);
@@ -316,7 +314,6 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
     // Use reflection to call protected method.
     $reflection = new \ReflectionClass($form);
     $method = $reflection->getMethod('getEntityTypeOptions');
-    $method->setAccessible(TRUE);
     $options = $method->invoke($form);
 
     // Should only have one entry for 'node'.
@@ -346,7 +343,6 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
     // Use reflection to call protected method.
     $reflection = new \ReflectionClass($form);
     $method = $reflection->getMethod('getEntityTypeOptions');
-    $method->setAccessible(TRUE);
     $options = $method->invoke($form);
 
     // Should not throw, should return empty options.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_pathauto\Service;
 
+use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
@@ -24,7 +25,24 @@ class PathautoService {
     protected PathautoGeneratorInterface $pathautoGenerator,
     protected AccessManager $accessManager,
     protected AuditLogger $auditLogger,
+    protected ?EntityTypeBundleInfoInterface $bundleInfo = NULL,
   ) {}
+
+  /**
+   * Why a bundle cannot be a pattern's, or NULL when it can.
+   *
+   * A pattern for a bundle the type does not have matches nothing.
+   */
+  protected function unknownBundle(string $entityType, string $bundle): ?string {
+    if ($this->bundleInfo === NULL || $bundle === '') {
+      return NULL;
+    }
+    $bundles = array_keys($this->bundleInfo->getBundleInfo($entityType));
+    if (in_array($bundle, $bundles, TRUE)) {
+      return NULL;
+    }
+    return "'$bundle' is not a bundle of $entityType. There are: " . implode(', ', $bundles) . '. Nothing was saved.';
+  }
 
   /**
    * List all URL alias patterns.
@@ -142,6 +160,9 @@ class PathautoService {
         'status' => TRUE,
       ]);
       if ($bundle && $entityTypeDefinition->getKey('bundle')) {
+        if (($why = $this->unknownBundle($entityType, $bundle)) !== NULL) {
+          return ['success' => FALSE, 'error' => $why];
+        }
         $this->setBundleCondition($patternEntity, $entityType, $bundle);
         // Pathauto uses the first pattern that matches, by weight. Its own
         // form gives a pattern for one bundle -5, so that it wins over a
@@ -150,6 +171,9 @@ class PathautoService {
       }
 
       $patternEntity->save();
+      // Pathauto trims it and puts a slash in front on save: answer with
+      // what it stored, as the site lists it.
+      $pattern = (string) $patternEntity->getPattern();
 
       $this->auditLogger->logSuccess('create_pattern', 'pathauto_pattern', $id, [
         'label' => $label,
@@ -231,6 +255,9 @@ class PathautoService {
         if ($entityTypeDefinition) {
           $bundleKey = $entityTypeDefinition->getKey('bundle');
           if ($bundleKey) {
+            if (($why = $this->unknownBundle($entityType, (string) $values['bundle'])) !== NULL) {
+              return ['success' => FALSE, 'error' => $why];
+            }
             $this->setBundleCondition($pattern, $entityType, (string) $values['bundle']);
             $updated[] = 'bundle';
           }

@@ -15,3 +15,25 @@ services:
       - '@mcp_tools.access_manager'
       - '@mcp_tools.audit_logger'
       - '@mcp_tools_translate.access'
+      - '@?content_moderation.moderation_information'
+  mcp_tools_translate.entity_translation:
+    class: Drupal\mcp_tools_translate\Service\EntityTranslationService
+    arguments:
+      - '@entity_type.manager'
+      - '@entity_field.manager'
+      - '@language_manager'
+      - '@mcp_tools.access_manager'
+      - '@mcp_tools.audit_logger'
+      - '@mcp_tools_translate.access'
+      - '@content_translation.manager'
+      - '@?content_moderation.moderation_information'
+  mcp_tools_translate.config_translation:
+    class: Drupal\mcp_tools_translate\Service\ConfigTranslationService
+    arguments:
+      - '@config.factory'
+      - '@config.typed'
+      - '@language_manager'
+      - '@module_handler'
+      - '@current_user'
+      - '@mcp_tools.access_manager'
+      - '@mcp_tools.audit_logger'

@@ -11,6 +11,7 @@ use Drupal\Core\File\FileSystemInterface;
 use Drupal\file\Entity\File;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\PublicAddress;
 use Drupal\mcp_tools_media\Service\MediaService;
 use GuzzleHttp\ClientInterface;
 
@@ -153,8 +154,10 @@ abstract class AbstractRemoteFileService {
       return ['success' => FALSE, 'error' => 'Unable to resolve hostname.'];
     }
 
-    // Reject private ranges, reserved ranges, loopback, and link-local.
-    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+    // Only an address of the public internet: not a private, loopback or
+    // link-local one, and none of RFC 6890's other special blocks (the
+    // shared address space 100.64.0.0/10 holds a cloud's metadata service).
+    if (!PublicAddress::is($ip)) {
       return [
         'success' => FALSE,
         'error' => 'URLs pointing to private or internal networks are not allowed.',

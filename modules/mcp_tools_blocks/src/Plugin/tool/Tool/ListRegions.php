@@ -25,7 +25,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'theme' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Theme'),
-      description: new TranslatableMarkup('Theme machine name (e.g., "olivero"). Defaults to active theme if omitted.'),
+      description: new TranslatableMarkup('Theme machine name. Defaults to the active theme if omitted.'),
       required: FALSE,
     ),
   ],

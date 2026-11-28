@@ -93,7 +93,7 @@ class AuditLoggerTest extends UnitTestCase {
     $this->accessManager->method('getCurrentScopes')->willReturn(['read', 'write']);
     $this->rateLimiter->method('getStatus')->willReturn([
       'enabled' => FALSE,
-      'client_id' => 'abcdef123456...',
+      'client_id' => 'abcdef123456...', // gitleaks:allow
       'limits' => [],
       'current_usage' => [],
     ]);

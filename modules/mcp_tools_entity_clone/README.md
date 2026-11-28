@@ -25,33 +25,6 @@ Clone a single entity with optional title modifications and child paragraph hand
 - `title_suffix` (optional): Suffix to add to the cloned entity title
 - `clone_children` (optional): Whether to clone child paragraphs (default: true)
 
-**Example - Basic clone:**
-```json
-{
-  "entity_type": "node",
-  "entity_id": "42"
-}
-```
-
-**Example - Clone with custom title:**
-```json
-{
-  "entity_type": "node",
-  "entity_id": "42",
-  "title_prefix": "[DRAFT] ",
-  "title_suffix": " - Copy"
-}
-```
-
-**Example - Clone without child paragraphs:**
-```json
-{
-  "entity_type": "node",
-  "entity_id": "42",
-  "clone_children": false
-}
-```
-
 **Example Response:**
 ```json
 {
@@ -121,36 +94,6 @@ List all entity types that support cloning.
 
 **Input:** None
 
-**Example Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "types": [
-      {
-        "entity_type": "node",
-        "label": "Content",
-        "has_bundles": true,
-        "bundles": [
-          {"id": "article", "label": "Article"},
-          {"id": "page", "label": "Basic page"}
-        ]
-      },
-      {
-        "entity_type": "media",
-        "label": "Media",
-        "has_bundles": true,
-        "bundles": [
-          {"id": "image", "label": "Image"},
-          {"id": "document", "label": "Document"}
-        ]
-      }
-    ],
-    "total": 2
-  }
-}
-```
-
 ### mcp_entity_clone_settings
 
 Get clone settings and reference field information for a specific entity type and bundle.
@@ -158,54 +101,6 @@ Get clone settings and reference field information for a specific entity type an
 **Input:**
 - `entity_type` (required): The entity type (e.g., node, media)
 - `bundle` (required): The bundle/content type machine name (e.g., article, page)
-
-**Example:**
-```json
-{
-  "entity_type": "node",
-  "bundle": "article"
-}
-```
-
-**Example Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "entity_type": "node",
-    "bundle": "article",
-    "settings": {
-      "take_ownership": true,
-      "no_suffix": false,
-      "default_suffix": " (Clone)"
-    },
-    "reference_fields": [
-      {
-        "name": "field_related_articles",
-        "label": "Related Articles",
-        "target_type": "node",
-        "cardinality": -1
-      },
-      {
-        "name": "field_author",
-        "label": "Author",
-        "target_type": "user",
-        "cardinality": 1
-      }
-    ],
-    "paragraph_fields": [
-      {
-        "name": "field_content_blocks",
-        "label": "Content Blocks",
-        "target_type": "paragraph",
-        "cardinality": -1
-      }
-    ],
-    "has_paragraphs": true,
-    "message": "Clone settings for node.article retrieved."
-  }
-}
-```
 
 ## Supported Entity Types
 
@@ -225,49 +120,6 @@ Write operations (clone) require:
 
 All clone operations are logged via the AuditLogger.
 
-## Example Workflows
-
-### Clone a landing page with all components
-
-```
-1. First, check the content structure:
-   mcp_entity_clone_settings
-   {"entity_type": "node", "bundle": "landing_page"}
-
-2. Clone the landing page (paragraphs are cloned automatically):
-   mcp_entity_clone_clone
-   {
-     "entity_type": "node",
-     "entity_id": "100",
-     "title_suffix": " - February Campaign"
-   }
-```
-
-### Clone an article with its featured media
-
-```
-1. Clone with reference fields:
-   mcp_entity_clone_with_refs
-   {
-     "entity_type": "node",
-     "entity_id": "42",
-     "reference_fields": ["field_featured_image", "field_gallery"]
-   }
-```
-
-### Create a template from existing content
-
-```
-1. Clone and prefix as template:
-   mcp_entity_clone_clone
-   {
-     "entity_type": "node",
-     "entity_id": "50",
-     "title_prefix": "[TEMPLATE] ",
-     "title_suffix": ""
-   }
-```
-
 ## Paragraph Handling
 
 When cloning nodes with paragraphs:
@@ -280,7 +132,6 @@ When cloning nodes with paragraphs:
 
 ## Notes
 
-- Cloned entities are created as unpublished by default
+- Every clone is saved unpublished, the referenced ones too
 - The clone receives a "(Clone)" suffix unless custom prefix/suffix is specified
-- Entity Clone module configuration is respected when available
-- All operations create audit log entries for tracking
+- `mcp_entity_clone_settings` reports the Entity Clone module's settings; the clone tools do not apply them

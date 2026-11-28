@@ -295,6 +295,13 @@ class McpToolsServerFactory {
       if (!$includeAllTools && (!is_string($provider) || !str_starts_with($provider, 'mcp_tools'))) {
         continue;
       }
+      // A tool that says it cannot work on this site is nobody's to call:
+      // it is left out, and not counted among those this session may not
+      // call (the instructions said tools were hidden from a session that
+      // has every scope).
+      if ($this->accessManager !== NULL && $this->accessManager->unmetRequirement($definition) !== NULL) {
+        continue;
+      }
       if ($this->accessManager !== NULL && !$this->accessManager->listsTool($definition)) {
         $hidden++;
         continue;

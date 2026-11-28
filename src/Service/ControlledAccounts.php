@@ -30,6 +30,15 @@ final class ControlledAccounts {
   }
 
   /**
+   * Forgets every such account, when the module is uninstalled.
+   */
+  public static function clear(): void {
+    if (\Drupal::hasContainer() && \Drupal::hasService('keyvalue')) {
+      \Drupal::keyValue(self::COLLECTION)->deleteAll();
+    }
+  }
+
+  /**
    * Whether a connection can act as this account.
    */
   public static function has(int $uid): bool {

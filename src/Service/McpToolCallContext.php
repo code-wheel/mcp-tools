@@ -11,6 +11,7 @@ use Drupal\Core\Cache\MemoryCache\MemoryCacheInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\State\StateInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Tracks whether an MCP tool call is currently executing.
@@ -68,6 +69,8 @@ class McpToolCallContext {
    *   Core's per-process cache of the permissions worked out for accounts.
    * @param \Drupal\Core\Entity\EntityFieldManagerInterface|null $entityFieldManager
    *   The field manager, whose in-memory field lists are dropped.
+   * @param \Symfony\Component\HttpFoundation\RequestStack|null $requestStack
+   *   The request stack, whose request time is moved on to now.
    */
   public function __construct(
     private readonly ?StateInterface $state = NULL,
@@ -76,6 +79,7 @@ class McpToolCallContext {
     private readonly ?CacheTagsChecksumInterface $cacheTagsChecksum = NULL,
     private readonly ?CacheBackendInterface $accessPolicyMemoryCache = NULL,
     private readonly ?EntityFieldManagerInterface $entityFieldManager = NULL,
+    private readonly ?RequestStack $requestStack = NULL,
   ) {}
 
   /**
@@ -115,6 +119,25 @@ class McpToolCallContext {
       // in memory and leaves the cache all requests share alone.
       $this->entityFieldManager?->useCaches(FALSE);
       $this->entityFieldManager?->useCaches(TRUE);
+      // The request time too. Drupal dates what is made and changed, and
+      // tells what has expired, by the time of the request, and the
+      // long-running stdio server kept the one it started with: an hour
+      // in, a new account was an hour old and an update was dated before
+      // the content it changed. Eight services were given the clock one by
+      // one; every other save, and everything else that asks the request
+      // time, still had the old one. Over HTTP a call starts with its
+      // request, so this changes nothing there.
+      $now = time();
+      foreach (array_filter([$this->requestStack?->getCurrentRequest(), $this->requestStack?->getMainRequest()]) as $request) {
+        if ((int) $request->server->get('REQUEST_TIME') < $now) {
+          $request->server->set('REQUEST_TIME', $now);
+          $request->server->set('REQUEST_TIME_FLOAT', microtime(TRUE));
+        }
+      }
+      if ((int) ($_SERVER['REQUEST_TIME'] ?? $now) < $now) {
+        $_SERVER['REQUEST_TIME'] = $now;
+        $_SERVER['REQUEST_TIME_FLOAT'] = microtime(TRUE);
+      }
     }
     $this->depth++;
   }

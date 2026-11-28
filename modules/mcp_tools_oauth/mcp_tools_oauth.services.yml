@@ -1,0 +1,54 @@
+services:
+  # The HTTP endpoint asks this one about a Bearer value that is not one of
+  # its API keys.
+  mcp_tools_remote.bearer_auth:
+    class: Drupal\mcp_tools_oauth\OAuthBearer
+    arguments:
+      - '@simple_oauth.authentication.simple_oauth'
+      - '@config.factory'
+      - '@mcp_tools_oauth.cimd_clients'
+      - '@simple_oauth.oauth2_scope.provider'
+
+  # Clients known by their client ID metadata document. Off unless the site
+  # turns it on and names hosts and scopes.
+  mcp_tools_oauth.cimd_fetcher:
+    class: Drupal\mcp_tools_oauth\Cimd\DocumentFetcher
+    arguments:
+      - '@http_client'
+  logger.channel.mcp_tools_oauth:
+    parent: logger.channel_base
+    arguments: ['mcp_tools_oauth']
+  mcp_tools_oauth.cimd_clients:
+    class: Drupal\mcp_tools_oauth\Cimd\CimdClients
+    arguments:
+      - '@config.factory'
+      - '@entity_type.manager'
+      - '@keyvalue'
+      - '@mcp_tools_oauth.cimd_fetcher'
+      - '@flood'
+      - '@datetime.time'
+      - '@simple_oauth.oauth2_scope.provider'
+      - '@logger.channel.mcp_tools_oauth'
+      - '@lock'
+      - '@request_stack'
+  # Simple OAuth asks this one for a client: the record of a client known
+  # by its document is made or refreshed first.
+  mcp_tools_oauth.cimd_client_repository:
+    class: Drupal\mcp_tools_oauth\Cimd\CimdClientRepository
+    decorates: simple_oauth.repositories.client
+    arguments:
+      - '@mcp_tools_oauth.cimd_client_repository.inner'
+      - '@mcp_tools_oauth.cimd_clients'
+  mcp_tools_oauth.cimd_settings_subscriber:
+    class: Drupal\mcp_tools_oauth\EventSubscriber\CimdSettingsSubscriber
+    arguments:
+      - !service_closure '@mcp_tools_oauth.cimd_clients'
+    tags:
+      - { name: event_subscriber }
+  mcp_tools_oauth.cimd_authorize_subscriber:
+    class: Drupal\mcp_tools_oauth\EventSubscriber\CimdAuthorizeSubscriber
+    arguments:
+      - '@mcp_tools_oauth.cimd_clients'
+      - '@current_route_match'
+    tags:
+      - { name: event_subscriber }

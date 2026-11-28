@@ -11,6 +11,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AdminRoles;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\ControlledAccounts;
+use Drupal\mcp_tools\Service\PermissionText;
 use Drupal\user\Entity\Role;
 use Drupal\user\PermissionHandlerInterface;
 use Drupal\user\RoleInterface;
@@ -150,8 +151,8 @@ class RoleService {
           $provider = $allPermissions[$permission]['provider'] ?? 'unknown';
           $permissionsByProvider[$provider][] = [
             'id' => $permission,
-            'title' => (string) ($allPermissions[$permission]['title'] ?? $permission),
-            'description' => (string) ($allPermissions[$permission]['description'] ?? ''),
+            'title' => PermissionText::plain($allPermissions[$permission]['title'] ?? $permission),
+            'description' => PermissionText::plain($allPermissions[$permission]['description'] ?? ''),
             'restrict_access' => !empty($allPermissions[$permission]['restrict access']),
           ];
         }

@@ -34,8 +34,19 @@ use Drupal\tool\TypedData\InputDefinition;
       description: new TranslatableMarkup('The entity ID.'),
       required: TRUE,
     ),
+    'language' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Language'),
+      description: new TranslatableMarkup('The language version whose tags to read, such as fr. Default: the source language.'),
+      required: FALSE,
+    ),
   ],
   output_definitions: [
+    'language' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Language'),
+      description: new TranslatableMarkup('The language version the tags are of.'),
+    ),
     'metatag_field' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Metatag field'),
@@ -107,7 +118,8 @@ class GetEntityMetatags extends McpToolsToolBase {
       return ['success' => FALSE, 'error' => 'Both entity_type and entity_id are required.'];
     }
 
-    return $this->metatagService->getEntityMetatags($entityType, (int) $entityId);
+    $language = isset($input['language']) && $input['language'] !== '' ? (string) $input['language'] : NULL;
+    return $this->metatagService->getEntityMetatags($entityType, (int) $entityId, $language);
   }
 
 }

@@ -133,7 +133,10 @@ class MenuManagementService {
         'data' => [
           'id' => $id,
           'label' => $label,
-          'message' => "Menu '$label' ($id) created successfully.",
+          // The block to show it with: a model took it that custom menus
+          // have none (framework run of 2026-11-27).
+          'block_plugin_id' => "system_menu_block:$id",
+          'message' => "Menu '$label' ($id) created successfully. Show it with mcp_place_block, plugin_id system_menu_block:$id.",
           'admin_path' => "/admin/structure/menu/manage/$id",
         ],
       ];
@@ -255,7 +258,7 @@ class MenuManagementService {
       // Handle parent link. Drupal puts a link whose parent it does not know
       // at the top, and one whose parent is in another menu into that menu;
       // the answer named the menu that was asked.
-      if (!empty($options['parent'])) {
+      if (isset($options['parent']) && (string) $options['parent'] !== '') {
         $parent = $this->parent((string) $options['parent'], $menuName);
         if (is_array($parent)) {
           return $parent;
@@ -515,6 +518,12 @@ class MenuManagementService {
    *   The plugin id, or a failed result.
    */
   protected function parent(string $given, string $menuName): string|array {
+    if ($given === '0') {
+      return [
+        'success' => FALSE,
+        'error' => "0 is no menu link. Leave parent out for a link at the top of '$menuName', or give the plugin_id of the link to put it under (mcp_tools_get_menu_tree shows them), or its id.",
+      ];
+    }
     $parent = $given;
     if (ctype_digit($parent) && ($parentLink = $this->entityTypeManager->getStorage('menu_link_content')->load((int) $parent))) {
       $parent = $parentLink->getPluginId();

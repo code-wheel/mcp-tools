@@ -40,6 +40,12 @@ use Drupal\tool\TypedData\InputDefinition;
       label: new TranslatableMarkup('Configuration Data'),
       description: new TranslatableMarkup('The configuration values as a nested object. Structure varies by config type.'),
     ),
+    'overridden' => new OutputDefinition(
+      data_type: 'list',
+      label: new TranslatableMarkup('Overridden keys'),
+      description: new TranslatableMarkup('Keys that settings.php or a module sets to another value than the stored one, which the site uses. Only when there are any; their values are not given.'),
+      required: FALSE,
+    ),
   ],
 )]
 class GetConfig extends McpToolsToolBase {

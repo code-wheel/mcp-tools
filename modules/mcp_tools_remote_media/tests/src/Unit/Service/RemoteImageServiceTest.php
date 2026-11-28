@@ -130,7 +130,6 @@ class RemoteImageServiceTest extends UnitTestCase {
 
     $reflection = new \ReflectionClass($service);
     $method = $reflection->getMethod('getAllowedMimeTypes');
-    $method->setAccessible(TRUE);
     $mimeTypes = $method->invoke($service);
 
     $this->assertCount(5, $mimeTypes);
@@ -149,11 +148,9 @@ class RemoteImageServiceTest extends UnitTestCase {
     $reflection = new \ReflectionClass($service);
 
     $mimeTypesMethod = $reflection->getMethod('getAllowedMimeTypes');
-    $mimeTypesMethod->setAccessible(TRUE);
     $allowedMimes = $mimeTypesMethod->invoke($service);
 
     $mimeToExtMethod = $reflection->getMethod('getMimeToExtMap');
-    $mimeToExtMethod->setAccessible(TRUE);
     $mimeToExt = $mimeToExtMethod->invoke($service);
 
     foreach ($allowedMimes as $mime) {
@@ -169,7 +166,6 @@ class RemoteImageServiceTest extends UnitTestCase {
     $service = $this->createService();
     $reflection = new \ReflectionClass($service);
     $method = $reflection->getMethod('getOperationName');
-    $method->setAccessible(TRUE);
 
     $this->assertSame('fetch_remote_image', $method->invoke($service));
   }
@@ -218,7 +214,6 @@ class RemoteImageServiceTest extends UnitTestCase {
     $service = $this->createService();
     $reflection = new \ReflectionClass($service);
     $method = $reflection->getMethod('sanitizeContent');
-    $method->setAccessible(TRUE);
 
     $dirty = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert("xss")</script><circle r="50"/></svg>';
     $result = $method->invoke($service, $dirty, 'image/svg+xml');
@@ -236,7 +231,6 @@ class RemoteImageServiceTest extends UnitTestCase {
     $service = $this->createService();
     $reflection = new \ReflectionClass($service);
     $method = $reflection->getMethod('sanitizeContent');
-    $method->setAccessible(TRUE);
 
     $dirty = '<svg xmlns="http://www.w3.org/2000/svg"><rect onload="alert(1)" width="100"/></svg>';
     $result = $method->invoke($service, $dirty, 'image/svg+xml');
@@ -253,7 +247,6 @@ class RemoteImageServiceTest extends UnitTestCase {
     $service = $this->createService();
     $reflection = new \ReflectionClass($service);
     $method = $reflection->getMethod('sanitizeContent');
-    $method->setAccessible(TRUE);
 
     $dirty = '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><body xmlns="http://www.w3.org/1999/xhtml"><script>alert(1)</script></body></foreignObject></svg>';
     $result = $method->invoke($service, $dirty, 'image/svg+xml');
@@ -270,7 +263,6 @@ class RemoteImageServiceTest extends UnitTestCase {
     $service = $this->createService();
     $reflection = new \ReflectionClass($service);
     $method = $reflection->getMethod('sanitizeContent');
-    $method->setAccessible(TRUE);
 
     $body = 'raw-jpeg-bytes';
     $result = $method->invoke($service, $body, 'image/jpeg');
@@ -285,7 +277,6 @@ class RemoteImageServiceTest extends UnitTestCase {
     $service = $this->createService();
     $reflection = new \ReflectionClass($service);
     $method = $reflection->getMethod('sanitizeContent');
-    $method->setAccessible(TRUE);
 
     $dirty = 'this is not xml at all <<<<>>>';
     $result = $method->invoke($service, $dirty, 'image/svg+xml');

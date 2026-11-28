@@ -87,6 +87,11 @@ final class TranslatableFieldsKernelTest extends KernelTestBase {
 
     // The body field of core, and a field whose name has another prefix.
     // Drupal 10 brings the storage of the body field with the node module.
+    // From 11.5 its type is in the module text_with_summary, which a site
+    // with such fields has on.
+    if ($this->container->get('extension.list.module')->exists('text_with_summary')) {
+      $this->enableModules(['text_with_summary']);
+    }
     $this->summary = $this->container->get('plugin.manager.field.field_type')->hasDefinition('text_with_summary');
     if (FieldStorageConfig::loadByName('node', 'body') === NULL) {
       FieldStorageConfig::create(['field_name' => 'body', 'entity_type' => 'node', 'type' => $this->summary ? 'text_with_summary' : 'text_long'])->save();
@@ -99,7 +104,7 @@ final class TranslatableFieldsKernelTest extends KernelTestBase {
     // The first user is uid 1 and passes every permission check.
     $this->createUser();
     // A translator as Drupal's forms want one (tools follow entity access).
-    $this->setUpCurrentUser([], ['translate article node', 'translate any entity', 'create content translations', 'update content translations']);
+    $this->setUpCurrentUser([], ['access content', 'translate article node', 'translate any entity', 'create content translations', 'update content translations']);
     $this->config('mcp_tools.settings')
       ->set('access.allowed_scopes', ['read', 'write'])
       ->set('access.read_only_mode', FALSE)

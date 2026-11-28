@@ -19,7 +19,7 @@ use Drupal\tool\TypedData\InputDefinition;
 #[Tool(
   id: 'mcp_paragraphs_delete_type',
   label: new TranslatableMarkup('Delete Paragraph Type'),
-  description: new TranslatableMarkup('Delete a paragraph type. Will fail if paragraphs exist unless force=true.'),
+  description: new TranslatableMarkup('Delete a paragraph type that no paragraph uses. A type in use is refused, as the form of Paragraphs refuses it.'),
   operation: ToolOperation::Write,
   destructive: TRUE,
   input_definitions: [
@@ -32,7 +32,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'force' => new InputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup('Force Delete'),
-      description: new TranslatableMarkup('Delete even if paragraphs exist (dangerous!)'),
+      description: new TranslatableMarkup('Kept for older callers: a type in use is refused with it too.'),
       required: FALSE,
       default_value: FALSE,
     ),
@@ -47,11 +47,6 @@ use Drupal\tool\TypedData\InputDefinition;
       data_type: 'string',
       label: new TranslatableMarkup('Result Message'),
       description: new TranslatableMarkup('Human-readable confirmation of the deletion. WARNING: This operation cannot be undone.'),
-    ),
-    'deleted_paragraphs' => new OutputDefinition(
-      data_type: 'integer',
-      label: new TranslatableMarkup('Deleted Paragraphs Count'),
-      description: new TranslatableMarkup('Number of paragraph entities deleted when force=true. Zero if no paragraphs existed.'),
     ),
   ],
 )]

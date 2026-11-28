@@ -1,0 +1,6 @@
+mcp_tools_oauth.settings:
+  title: 'OAuth'
+  description: 'Which OAuth scopes give a token write or admin.'
+  route_name: mcp_tools_oauth.settings
+  parent: mcp_tools.settings
+  weight: 21

@@ -39,9 +39,40 @@ class SecurityUpdateChecker {
     -4 => 'fetch_pending',
   ];
 
+  /**
+   * Constructs the checker.
+   *
+   * @param \Drupal\Core\State\StateInterface|null $state
+   *   The state, for when Drupal last looked.
+   * @param object|null $updateManager
+   *   The update manager. From Drupal 11.5 it has getAvailable() and
+   *   calculateProjectData(); the functions of the same work are deprecated
+   *   there and removed from Drupal 13.
+   */
   public function __construct(
     protected ?StateInterface $state = NULL,
+    protected ?object $updateManager = NULL,
   ) {}
+
+  /**
+   * The releases Drupal knows of, fetched again.
+   */
+  private function available(): array|false {
+    if ($this->updateManager !== NULL && method_exists($this->updateManager, 'getAvailable')) {
+      return $this->updateManager->getAvailable(TRUE);
+    }
+    return update_get_available(TRUE);
+  }
+
+  /**
+   * The installed projects with their update status.
+   */
+  private function projectData(array $available): array {
+    if ($this->updateManager !== NULL && method_exists($this->updateManager, 'calculateProjectData')) {
+      return $this->updateManager->calculateProjectData($available);
+    }
+    return update_calculate_project_data($available);
+  }
 
   /**
    * Get all available updates.
@@ -54,8 +85,8 @@ class SecurityUpdateChecker {
    */
   public function getAvailableUpdates(bool $securityOnly = FALSE): array {
     // Refresh update data if needed.
-    if ($available = update_get_available(TRUE)) {
-      $projectData = update_calculate_project_data($available);
+    if ($available = $this->available()) {
+      $projectData = $this->projectData($available);
     }
     else {
       return [
@@ -142,14 +173,14 @@ class SecurityUpdateChecker {
    *   Core update status.
    */
   public function getCoreStatus(): array {
-    $available = update_get_available(TRUE);
+    $available = $this->available();
     if (!$available || !isset($available['drupal'])) {
       return [
         'error' => 'Unable to fetch Drupal core update information.',
       ];
     }
 
-    $projectData = update_calculate_project_data($available);
+    $projectData = $this->projectData($available);
     $core = $projectData['drupal'] ?? NULL;
 
     if (!$core) {

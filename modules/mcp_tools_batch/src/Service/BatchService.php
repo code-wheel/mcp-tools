@@ -7,17 +7,22 @@ namespace Drupal\mcp_tools_batch\Service;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\content_moderation\ModerationInformationInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\ActiveWorkspace;
 use Drupal\mcp_tools\Service\AdminRoles;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\EntityReferences;
 use Drupal\mcp_tools\Service\FieldValue;
+use Drupal\mcp_tools\Service\LatestRevision;
 use Drupal\mcp_tools\Service\McpClientBridge;
 use Drupal\mcp_tools\Service\OwnRoles;
 use Drupal\mcp_tools\Service\TermParent;
 use Drupal\mcp_tools\Service\TextFormat;
+use Drupal\mcp_tools\Service\TextLoss;
 
 /**
  * Service for batch/bulk operations.
@@ -43,7 +48,23 @@ class BatchService {
     protected AuditLogger $auditLogger,
     protected TimeInterface $time,
     protected ?McpClientBridge $clientBridge = NULL,
+    protected ?ModerationInformationInterface $moderationInformation = NULL,
   ) {}
+
+  /**
+   * Why a status cannot be set on this node, or NULL.
+   *
+   * On moderated content Content Moderation sets the status from the state
+   * on save: the status asked for was put back, or refused as a permission
+   * with no way on. The content tools say the same.
+   */
+  private function moderated(object $node): ?string {
+    if ($this->moderationInformation === NULL || !$this->moderationInformation->isModeratedEntity($node)) {
+      return NULL;
+    }
+    $what = $node->isNew() ? "Content type '{$node->bundle()}'" : 'Content ' . $node->id();
+    return "$what is under a moderation workflow: its state decides whether it is published. Leave status out, and use mcp_moderation_set_state for that.";
+  }
 
   /**
    * Create multiple content items at once.
@@ -86,6 +107,7 @@ class BatchService {
 
     $created = [];
     $errors = [];
+    $notices = [];
 
     foreach ($items as $index => $item) {
       $this->clientBridge?->progress($index + 1, count($items), sprintf('Creating item %d of %d', $index + 1, count($items)));
@@ -108,6 +130,7 @@ class BatchService {
         ];
 
         // Process fields. A name the type does not have refuses the item.
+        $asGiven = [];
         if (!empty($item['fields'])) {
           if (($why = FieldValue::unknown($fieldDefinitions, array_keys($item['fields']), "node $contentType")) !== NULL) {
             throw new \InvalidArgumentException($why);
@@ -115,10 +138,14 @@ class BatchService {
           foreach ($item['fields'] as $fieldName => $value) {
             $fieldName = (string) FieldValue::fieldName($fieldDefinitions, (string) $fieldName);
             $nodeData[$fieldName] = $this->normalizeFieldValue($fieldName, $value, $fieldDefinitions);
+            $asGiven[$fieldName] = $value;
           }
         }
 
         $node = $this->entityTypeManager->getStorage('node')->create($nodeData);
+        if (isset($item['status']) && ($why = $this->moderated($node)) !== NULL) {
+          throw new \InvalidArgumentException($why);
+        }
         // Use getCurrentTime() to avoid frozen REQUEST_TIME in server mode.
         $now = $this->time->getCurrentTime();
         $node->setCreatedTime($now);
@@ -138,6 +165,10 @@ class BatchService {
           throw new \InvalidArgumentException($problem);
         }
         $node->save();
+        // A node always is; the unit tests' stand-in is not.
+        if ($node instanceof FieldableEntityInterface && ($notice = TextLoss::notice($node, $asGiven)) !== '') {
+          $notices[$notice][] = $index;
+        }
 
         $created[] = [
           'index' => $index,
@@ -170,7 +201,7 @@ class BatchService {
       'error_count' => count($errors),
       'created' => $created,
       'errors' => $errors,
-      'message' => sprintf('Batch create complete: %d created, %d errors.', count($created), count($errors)),
+      'message' => sprintf('Batch create complete: %d created, %d errors.', count($created), count($errors)) . self::itemNotices($notices),
     ]);
   }
 
@@ -201,6 +232,8 @@ class BatchService {
 
     $updated = [];
     $errors = [];
+    $notices = [];
+    $waiting = 0;
 
     foreach ($updates as $index => $update) {
       $this->clientBridge?->progress($index + 1, count($updates), sprintf('Updating item %d of %d', $index + 1, count($updates)));
@@ -225,7 +258,10 @@ class BatchService {
       }
 
       try {
-        $node = $this->entityTypeManager->getStorage('node')->load($nid);
+        // The newest version, as the single update takes it: on moderated
+        // content with a draft that waits, what is live was edited, so the
+        // change was public at once and the draft left behind.
+        $node = LatestRevision::forEdit($this->entityTypeManager, 'node', (int) $nid);
         if ($node && ($denied = EntityAccess::denied($node, 'update')) !== NULL) {
           $errors[] = ['index' => $index, 'data' => $update, 'error' => $denied['error']];
           continue;
@@ -247,6 +283,10 @@ class BatchService {
           $errors[] = ['index' => $index, 'data' => $update, 'error' => $why];
           continue;
         }
+        if (array_key_exists('status', $fields) && ($why = $this->moderated($node)) !== NULL) {
+          $errors[] = ['index' => $index, 'data' => $update, 'error' => $why];
+          continue;
+        }
         $given = [];
         foreach (array_keys($fields) as $fieldName) {
           $given[] = (string) FieldValue::fieldName($fieldDefinitions, (string) $fieldName);
@@ -256,6 +296,7 @@ class BatchService {
           continue;
         }
 
+        $asGiven = [];
         foreach ($fields as $fieldName => $value) {
           if ($fieldName === 'title') {
             $node->setTitle($value);
@@ -268,6 +309,7 @@ class BatchService {
 
           $fieldName = (string) FieldValue::fieldName($fieldDefinitions, (string) $fieldName);
           $node->set($fieldName, $this->normalizeFieldValue($fieldName, $value, $fieldDefinitions));
+          $asGiven[$fieldName] = $value;
         }
 
         $node->setNewRevision(TRUE);
@@ -276,13 +318,20 @@ class BatchService {
           throw new \InvalidArgumentException($problem);
         }
         $node->save();
+        // A node always is; the unit tests' stand-in is not.
+        if ($node instanceof FieldableEntityInterface && ($notice = TextLoss::notice($node, $asGiven)) !== '') {
+          $notices[$notice][] = $index;
+        }
 
+        $waits = $this->moderationInformation !== NULL && $this->moderationInformation->isModeratedEntity($node)
+          && !$node->isDefaultRevision() && ActiveWorkspace::get() === NULL;
+        $waiting += $waits ? 1 : 0;
         $updated[] = [
           'index' => $index,
           'nid' => (int) $nid,
           'title' => $node->getTitle(),
           'revision_id' => $node->getRevisionId(),
-        ];
+        ] + ($waits ? ['draft' => TRUE] : []);
       }
       catch (\Exception $e) {
         $errors[] = [
@@ -305,7 +354,9 @@ class BatchService {
       'error_count' => count($errors),
       'updated' => $updated,
       'errors' => $errors,
-      'message' => sprintf('Batch update complete: %d updated, %d errors.', count($updated), count($errors)),
+      'message' => sprintf('Batch update complete: %d updated, %d errors.', count($updated), count($errors))
+        . ($waiting > 0 ? sprintf(' %d of them (marked draft) went to a draft that waits, not to what is live: publish each with mcp_moderation_set_state.', $waiting) : '')
+        . self::itemNotices($notices),
     ]);
   }
 
@@ -420,11 +471,13 @@ class BatchService {
    *   Array of node IDs.
    * @param bool $publish
    *   TRUE to publish, FALSE to unpublish.
+   * @param string|null $langcode
+   *   The language version to change in each; NULL for the source.
    *
    * @return array
    *   Result with processed items and any errors.
    */
-  public function publishMultiple(array $ids, bool $publish = TRUE): array {
+  public function publishMultiple(array $ids, bool $publish = TRUE, ?string $langcode = NULL): array {
     if (!$this->accessManager->canWrite('write', count($ids))) {
       return $this->accessManager->getWriteAccessDenied();
     }
@@ -461,6 +514,25 @@ class BatchService {
           continue;
         }
 
+        // Each language version is published on its own: with a language,
+        // that version of each item is changed, as single publish does.
+        if ($langcode !== NULL && $langcode !== '') {
+          if (!$node->hasTranslation($langcode)) {
+            $errors[] = [
+              'index' => $index,
+              'nid' => $nid,
+              'error' => sprintf("No '%s' version. Its language versions: %s.", $langcode, implode(', ', array_keys($node->getTranslationLanguages()))),
+            ];
+            continue;
+          }
+          $node = $node->getTranslation($langcode);
+          // Node grants are per language: the version changed is checked.
+          if (($denied = EntityAccess::denied($node, 'update')) !== NULL) {
+            $errors[] = ['index' => $index, 'nid' => $nid, 'error' => $denied['error']];
+            continue;
+          }
+        }
+
         // Check if already in desired state.
         if ($publish === $node->isPublished()) {
           $unchanged[] = [
@@ -472,6 +544,10 @@ class BatchService {
           continue;
         }
 
+        if (($why = $this->moderated($node)) !== NULL) {
+          $errors[] = ['index' => $index, 'nid' => $nid, 'error' => $why];
+          continue;
+        }
         if (($denied = EntityAccess::fieldsDenied($node, ['status'])) !== NULL) {
           $errors[] = ['index' => $index, 'nid' => $nid, 'error' => $denied['error']];
           continue;
@@ -841,6 +917,20 @@ class BatchService {
       return $value;
     }
     return FieldValue::normalize($this->entityTypeManager, $fieldDefinitions[$fieldName], $value, $this->entityFieldManager);
+  }
+
+  /**
+   * What the text formats do not let through, by item, for the message.
+   *
+   * @param array<string, int[]> $notices
+   *   The items, by what TextLoss said of them.
+   */
+  private static function itemNotices(array $notices): string {
+    $said = '';
+    foreach ($notices as $notice => $indexes) {
+      $said .= ' ' . (count($indexes) === 1 ? 'Item ' : 'Items ') . implode(', ', $indexes) . ': ' . $notice;
+    }
+    return $said;
   }
 
   /**

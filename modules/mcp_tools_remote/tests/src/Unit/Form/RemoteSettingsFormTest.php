@@ -100,7 +100,6 @@ final class RemoteSettingsFormTest extends UnitTestCase {
     // Use reflection to call protected method.
     $reflection = new \ReflectionClass($form);
     $method = $reflection->getMethod('getEditableConfigNames');
-    $method->setAccessible(TRUE);
 
     $names = $method->invoke($form);
     $this->assertSame(['mcp_tools_remote.settings'], $names);

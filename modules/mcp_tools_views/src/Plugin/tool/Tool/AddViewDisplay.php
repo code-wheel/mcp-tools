@@ -31,7 +31,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'display_type' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Display Type (page, block, feed)'),
-      description: new TranslatableMarkup('Display type: "page" (URL path), "block" (placeable block), "feed" (RSS/Atom).'),
+      description: new TranslatableMarkup('Display type: "page" (URL path), "block" (placeable block), "feed" (RSS/Atom), "attachment" or "embed".'),
       required: TRUE,
     ),
     'path' => new InputDefinition(
@@ -54,6 +54,11 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
   output_definitions: [
+    'block_plugin_id' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Block plugin ID'),
+      description: new TranslatableMarkup('With a block: the plugin_id to place it with mcp_place_block.'),
+    ),
     'view_id' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('View ID'),
@@ -115,7 +120,8 @@ class AddViewDisplay extends McpToolsToolBase {
     if (!empty($input['title'])) {
       $options['title'] = $input['title'];
     }
-    if (!empty($input['items_per_page'])) {
+    // 0 is all, so a 0 counts as given.
+    if (isset($input['items_per_page']) && $input['items_per_page'] !== '') {
       $options['items_per_page'] = (int) $input['items_per_page'];
     }
 

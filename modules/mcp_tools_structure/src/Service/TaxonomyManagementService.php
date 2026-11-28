@@ -8,6 +8,7 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\TermParent;
 use Drupal\mcp_tools\Service\TextFormat;
 
@@ -336,6 +337,121 @@ class TaxonomyManagementService {
         'error' => 'Failed to create term: ' . $e->getMessage(),
       ];
     }
+  }
+
+  /**
+   * Rename, move or reweigh a term that is there.
+   *
+   * No tool did it: a model could make a term but not fix its name or put
+   * it under another one.
+   *
+   * @param int $tid
+   *   The term id.
+   * @param array $changes
+   *   Any of: name, description, parent (id or name, 0 for the top level),
+   *   weight.
+   *
+   * @return array
+   *   Result with success status.
+   */
+  public function updateTerm(int $tid, array $changes): array {
+    if (!$this->accessManager->canWrite()) {
+      return $this->accessManager->getWriteAccessDenied();
+    }
+    $changes = array_intersect_key($changes, array_flip(['name', 'description', 'parent', 'weight']));
+    if ($changes === []) {
+      return ['success' => FALSE, 'error' => 'Nothing to change: give a name, a description, a parent or a weight.'];
+    }
+    $storage = $this->entityTypeManager->getStorage('taxonomy_term');
+    $term = $storage->load($tid);
+    if ($term === NULL) {
+      return [
+        'success' => FALSE,
+        'error' => "There is no term $tid. mcp_structure_get_vocabulary lists the terms of a vocabulary with their ids.",
+      ];
+    }
+    if (($denied = EntityAccess::denied($term, 'update')) !== NULL) {
+      return $denied;
+    }
+    $vocabulary = $term->bundle();
+    $said = [];
+
+    if (isset($changes['name'])) {
+      $name = trim((string) $changes['name']);
+      if ($name === '') {
+        return ['success' => FALSE, 'error' => 'A term needs a name.'];
+      }
+      // SECURITY NOTE: accessCheck(FALSE) as in createTerm: a duplicate is
+      // a duplicate whoever may see it.
+      $same = $storage->getQuery()->accessCheck(FALSE)
+        ->condition('vid', $vocabulary)
+        ->condition('name', $name)
+        ->condition('tid', $tid, '<>')
+        ->execute();
+      if ($same !== []) {
+        return [
+          'success' => FALSE,
+          'error' => "Term '$name' already exists in vocabulary '$vocabulary' (id " . reset($same) . ').',
+        ];
+      }
+      if ($name !== $term->label()) {
+        $said[] = "renamed from '" . $term->label() . "' to '$name'";
+      }
+      $term->setName($name);
+    }
+
+    if (isset($changes['parent'])) {
+      $parent = TermParent::resolve($this->entityTypeManager, $vocabulary, $changes['parent']);
+      if (is_string($parent)) {
+        return ['success' => FALSE, 'error' => $parent];
+      }
+      // Under itself or one of its own children, the term would leave the
+      // tree with all it holds. The parent's own line up to the top says.
+      if ($parent > 0 && array_key_exists($tid, $storage->loadAllParents($parent))) {
+        return [
+          'success' => FALSE,
+          'error' => "Term '" . $term->label() . "' cannot go under term $parent: that is the term itself or one of its own children.",
+        ];
+      }
+      $term->set('parent', ['target_id' => $parent]);
+      $said[] = $parent > 0 ? "moved under '" . $storage->load($parent)?->label() . "' ($parent)" : 'moved to the top level';
+    }
+
+    if (isset($changes['description'])) {
+      $format = $term->get('description')->format ?: TextFormat::resolve($this->entityTypeManager);
+      $term->set('description', ['value' => (string) $changes['description'], 'format' => $format]);
+      $said[] = 'description set';
+    }
+
+    if (isset($changes['weight'])) {
+      $term->setWeight((int) $changes['weight']);
+      $said[] = 'weight set to ' . (int) $changes['weight'];
+    }
+
+    try {
+      $term->setChangedTime($this->time->getCurrentTime());
+      $term->save();
+    }
+    catch (\Exception $e) {
+      $this->auditLogger->logFailure('update_term', 'taxonomy_term', (string) $tid, ['error' => $e->getMessage()]);
+      return ['success' => FALSE, 'error' => 'Failed to update term: ' . $e->getMessage()];
+    }
+
+    $this->auditLogger->logSuccess('update_term', 'taxonomy_term', (string) $tid, [
+      'vocabulary' => $vocabulary,
+      'changed' => array_keys($changes),
+    ]);
+
+    return [
+      'success' => TRUE,
+      'data' => [
+        'tid' => $tid,
+        'name' => $term->label(),
+        'vocabulary' => $vocabulary,
+        'parent' => (int) ($term->get('parent')->target_id ?? 0),
+        'message' => "Term $tid of '$vocabulary': " . ($said === [] ? 'nothing changed, it was already so' : implode(', ', $said)) . '.',
+      ],
+    ];
   }
 
   /**

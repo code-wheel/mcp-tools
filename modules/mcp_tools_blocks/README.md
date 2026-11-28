@@ -25,26 +25,6 @@ drush en mcp_tools_blocks
 
 ## Example Usage
 
-### Place a Block in Sidebar
-
-```
-User: "Add the recent content block to the sidebar"
-
-AI calls: mcp_place_block(
-  plugin_id: "views_block:content_recent-block_1",
-  region: "sidebar_first",
-  theme: "olivero"
-)
-```
-
-### List Available Regions
-
-```
-User: "What regions are available in the current theme?"
-
-AI calls: mcp_list_regions(theme: "olivero")
-```
-
 ### Configure Block Visibility
 
 ```

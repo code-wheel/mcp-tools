@@ -31,7 +31,7 @@ drush en mcp_tools_users
 User: "Create a new editor account for John"
 
 AI calls: mcp_create_user(
-  name: "john_editor",
+  username: "john_editor",
   email: "john@example.com",
   roles: ["editor"],
   status: true
@@ -45,8 +45,7 @@ User: "Give user 5 the content_admin role"
 
 AI calls: mcp_assign_user_roles(
   uid: 5,
-  roles: ["content_admin"],
-  operation: "add"
+  roles: ["content_admin"]
 )
 ```
 

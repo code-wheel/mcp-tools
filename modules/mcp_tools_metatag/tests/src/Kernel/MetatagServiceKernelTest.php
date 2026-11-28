@@ -104,6 +104,25 @@ class MetatagServiceKernelTest extends KernelTestBase {
   }
 
   /**
+   * Metatags are set on an entity type that has no revisions, such as a user.
+   *
+   * The tool asked every content entity for a new revision, and a user has
+   * none: "does not support revisions", since the first release (found
+   * 2026-11-28).
+   */
+  public function testMetatagsOnAnEntityWithoutRevisions(): void {
+    FieldStorageConfig::create(['field_name' => 'field_seo_user', 'entity_type' => 'user', 'type' => 'metatag'])->save();
+    FieldConfig::create(['field_name' => 'field_seo_user', 'entity_type' => 'user', 'bundle' => 'user'])->save();
+    $account = $this->createUser();
+
+    $result = $this->container->get('mcp_tools_metatag.metatag')->setEntityMetatags('user', (int) $account->id(), ['description' => 'An author']);
+    $this->assertTrue($result['success'], (string) ($result['error'] ?? ''));
+    $storage = $this->container->get('entity_type.manager')->getStorage('user');
+    $storage->resetCache();
+    $this->assertSame('An author', metatag_data_decode($storage->load($account->id())->get('field_seo_user')->value)['description'] ?? NULL);
+  }
+
+  /**
    * Reading returns the stored tags decoded, from the real field.
    */
   public function testGetEntityMetatagsDecodesStoredTags(): void {

@@ -19,7 +19,7 @@ use Drupal\tool\TypedData\InputDefinition;
 #[Tool(
   id: 'mcp_structure_delete_content_type',
   label: new TranslatableMarkup('Delete Content Type'),
-  description: new TranslatableMarkup('Delete a content type. Will fail if content exists unless force=true.'),
+  description: new TranslatableMarkup('Delete a content type. With content it is refused unless force=true, which deletes the content first, up to 200 items a call (call again for the rest).'),
   operation: ToolOperation::Write,
   destructive: TRUE,
   input_definitions: [
@@ -32,7 +32,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'force' => new InputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup('Force Delete'),
-      description: new TranslatableMarkup('WARNING: If true, deletes type even if content exists. All content of this type will be deleted. Default false.'),
+      description: new TranslatableMarkup('WARNING: if true, all content of this type is deleted, then the type. Each item needs delete access for the user and counts against the write limits. Default false.'),
       required: FALSE,
       default_value: FALSE,
     ),

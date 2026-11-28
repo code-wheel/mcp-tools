@@ -71,7 +71,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'content' => new OutputDefinition(
       data_type: 'list',
       label: new TranslatableMarkup('Content'),
-      description: new TranslatableMarkup('Array of entities with entity_type, entity_id, bundle, label, url, and changed.'),
+      description: new TranslatableMarkup('Array of entities with entity_type, entity_id, bundle, label, languages (those in this state), url, and changed.'),
     ),
   ],
 )]

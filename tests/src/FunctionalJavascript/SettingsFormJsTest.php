@@ -12,6 +12,7 @@ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
  * Tests #states visibility and form behavior requiring JavaScript.
  *
  */
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
 class SettingsFormJsTest extends WebDriverTestBase {
 

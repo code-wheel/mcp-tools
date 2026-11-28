@@ -34,6 +34,7 @@ final class ToolOperationDeclarationTest extends UnitTestCase {
     'Create',
     'Delete',
     'Disable',
+    'Edit',
     'Enable',
     'Export',
     'Fetch',
@@ -49,6 +50,7 @@ final class ToolOperationDeclarationTest extends UnitTestCase {
     'Reindex',
     'Remove',
     'Reset',
+    'Restore',
     'Revoke',
     'Run',
     'Scaffold',
@@ -66,8 +68,10 @@ final class ToolOperationDeclarationTest extends UnitTestCase {
   private const READ_WORDS = [
     'Analyze',
     'Check',
+    'Compare',
     'ContentAudit',
     'Discover',
+    'Embed',
     'Find',
     'Get',
     'List',
@@ -77,7 +81,6 @@ final class ToolOperationDeclarationTest extends UnitTestCase {
     'Validate',
   ];
 
-  #[\PHPUnit\Framework\Attributes\CoversNothing]
   public function testOperationDeclarationsMatchIntent(): void {
     $moduleRoot = dirname(__DIR__, 4);
     $toolFiles = $this->findToolPluginFiles($moduleRoot);
@@ -155,7 +158,6 @@ final class ToolOperationDeclarationTest extends UnitTestCase {
    * class. A client only sees tool names, and models made up names such as
    * mcp_list_content_types from it.
    */
-  #[\PHPUnit\Framework\Attributes\CoversNothing]
   public function testDescriptionsNameOtherToolsByToolName(): void {
     $moduleRoot = dirname(__DIR__, 4);
     $known = ['mcp_tools' => TRUE];
@@ -191,7 +193,6 @@ final class ToolOperationDeclarationTest extends UnitTestCase {
    * mcp_delete_view ten times in one run of 2026-11-21 and was refused each
    * time: "Additional object properties are not allowed: confirm".
    */
-  #[\PHPUnit\Framework\Attributes\CoversNothing]
   public function testInstructionsDoNotPromiseAConfirmFlagToEveryDeletingTool(): void {
     $withFlag = [];
     $without = [];

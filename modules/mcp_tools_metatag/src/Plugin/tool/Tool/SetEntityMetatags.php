@@ -40,8 +40,19 @@ use Drupal\tool\TypedData\InputDefinition;
       description: new TranslatableMarkup('Object of metatag key-value pairs (e.g., {"title": "My Page", "description": "Page description"}).'),
       required: TRUE,
     ),
+    'language' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Language'),
+      description: new TranslatableMarkup('The language version whose tags to set, such as fr. Default: the source language. Tags of a field that is not translatable are the same in every language.'),
+      required: FALSE,
+    ),
   ],
   output_definitions: [
+    'language' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Language'),
+      description: new TranslatableMarkup('The language version the tags are of.'),
+    ),
     'entity_type' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Entity Type'),
@@ -106,7 +117,8 @@ class SetEntityMetatags extends McpToolsToolBase {
       return ['success' => FALSE, 'error' => 'At least one metatag must be provided in the tags parameter.'];
     }
 
-    return $this->metatagService->setEntityMetatags($entityType, (int) $entityId, $tags);
+    $language = isset($input['language']) && $input['language'] !== '' ? (string) $input['language'] : NULL;
+    return $this->metatagService->setEntityMetatags($entityType, (int) $entityId, $tags, $language);
   }
 
 }

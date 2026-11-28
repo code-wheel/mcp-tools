@@ -1,0 +1,8 @@
+services:
+  # ToolPolicy runs every tool call through this service when it is there.
+  mcp_tools.call_stage:
+    class: Drupal\mcp_tools_workspaces\WorkspaceStage
+    arguments:
+      - '@workspaces.manager'
+      - '@entity_type.manager'
+      - '@config.factory'

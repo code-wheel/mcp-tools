@@ -7,7 +7,9 @@ namespace Drupal\Tests\mcp_tools_views\Kernel;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\views\Entity\View;
 use Drupal\views\Plugin\views\field\Broken;
 
@@ -22,6 +24,8 @@ use Drupal\views\Plugin\views\field\Broken;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_views')]
 final class ViewCreationKernelTest extends KernelTestBase {
+
+  use UserCreationTrait;
 
   /**
    * {@inheritdoc}
@@ -105,6 +109,29 @@ final class ViewCreationKernelTest extends KernelTestBase {
       $this->assertSame($stored, $this->storedSort('sort_' . $sort), $sort);
       $this->runView('sort_' . $sort);
     }
+  }
+
+  /**
+   * A sort as a field and an order is taken as the sort it names.
+   *
+   * A model gave 'created:DESC', was refused, and said it was done (the
+   * framework's jobs on beta33, 2026-11-26). The form names one sort.
+   */
+  public function testASortAsFieldAndOrder(): void {
+    $expected = [
+      'created:DESC' => 'node_field_data.created DESC',
+      'title asc' => 'node_field_data.title ASC',
+      'changed DESC' => 'node_field_data.changed DESC',
+    ];
+    foreach ($expected as $sort => $stored) {
+      $id = 'sort_' . substr(md5($sort), 0, 6);
+      $result = $this->service->createView($id, 'Sort', 'node_field_data', ['sort' => $sort]);
+      $this->assertTrue($result['success'], $sort . ': ' . ($result['error'] ?? ''));
+      $this->assertSame($stored, $this->storedSort($id), $sort);
+    }
+    $refused = $this->service->createView('sort_bad', 'Sort', 'node_field_data', ['sort' => 'weight:DESC']);
+    $this->assertFalse($refused['success'], 'A field no sort has was taken.');
+    $this->assertStringContainsString('title_desc', $refused['error'], 'The sorts there are were not all named.');
   }
 
   /**
@@ -197,6 +224,113 @@ final class ViewCreationKernelTest extends KernelTestBase {
   }
 
   /**
+   * Makes a content type with a number of published items.
+   */
+  private function publishedNews(int $count): void {
+    $this->installSchema('node', ['node_access']);
+    // The first user is uid 1, who may see all content.
+    $this->setUpCurrentUser();
+    NodeType::create(['type' => 'news', 'name' => 'News'])->save();
+    for ($i = 1; $i <= $count; $i++) {
+      Node::create(['type' => 'news', 'title' => "News $i", 'status' => 1])->save();
+    }
+  }
+
+  /**
+   * Runs a tool the way a model calls it and says whether it worked.
+   */
+  private function callTool(string $name, array $input): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance($name);
+    foreach ($input as $key => $value) {
+      $tool->setInputValue($key, $value);
+    }
+    $tool->execute();
+    $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
+  }
+
+  /**
+   * How many rows one display of a view shows.
+   */
+  private function rowsShown(string $viewId, string $displayId): int {
+    $executable = View::load($viewId)->getExecutable();
+    $executable->setDisplay($displayId);
+    $executable->execute();
+    return count($executable->result);
+  }
+
+  /**
+   * A content list's block shows the number of items it was given.
+   *
+   * The block wrote its own pager but did not say it had one, so Views took
+   * the default display's: a block of 3 showed 10. And a block alone also
+   * made a page at /<id>, though the tool says a page is made when a path
+   * is given.
+   */
+  public function testABlockShowsTheNumberItWasGiven(): void {
+    $this->publishedNews(13);
+
+    $this->callTool('mcp_create_content_list_view', [
+      'id' => 'news_block',
+      'label' => 'News block',
+      'content_type' => 'news',
+      'block' => TRUE,
+      'block_items' => 3,
+    ]);
+    $this->assertSame(3, $this->rowsShown('news_block', 'block_1'));
+    $this->assertSame(['default', 'block_1'], array_keys(View::load('news_block')->get('display')));
+
+    // With nothing asked, the list still gets a page, so it shows somewhere.
+    $this->callTool('mcp_create_content_list_view', [
+      'id' => 'news_page',
+      'label' => 'News page',
+      'content_type' => 'news',
+    ]);
+    $this->assertSame('news-page', View::load('news_page')->getDisplay('page_1')['display_options']['path']);
+
+    // A view's block with no number of its own follows items_per_page.
+    $this->callTool('mcp_create_view', [
+      'id' => 'news_view_block',
+      'label' => 'News view block',
+      'block' => TRUE,
+      'items_per_page' => 4,
+    ]);
+    $this->assertSame(4, $this->rowsShown('news_view_block', 'block_1'));
+  }
+
+  /**
+   * "0 = all", as the three tools that take items_per_page say.
+   *
+   * Each tool dropped a 0 as if nothing was given, so the list showed 10.
+   */
+  public function testZeroItemsPerPageShowsAll(): void {
+    $this->publishedNews(13);
+
+    $this->callTool('mcp_create_content_list_view', [
+      'id' => 'news_all',
+      'label' => 'News all',
+      'content_type' => 'news',
+      'page_path' => '/news-all',
+      'items_per_page' => 0,
+    ]);
+    $this->assertSame(13, $this->rowsShown('news_all', 'page_1'));
+
+    $this->callTool('mcp_create_view', [
+      'id' => 'view_all',
+      'label' => 'View all',
+      'page_path' => '/view-all',
+      'items_per_page' => 0,
+    ]);
+    $this->assertSame(13, $this->rowsShown('view_all', 'page_1'));
+
+    $this->callTool('mcp_add_view_display', [
+      'view_id' => 'view_all',
+      'display_type' => 'block',
+      'items_per_page' => 0,
+    ]);
+    $this->assertSame(13, $this->rowsShown('view_all', 'block_1'));
+  }
+
+  /**
    * A base table Views has no data for is refused.
    */
   public function testBaseTableWithoutItsModule(): void {
@@ -223,6 +357,48 @@ final class ViewCreationKernelTest extends KernelTestBase {
     $access = $view->storage->get('display')['default']['display_options']['access'];
     $this->assertSame(['type' => 'perm', 'options' => ['perm' => 'access user profiles']], $access);
     $this->assertSame('1', $view->storage->get('display')['default']['display_options']['filters']['status']['value']);
+  }
+
+  /**
+   * A view's block can be placed with what the answer says.
+   *
+   * The answers listed the displays but not the block's plugin id, and a
+   * model guessed 'view:newest_courses-block_1'. mcp_create_view had no
+   * content type, so a model that took it made a list of every type, and
+   * 'node' as the base table was refused (framework run of 2026-11-27).
+   */
+  public function testABlockViewSaysHowToPlaceIt(): void {
+    $this->publishedNews(2);
+    NodeType::create(['type' => 'event', 'name' => 'Event'])->save();
+    Node::create(['type' => 'event', 'title' => 'Event 1', 'status' => 1])->save();
+    $answer = function (string $tool, array $input): array {
+      $instance = $this->container->get('plugin.manager.tool')->createInstance($tool);
+      foreach ($input as $key => $value) {
+        $instance->setInputValue($key, $value);
+      }
+      $instance->execute();
+      $this->assertTrue($instance->getResult()->isSuccess(), (string) $instance->getResult()->getMessage());
+      return $instance->getResult()->getContextValues() + ['message' => (string) $instance->getResult()->getMessage()];
+    };
+
+    $made = $answer('mcp_create_view', ['id' => 'newest_news', 'label' => 'Newest news', 'base_table' => 'node', 'content_type' => 'news', 'block' => TRUE]);
+    $this->assertSame('views_block:newest_news-block_1', $made['block_plugin_id'] ?? NULL);
+    $this->assertStringContainsString('views_block:newest_news-block_1', $made['message']);
+    $this->assertSame('node_field_data', View::load('newest_news')->get('base_table'));
+    $executable = View::load('newest_news')->getExecutable();
+    $executable->setDisplay('block_1');
+    $executable->execute();
+    $this->assertSame(['news'], array_values(array_unique(array_map(static fn($row) => $row->_entity->bundle(), $executable->result))), 'The view lists other types too.');
+
+    $list = $answer('mcp_create_content_list_view', ['id' => 'event_list', 'label' => 'Events', 'content_type' => 'event', 'block' => TRUE]);
+    $this->assertSame('views_block:event_list-block_1', $list['block_plugin_id'] ?? NULL);
+    $this->container->get('plugin.manager.block')->clearCachedDefinitions();
+    $this->assertTrue($this->container->get('plugin.manager.block')->hasDefinition($list['block_plugin_id']), 'The plugin id given is no block.');
+
+    $added = $answer('mcp_add_view_display', ['view_id' => 'event_list', 'display_type' => 'block']);
+    $this->assertSame('views_block:event_list-' . $added['display_id'], $added['block_plugin_id'] ?? NULL);
+    $this->container->get('plugin.manager.block')->clearCachedDefinitions();
+    $this->assertTrue($this->container->get('plugin.manager.block')->hasDefinition($added['block_plugin_id']), 'The plugin id given is no block.');
   }
 
 }

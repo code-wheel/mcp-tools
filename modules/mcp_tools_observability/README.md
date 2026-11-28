@@ -39,8 +39,11 @@ This module subscribes to the following events:
 |------|-------------|
 | `REASON_VALIDATION` | Input validation failed |
 | `REASON_ACCESS_DENIED` | Permission or scope denied |
-| `REASON_RATE_LIMITED` | Rate limit exceeded |
-| `REASON_EXCEPTION` | Unexpected exception thrown |
+| `REASON_POLICY` | Refused by a site rule: asks first, or staged |
+| `REASON_POLICY_BUDGET` | A write limit was reached |
+| `REASON_EXECUTION` | The tool failed |
+| `REASON_INSTANTIATION` | The tool could not be made |
+| `REASON_RESULT` | The tool's answer failed |
 
 ## Viewing Logs
 
@@ -71,8 +74,8 @@ class MyToolObserver implements EventSubscriberInterface {
   public function onSuccess(ToolExecutionSucceededEvent $event): void {
     // Send to external system
     $this->metrics->increment('mcp_tools.success', [
-      'tool' => $event->getToolName(),
-      'duration' => $event->getDuration(),
+      'tool' => $event->toolName,
+      'duration' => $event->durationMs,
     ]);
   }
 }

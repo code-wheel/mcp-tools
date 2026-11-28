@@ -1,6 +1,6 @@
 # MCP Tools - Batch
 
-Bulk/batch operations for MCP Tools. Perform multiple content, user, taxonomy, and redirect operations in a single request.
+Bulk/batch operations for MCP Tools. Perform multiple content, user and taxonomy operations in a single request.
 
 ## Tools (6)
 
@@ -16,9 +16,6 @@ Bulk/batch operations for MCP Tools. Perform multiple content, user, taxonomy, a
 ## Requirements
 
 - mcp_tools (base module)
-
-Optional:
-- redirect module (for batch redirect creation via service)
 
 ## Installation
 
@@ -54,20 +51,6 @@ Response includes:
 - `created`: Array of created nodes with nid, uuid, title, url
 - `errors`: Any failures with details
 
-### Batch Update Content
-
-```
-User: "Update the titles for nodes 10, 11, and 12"
-
-AI calls: mcp_batch_update_content(
-  updates: [
-    { "id": 10, "fields": { "title": "New Title One" } },
-    { "id": 11, "fields": { "title": "New Title Two", "body": "Updated body" } },
-    { "id": 12, "fields": { "status": true } }
-  ]
-)
-```
-
 ### Batch Delete Content
 
 ```
@@ -80,39 +63,6 @@ AI calls: mcp_batch_delete_content(
 ```
 
 Note: By default, only unpublished content is deleted. Set `force: true` to delete published content.
-
-### Batch Publish/Unpublish
-
-```
-User: "Publish all these articles at once"
-
-AI calls: mcp_batch_publish(
-  ids: [10, 11, 12, 13, 14],
-  publish: true
-)
-```
-
-```
-User: "Unpublish these outdated pages"
-
-AI calls: mcp_batch_publish(
-  ids: [20, 21, 22],
-  publish: false
-)
-```
-
-### Batch Assign Role
-
-```
-User: "Make these users editors"
-
-AI calls: mcp_batch_assign_role(
-  role: "editor",
-  user_ids: [5, 6, 7, 8, 9]
-)
-```
-
-Note: The "administrator" role cannot be assigned via batch operations for security reasons.
 
 ### Batch Create Terms
 
@@ -139,7 +89,7 @@ Terms can be simple strings (just the name) or objects with additional propertie
 
 ## Response Format
 
-All batch operations return a consistent response format:
+Batch operations answer in this shape (the keys differ a little by operation):
 
 ```json
 {
@@ -174,13 +124,7 @@ All batch operations return a consistent response format:
 - **Access control**: All operations respect write access permissions
 - **Audit logging**: All batch operations are logged for auditing
 
-## Use Cases
+## Redirects
 
-1. **Content migration**: Bulk import content from external sources
-2. **Mass updates**: Update multiple nodes with new field values
-3. **Content cleanup**: Delete old drafts or unpublished content
-4. **Launch day**: Publish multiple pieces of content simultaneously
-5. **User management**: Assign roles to multiple users after onboarding
-6. **Taxonomy setup**: Populate vocabularies with initial terms
-7. **SEO redirects**: many redirects at once are `mcp_redirect_import`, in the
-   redirect submodule (MCP Tools - Redirect)
+Many redirects at once are `mcp_redirect_import`, in the
+redirect submodule (MCP Tools - Redirect).

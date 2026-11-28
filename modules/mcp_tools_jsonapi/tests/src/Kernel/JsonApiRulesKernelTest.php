@@ -94,4 +94,35 @@ final class JsonApiRulesKernelTest extends KernelTestBase {
     $this->assertSame(0, (int) $this->container->get('entity_type.manager')->getStorage('node')->getQuery()->accessCheck(FALSE)->count()->execute());
   }
 
+  /**
+   * The answer says what a text format does not let through.
+   *
+   * The content and batch tools say it; the JSON:API tools wrote the same
+   * text and said "Created node entity".
+   */
+  public function testTheAnswerSaysWhatTheFormatLoses(): void {
+    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_text', 'entity_type' => 'node', 'type' => 'text_long'])->save();
+    \Drupal\field\Entity\FieldConfig::create(['field_name' => 'field_text', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Text'])->save();
+    \Drupal\filter\Entity\FilterFormat::create([
+      'format' => 'basic_html',
+      'name' => 'Basic',
+      'filters' => ['filter_html' => ['status' => TRUE, 'settings' => ['allowed_html' => '<p> <strong>', 'filter_html_help' => FALSE, 'filter_html_nofollow' => FALSE]]],
+    ])->save();
+    $this->setUpCurrentUser([], ['access content', 'create article content', 'edit any article content', 'use text format basic_html']);
+    $service = $this->container->get('mcp_tools_jsonapi.service');
+
+    $result = $service->createEntity('node', 'article', ['title' => 'T', 'field_text' => ['value' => '<table><tr><td>x</td></tr></table>', 'format' => 'basic_html']]);
+    $this->assertTrue($result['success'], (string) ($result['error'] ?? ''));
+    foreach (["'basic_html'", '<table>', '<td>', 'field_text'] as $part) {
+      $this->assertStringContainsString($part, $result['message']);
+    }
+
+    // The one node there is.
+    $nodes = Node::loadMultiple();
+    $uuid = reset($nodes)->uuid();
+    $this->assertStringContainsString('<h1>', $service->updateEntity('node', $uuid, ['field_text' => ['value' => '<h1>x</h1>', 'format' => 'basic_html']])['message']);
+    $this->assertStringNotContainsString('text format', $service->updateEntity('node', $uuid, ['field_text' => ['value' => '<p>ok <strong>b</strong></p>', 'format' => 'basic_html']])['message']);
+    $this->assertStringNotContainsString('text format', $service->updateEntity('node', $uuid, ['title' => 'T2'])['message']);
+  }
+
 }

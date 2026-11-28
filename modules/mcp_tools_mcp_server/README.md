@@ -36,8 +36,8 @@ Sync MCP Tools to MCP Server configurations:
 # Enable read-only tools
 drush mcp-tools:mcp-server-sync --enable-read
 
-# Enable read and write tools
-drush mcp-tools:mcp-server-sync --enable-read --enable-write
+# Enable every synced tool, write tools too
+drush mcp-tools:mcp-server-sync --enable
 ```
 
 ## How It Works
@@ -47,14 +47,3 @@ drush mcp-tools:mcp-server-sync --enable-read --enable-write
 3. Registers tools with MCP Server's tool registry
 
 This allows MCP Server to expose MCP Tools through its own transport mechanism.
-
-## When to Use
-
-- You're already using `drupal/mcp_server` for other MCP tools
-- You need MCP Server's specific features or transport options
-- You want to consolidate all MCP tools under one server
-
-## When NOT to Use
-
-- For new projects, prefer `mcp_tools_stdio` (local dev) or `mcp_tools_remote` (HTTP)
-- If you don't have a specific need for the upstream MCP Server module

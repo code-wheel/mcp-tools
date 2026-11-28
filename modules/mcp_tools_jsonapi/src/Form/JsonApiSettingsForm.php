@@ -16,8 +16,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class JsonApiSettingsForm extends ConfigFormBase {
 
   public function __construct(
-    private readonly EntityTypeManagerInterface $entityTypeManager,
-    private readonly ResourceTypeRepositoryInterface $resourceTypeRepository,
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected ResourceTypeRepositoryInterface $resourceTypeRepository,
   ) {}
 
   /**

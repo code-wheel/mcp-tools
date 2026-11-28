@@ -21,7 +21,7 @@ MCP Tools provides a comprehensive set of tools for AI assistants to interact wi
 │                         mcp_tools module                         │
 │  ┌──────────────────┐  ┌──────────────────┐  ┌───────────────┐  │
 │  │   Tool Plugins   │  │    Services      │  │ Access Control│  │
-│  │  (230 tools)     │  │ (Business Logic) │  │ (3 layers)    │  │
+│  │  (245 tools)     │  │ (Business Logic) │  │ (3 layers)    │  │
 │  └────────┬─────────┘  └────────┬─────────┘  └───────┬───────┘  │
 │           │                     │                    │          │
 │           └─────────────────────┼────────────────────┘          │
@@ -49,12 +49,12 @@ The base module provides:
 - **Admin UI** for configuration
 - **McpToolsToolBase** base class for all tool plugins
 
-### Submodules (39)
+### Submodules (41)
 
-33 of them hold tools, 205 in all. The other six are our server
+33 of them hold tools, 220 in all. The other eight are our server
 (`mcp_tools_stdio`, `mcp_tools_remote`) and the bridges and helpers
 (`mcp_tools_ai`, `mcp_tools_policy`, `mcp_tools_mcp_server`,
-`mcp_tools_observability`). The README has the list with the number of
+`mcp_tools_observability`, `mcp_tools_workspaces`, `mcp_tools_oauth`). The README has the list with the number of
 tools in each.
 
 Each submodule is self-contained with its own:
@@ -230,7 +230,7 @@ Tools expose MCP hints for AI clients:
 | `readOnlyHint` | No state change | `ToolOperation::Read` |
 | `destructiveHint` | Potential data loss | `destructive: TRUE` attribute |
 | `idempotentHint` | Safe to retry | Read ops = TRUE, Write = NULL |
-| `openWorldHint` | External interactions | Always FALSE (closed system) |
+| `openWorldHint` | External interactions | FALSE for our tools (they work on the site), TRUE for the one that fetches a remote file; no hint for other modules' tools |
 
 ## Adding New Tools
 
@@ -264,6 +264,32 @@ Tools expose MCP hints for AI clients:
 4. **Add tests**:
    - Unit tests for services
    - Kernel tests for integration
+
+## What other modules may build on (API in 1.x)
+
+These keep their public methods for all of 1.x. Their constructors only
+gain optional arguments at the end. Everything else (other services,
+classes and the tools' own services) is internal and may change in a
+minor release.
+
+- **Tools with the rules built in:** `Drupal\mcp_tools\Tool\McpToolsToolBase`,
+  the base of every tool here.
+- **Running a tool under the site's rules from another way in:**
+  `Drupal\mcp_tools\Policy\ToolPolicy` (service `mcp_tools.tool_policy`),
+  its `run()` and `admit()`, and `ToolRefusal`.
+- **Our MCP server's parts:** `ToolApiCallToolHandler`,
+  `ToolApiSchemaConverter`, `ToolInputValidator` and
+  `McpToolsServerFactory` in `Drupal\mcp_tools\Mcp`.
+- **A tool's own word on a confirmation:** `Drupal\mcp_tools\Tool\AsksFirstInterface`
+  (a yes for these values) and `DryRunInterface` (a dry run of a
+  destructive tool needs none). A tool of any module may implement them.
+- **Extension points:** `Drupal\mcp_tools\Policy\CallStageInterface`
+  (service `mcp_tools.call_stage`: where a call runs, as
+  `mcp_tools_workspaces` does) and
+  `Drupal\mcp_tools_remote\Service\BearerAuthInterface` with
+  `BearerGrant` (service `mcp_tools_remote.bearer_auth`: another login
+  for the HTTP endpoint, as `mcp_tools_oauth` does).
+- **Events:** the tool execution events of `code-wheel/mcp-events`.
 
 ## Testing
 

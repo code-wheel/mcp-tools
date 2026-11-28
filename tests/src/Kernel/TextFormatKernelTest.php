@@ -8,6 +8,7 @@ use Drupal\filter\Entity\FilterFormat;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Service\TextFormat;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\user\Entity\Role;
 
 /**
  * A text is saved with a format the site has.
@@ -62,6 +63,23 @@ final class TextFormatKernelTest extends KernelTestBase {
   }
 
   /**
+   * Each value of a list gets the format check one value gets.
+   *
+   * A list of objects kept the formats it was given: Drupal's validation
+   * refused the save, while one value was moved to a format the user may
+   * use. A list of plain strings got no format at all.
+   */
+  public function testEachValueOfAListIsChecked(): void {
+    $this->installConfig(['filter']);
+    $manager = $this->container->get('entity_type.manager');
+    $fallback = (string) $this->config('filter.settings')->get('fallback_format');
+    $this->assertSame(
+      [['value' => 'One', 'format' => $fallback], ['value' => 'Two', 'format' => $fallback], ['value' => 'Three']],
+      TextFormat::fieldValue($manager, [['value' => 'One', 'format' => 'basic_html'], 'Two', ['value' => 'Three']]),
+    );
+  }
+
+  /**
    * The list of text formats says who may use each, and the real default.
    *
    * The tool read the roles from a property of the format that Drupal
@@ -73,7 +91,7 @@ final class TextFormatKernelTest extends KernelTestBase {
     $this->installConfig(['filter', 'user', 'mcp_tools']);
     $this->setUpCurrentUser([], ['mcp_tools use discovery']);
     FilterFormat::create(['format' => 'basic_html', 'name' => 'Basic HTML', 'weight' => -5])->save();
-    user_role_grant_permissions('authenticated', ['use text format basic_html']);
+    $this->grantPermissions(Role::load('authenticated'), ['use text format basic_html']);
 
     $list = function (): array {
       $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_list_text_formats');
@@ -89,7 +107,7 @@ final class TextFormatKernelTest extends KernelTestBase {
     $this->assertSame($this->config('filter.settings')->get('fallback_format'), $values['default_format']);
 
     // Once they may use another one that comes first, that is their default.
-    user_role_grant_permissions('anonymous', ['use text format basic_html']);
+    $this->grantPermissions(Role::load('anonymous'), ['use text format basic_html']);
     $this->assertSame('basic_html', $list()['default_format']);
   }
 

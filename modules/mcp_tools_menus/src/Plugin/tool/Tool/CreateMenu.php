@@ -42,6 +42,11 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
   output_definitions: [
+    'block_plugin_id' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Block plugin ID'),
+      description: new TranslatableMarkup('The plugin_id to show the menu with mcp_place_block.'),
+    ),
     'id' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Menu ID'),

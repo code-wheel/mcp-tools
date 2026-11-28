@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_metatag\Service;
 
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\RevisionLogInterface;
+use Drupal\Core\Entity\RevisionableInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\metatag\MetatagManagerInterface;
 use Drupal\metatag\MetatagTagPluginManager;
@@ -96,19 +99,24 @@ class MetatagService {
    *   The entity type (e.g., 'node', 'taxonomy_term', 'user').
    * @param int $entityId
    *   The entity ID.
+   * @param string|null $langcode
+   *   The language version; NULL for the source language.
    *
    * @return array
    *   Entity metatags.
    */
-  public function getEntityMetatags(string $entityType, int $entityId): array {
+  public function getEntityMetatags(string $entityType, int $entityId, ?string $langcode = NULL): array {
     try {
-      $entity = LatestRevision::load($this->entityTypeManager, $entityType, $entityId);
+      $entity = LatestRevision::load($this->entityTypeManager, $entityType, $entityId, $langcode);
       if ($entity && ($denied = EntityAccess::denied($entity, 'view')) !== NULL) {
         return $denied;
       }
 
       if (!$entity) {
         return ['success' => FALSE, 'error' => "Entity '$entityType' with ID $entityId not found."];
+      }
+      if (($noVersion = $this->noSuchVersion($entity, $entityType, $entityId, $langcode)) !== NULL) {
+        return $noVersion;
       }
 
       // Check if entity has metatag field.
@@ -141,6 +149,7 @@ class MetatagService {
           'entity_label' => $entity->label(),
           'has_metatag_field' => TRUE,
           'metatag_field' => $metatagFieldName,
+          'language' => $entity->language()->getId(),
           'stored_tags' => $metatagValues,
           'computed_tags' => $computedTags,
         ],
@@ -160,23 +169,28 @@ class MetatagService {
    *   The entity ID.
    * @param array $tags
    *   The metatags to set.
+   * @param string|null $langcode
+   *   The language version; NULL for the source language.
    *
    * @return array
    *   Result of the operation.
    */
-  public function setEntityMetatags(string $entityType, int $entityId, array $tags): array {
+  public function setEntityMetatags(string $entityType, int $entityId, array $tags, ?string $langcode = NULL): array {
     if (!$this->accessManager->canWrite()) {
       return $this->accessManager->getWriteAccessDenied();
     }
 
     try {
-      $entity = LatestRevision::load($this->entityTypeManager, $entityType, $entityId);
+      $entity = LatestRevision::forEdit($this->entityTypeManager, $entityType, $entityId, $langcode);
       if ($entity && ($denied = EntityAccess::denied($entity, 'update')) !== NULL) {
         return $denied;
       }
 
       if (!$entity) {
         return ['success' => FALSE, 'error' => "Entity '$entityType' with ID $entityId not found."];
+      }
+      if (($noVersion = $this->noSuchVersion($entity, $entityType, $entityId, $langcode)) !== NULL) {
+        return $noVersion;
       }
 
       // Check if entity has metatag field.
@@ -186,6 +200,14 @@ class MetatagService {
         return [
           'success' => FALSE,
           'error' => "Entity does not have a metatag field. Add a metatag field to this entity type first.",
+        ];
+      }
+      // Tags every language shares cannot be set "in French".
+      if ($langcode !== NULL && $entity instanceof ContentEntityInterface && !$entity->isDefaultTranslation()
+        && !$entity->getFieldDefinition($metatagFieldName)->isTranslatable()) {
+        return [
+          'success' => FALSE,
+          'error' => "The metatag field $metatagFieldName is not translatable: its tags are the same in every language. Leave language out to set them. Nothing was saved.",
         ];
       }
 
@@ -214,10 +236,13 @@ class MetatagService {
       // column, so they have to be encoded rather than assigned as properties.
       $entity->set($metatagFieldName, ['value' => metatag_data_encode($newValues)]);
 
-      // Save with a revision if supported.
-      if (method_exists($entity, 'setNewRevision')) {
+      // A new revision where the entity type keeps them. Every content
+      // entity has the method, and a user answered it with "does not
+      // support revisions": metatags on users failed since the first
+      // release.
+      if ($entity->getEntityType()->isRevisionable() && $entity instanceof RevisionableInterface) {
         $entity->setNewRevision(TRUE);
-        if (method_exists($entity, 'setRevisionLogMessage')) {
+        if ($entity instanceof RevisionLogInterface) {
           $entity->setRevisionLogMessage('Metatags updated via MCP Tools');
         }
       }
@@ -234,6 +259,7 @@ class MetatagService {
           'entity_type' => $entityType,
           'entity_id' => $entityId,
           'entity_label' => $entity->label(),
+          'language' => $entity->language()->getId(),
           'tags_updated' => array_keys($tags),
           'message' => 'Metatags updated successfully.',
         ],
@@ -392,6 +418,24 @@ class MetatagService {
     $value = $entity->get($fieldName)->first()->get('value')->getValue();
 
     return is_string($value) ? metatag_data_decode($value) : (array) $value;
+  }
+
+  /**
+   * A refusal when the entity has no version in the language asked for.
+   *
+   * @return array|null
+   *   The refusal, or NULL when the version is there (or none was asked).
+   */
+  private function noSuchVersion(object $entity, string $entityType, int $entityId, ?string $langcode): ?array {
+    if ($langcode === NULL || $langcode === '' || $entity->language()->getId() === $langcode) {
+      return NULL;
+    }
+    $live = $this->entityTypeManager->getStorage($entityType)->load($entityId);
+    $languages = $live instanceof ContentEntityInterface ? array_keys($live->getTranslationLanguages()) : [$entity->language()->getId()];
+    return [
+      'success' => FALSE,
+      'error' => "The $entityType $entityId has no '$langcode' version. Its languages: " . implode(', ', $languages) . '.',
+    ];
   }
 
 }

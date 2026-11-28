@@ -60,35 +60,6 @@ AI calls: mcp_create_webform(
 )
 ```
 
-### Create a Survey Form
-
-```
-User: "Create a customer satisfaction survey"
-
-AI calls: mcp_create_webform(
-  id: "satisfaction_survey",
-  title: "Customer Satisfaction",
-  elements: {
-    rating: {
-      "#type": "radios",
-      "#title": "How satisfied are you?",
-      "#options": {
-        1: "Very Dissatisfied",
-        2: "Dissatisfied",
-        3: "Neutral",
-        4: "Satisfied",
-        5: "Very Satisfied"
-      },
-      "#required": true
-    },
-    feedback: {
-      "#type": "textarea",
-      "#title": "Additional Feedback"
-    }
-  }
-)
-```
-
 ### View Submissions
 
 ```
@@ -110,22 +81,9 @@ To add or change some elements and keep the others, pass them to
 `mcp_update_webform` as `set_elements`: there is no need to read or resend
 the rest. `elements` replaces all of them.
 
-## Supported Element Types
-
-- `textfield` - Single-line text
-- `textarea` - Multi-line text
-- `email` - Email address
-- `tel` - Telephone number
-- `number` - Numeric input
-- `select` - Dropdown
-- `radios` - Radio buttons
-- `checkboxes` - Checkbox group
-- `checkbox` - Single checkbox
-- `date` - Date picker
-- `hidden` - Hidden field
-
 ## Safety Features
 
-- **Submission privacy:** Sensitive submission data handled carefully
-- **Element validation:** an element with no type is refused before save
+- **Element validation:** an element with no type is refused before save,
+  and Webform's own elements validator checks the rest, as its source
+  editor does: no element is removed from a webform that has results
 - **Audit logging:** All webform operations logged

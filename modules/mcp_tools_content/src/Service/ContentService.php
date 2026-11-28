@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_content\Service;
 
 use Drupal\Component\Datetime\TimeInterface;
+use Drupal\Component\Utility\Html;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
@@ -13,6 +14,7 @@ use Drupal\mcp_tools\Service\FieldValue;
 use Drupal\mcp_tools\Service\LatestRevision;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\ActiveWorkspace;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\EntityReferences;
 use Drupal\mcp_tools\Service\TextLoss;
@@ -189,7 +191,7 @@ class ContentService {
       return $this->accessManager->getWriteAccessDenied();
     }
 
-    $node = LatestRevision::load($this->entityTypeManager, 'node', $nid);
+    $node = LatestRevision::forEdit($this->entityTypeManager, 'node', $nid);
     if ($node && ($denied = EntityAccess::denied($node, 'update')) !== NULL) {
       return $denied;
     }
@@ -305,7 +307,9 @@ class ContentService {
       // The edit went to a draft that waits, not to what is live. The answer
       // gave the draft's title only, so a model that had found the live
       // title "corrected" it back, and undid the draft's own change.
-      if (!$node->isDefaultRevision()) {
+      // In a workspace every save is pending there, and a load gives the
+      // workspace's version: the tool base says where the change went.
+      if (!$node->isDefaultRevision() && ActiveWorkspace::get() === NULL) {
         $live = $this->entityTypeManager->getStorage('node')->load($nid);
         $data['draft'] = TRUE;
         $data['live_title'] = $live?->getTitle();
@@ -322,6 +326,205 @@ class ContentService {
       $this->auditLogger->logFailure('update_content', 'node', (string) $nid, ['error' => $e->getMessage()]);
       return ['success' => FALSE, 'error' => 'Failed to update content: ' . $e->getMessage()];
     }
+  }
+
+  /**
+   * Changes a part of a text field, and saves it as updateContent() does.
+   *
+   * A model that fixed one sentence sent the whole body back, and a long one
+   * came back cut short or changed elsewhere. One kind of change a call:
+   * find and replace (once, or every place with $all), or text added at the
+   * end or the start. The text is read from the revision updateContent()
+   * changes (a waiting draft too), in the source language, or in the
+   * language given: then it is saved as a translation update is.
+   *
+   * @param int $nid
+   *   The node ID.
+   * @param string $fieldName
+   *   The field, by name or without field_, or "title".
+   * @param array $edit
+   *   One of: find and replace_with (and all), append, prepend.
+   * @param int $delta
+   *   Which value of a field with several.
+   * @param string|null $langcode
+   *   The language version to change; NULL for the source language.
+   * @param callable|null $saveTranslation
+   *   Saves a language version: fn(int $nid, string $langcode, array
+   *   $updates): array. The translate module's update, where it is on.
+   *
+   * @return array
+   *   Legacy MCP result.
+   */
+  public function editText(int $nid, string $fieldName, array $edit, int $delta = 0, ?string $langcode = NULL, ?callable $saveTranslation = NULL): array {
+    $node = LatestRevision::load($this->entityTypeManager, 'node', $nid, $langcode);
+    if (!$node instanceof NodeInterface) {
+      return [
+        'success' => FALSE,
+        'error' => "Content with ID $nid not found. Use mcp_tools_search_content to find content by title.",
+      ];
+    }
+    // Another language than the source one: its own text is read, and the
+    // save is a translation's.
+    $translated = $langcode !== NULL && $langcode !== $node->getUntranslated()->language()->getId();
+    if ($translated && $node->language()->getId() !== $langcode) {
+      $live = $this->entityTypeManager->getStorage('node')->load($nid);
+      return [
+        'success' => FALSE,
+        'error' => sprintf("Content %d has no '%s' version. Its languages: %s.", $nid, $langcode, implode(', ', array_keys(($live ?? $node)->getTranslationLanguages()))),
+      ];
+    }
+    if ($translated && $saveTranslation === NULL) {
+      return [
+        'success' => FALSE,
+        'error' => 'A change in another language needs the module mcp_tools_translate. Leave language out to change the source language.',
+      ];
+    }
+    // It is saved by the translate tools' service: their permission too, as
+    // for a call of them (found 2026-11-29).
+    if ($translated && !$this->currentUser->hasPermission('mcp_tools use translation')) {
+      return [
+        'success' => FALSE,
+        'error' => "A change in another language needs the permission 'mcp_tools use translation', as the translate tools do. Nothing was changed.",
+        'code' => 'ACCESS_DENIED',
+      ];
+    }
+    if (($denied = EntityAccess::denied($node, 'view')) !== NULL) {
+      return $denied;
+    }
+    $definitions = $this->entityFieldManager->getFieldDefinitions('node', $node->bundle());
+    $textTypes = ['string', 'string_long', 'text', 'text_long', 'text_with_summary'];
+    $textFields = array_keys(array_filter($definitions, static fn($d) => in_array($d->getType(), $textTypes, TRUE) && ($d->getName() === 'title' || !$d->getFieldStorageDefinition()->isBaseField())));
+    $name = $this->resolveFieldName($fieldName, $definitions);
+    if (!in_array($name, $textFields, TRUE)) {
+      return [
+        'success' => FALSE,
+        'error' => "'$fieldName' is not a text field of this content. Its text fields: " . implode(', ', $textFields) . '.',
+      ];
+    }
+    $kinds = array_values(array_filter(['find', 'append', 'prepend'], static fn($k) => isset($edit[$k]) && $edit[$k] !== ''));
+    if (count($kinds) !== 1) {
+      return [
+        'success' => FALSE,
+        'error' => 'Give one kind of change: find with replace_with, or append, or prepend. Nothing was saved.',
+      ];
+    }
+    $items = $node->get($name);
+    if (!isset($items[$delta])) {
+      return [
+        'success' => FALSE,
+        'error' => "$name has " . count($items) . " value(s); there is no value $delta. Nothing was saved.",
+      ];
+    }
+    $current = (string) $items[$delta]->value;
+    $replaced = 0;
+    switch ($kinds[0]) {
+      case 'find':
+        $find = (string) $edit['find'];
+        $count = substr_count($current, $find);
+        if ($count === 0) {
+          $hint = stripos($current, $find) !== FALSE ? ' It is there with other capitals: give it as the text has it.' : '';
+          return ['success' => FALSE, 'error' => "'$find' is not in $name.$hint Nothing was saved."];
+        }
+        if ($count > 1 && empty($edit['all'])) {
+          return [
+            'success' => FALSE,
+            'error' => "'$find' is in $name $count times. Give more of the text around it, or all: true to change every one. Nothing was saved.",
+          ];
+        }
+        $with = (string) ($edit['replace_with'] ?? '');
+        $new = empty($edit['all']) ? substr_replace($current, $with, strpos($current, $find), strlen($find)) : str_replace($find, $with, $current);
+        $replaced = empty($edit['all']) ? 1 : $count;
+        break;
+
+      case 'append':
+        $new = $current . (string) $edit['append'];
+        break;
+
+      default:
+        $new = (string) $edit['prepend'] . $current;
+    }
+    if ($translated) {
+      // A translation update takes one text and keeps the format and the
+      // summary this language has.
+      if ($name !== 'title' && count($items) > 1) {
+        return [
+          'success' => FALSE,
+          'error' => "$name has several values: change it in another language with mcp_update_content and language. Nothing was saved.",
+        ];
+      }
+      $result = $saveTranslation($nid, $langcode, [$name => $new]);
+    }
+    elseif ($name === 'title') {
+      $result = $this->updateContent($nid, ['title' => $new]);
+    }
+    else {
+      $values = $items->getValue();
+      $values[$delta]['value'] = $new;
+      $result = $this->updateContent($nid, [$name => $values]);
+    }
+    if (!($result['success'] ?? FALSE)) {
+      return $result;
+    }
+    $keep = ['nid', 'title', 'revision_id', 'message', 'draft', 'live_title', 'language'];
+    $data = array_intersect_key($result['data'] ?? [], array_flip($keep));
+    $data += ['field' => $name, 'replaced' => $replaced, 'length' => mb_strlen($new)];
+    return ['success' => TRUE, 'data' => $data];
+  }
+
+  /**
+   * The markup an editor's text holds for a media item or a link to content.
+   *
+   * A model guessed the embed markup and wrote links by hand; a wrong uuid
+   * or id showed as a broken embed or link. Only for an item that is there
+   * and that the user may see. With a format, says whether it shows a media
+   * embed (its Embed media filter).
+   *
+   * @return array
+   *   Legacy MCP result.
+   */
+  public function embedMarkup(string $entityType, int $id, ?string $format = NULL): array {
+    if (!in_array($entityType, ['media', 'node'], TRUE) || !$this->entityTypeManager->hasDefinition($entityType)) {
+      return [
+        'success' => FALSE,
+        'error' => "entity_type is media or node (media needs the Media module on). Nothing else is put in text this way.",
+      ];
+    }
+    $entity = $this->entityTypeManager->getStorage($entityType)->load($id);
+    if ($entity === NULL) {
+      return ['success' => FALSE, 'error' => "There is no $entityType $id."];
+    }
+    if (($denied = EntityAccess::denied($entity, 'view')) !== NULL) {
+      return $denied;
+    }
+    $label = (string) $entity->label();
+    if ($entityType === 'node') {
+      $markup = '<a href="/node/' . $entity->id() . '">' . Html::escape($label) . '</a>';
+      $message = "A link to '$label'. Put it in a text with mcp_content_edit_text.";
+    }
+    else {
+      $markup = '<drupal-media data-entity-type="media" data-entity-uuid="' . $entity->uuid() . '"></drupal-media>';
+      $message = "The embed of the media '$label'. Put it in a text with mcp_content_edit_text.";
+      if ($format !== NULL && $format !== '') {
+        $shows = [];
+        foreach ($this->entityTypeManager->getStorage('filter_format')->loadMultiple() as $candidate) {
+          if ($candidate->status() && $candidate->filters()->has('media_embed') && $candidate->filters('media_embed')->status) {
+            $shows[] = (string) $candidate->id();
+          }
+        }
+        if (!in_array($format, $shows, TRUE)) {
+          $message .= " The text format '$format' does not show it (no Embed media filter): a reader gets nothing there." . ($shows !== [] ? ' Formats that show it: ' . implode(', ', $shows) . '.' : ' No format of this site shows it.');
+        }
+      }
+    }
+    return [
+      'success' => TRUE,
+      'data' => [
+        'markup' => $markup,
+        'label' => $label,
+        'uuid' => $entity->uuid(),
+        'message' => $message,
+      ],
+    ];
   }
 
   /**
@@ -585,6 +788,10 @@ class ContentService {
       ];
     }
     $target = $node->getTranslation($langcode);
+    // Node grants are per language: the version changed is checked.
+    if ($langcode !== $node->language()->getId() && ($denied = EntityAccess::denied($target, 'update')) !== NULL) {
+      return $denied;
+    }
     $word = $publish ? 'published' : 'unpublished';
 
     $changed = $publish !== $target->isPublished();

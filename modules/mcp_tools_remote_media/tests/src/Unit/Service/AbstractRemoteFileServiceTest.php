@@ -265,6 +265,11 @@ class AbstractRemoteFileServiceTest extends UnitTestCase {
       'rfc1918 172.16' => ['http://172.16.0.1/image.jpg'],
       'rfc1918 192.168' => ['http://192.168.1.1/image.jpg'],
       'link-local' => ['http://169.254.169.254/latest/meta-data/'],
+      // Shared address space (RFC 6598): a cloud's metadata service lives
+      // at 100.100.100.200, and PHP's filter flags take it for public.
+      'shared address space' => ['http://100.100.100.200/latest/meta-data/'],
+      'benchmarking' => ['http://198.18.0.1/image.jpg'],
+      'multicast' => ['http://224.0.0.1/image.jpg'],
       'zero network' => ['http://0.0.0.0/image.jpg'],
     ];
   }

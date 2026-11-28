@@ -68,7 +68,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'content' => new OutputDefinition(
       data_type: 'list',
       label: new TranslatableMarkup('Content Items'),
-      description: new TranslatableMarkup('Array of nodes with id (the nid), title, type, status, author, created, changed, and url. Give the id as nid to update or delete content.'),
+      description: new TranslatableMarkup('Array of nodes with id (the nid), title, type, status, author, created, changed, and url; on a site with more languages also language and translations (the other languages it has). Give the id as nid to update or delete content.'),
     ),
   ],
 )]

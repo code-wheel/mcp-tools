@@ -28,6 +28,7 @@ use Drupal\mcp_tools_undo\McpToolCallListBuilder;
  *     "list_builder" = "Drupal\mcp_tools_undo\McpToolCallListBuilder",
  *     "access" = "Drupal\mcp_tools_undo\McpToolCallAccessControlHandler",
  *     "views_data" = "Drupal\views\EntityViewsData",
+ *     "workspace" = "Drupal\workspaces\Entity\Handler\IgnoredWorkspaceHandler",
  *     "form" = {
  *       "undo" = "Drupal\mcp_tools_undo\Form\UndoToolCallForm",
  *     },
@@ -61,6 +62,10 @@ use Drupal\mcp_tools_undo\McpToolCallListBuilder;
     'list_builder' => McpToolCallListBuilder::class,
     'access' => McpToolCallAccessControlHandler::class,
     'views_data' => 'Drupal\views\EntityViewsData',
+    // A record of the call, not content: saved wherever the call runs. In
+    // a workspace a call is staged in, core refused it, and the content
+    // save it belonged to failed with it (found 2026-11-29).
+    'workspace' => 'Drupal\workspaces\Entity\Handler\IgnoredWorkspaceHandler',
     'form' => [
       'undo' => UndoToolCallForm::class,
     ],

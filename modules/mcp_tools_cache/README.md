@@ -19,20 +19,6 @@ Manage Drupal caches via MCP.
 
 ## Usage Examples
 
-### Clear all caches
-
-```
-mcp_cache_clear_all()
-```
-
-### Clear specific cache bin
-
-```
-mcp_cache_clear_bin(bin: "render")
-mcp_cache_clear_bin(bin: "page")
-mcp_cache_clear_bin(bin: "entity")
-```
-
 ### Invalidate cache tags for content
 
 ```
@@ -44,16 +30,6 @@ mcp_cache_invalidate_tags(tags: ["node_list"])
 
 # Clear multiple tags
 mcp_cache_invalidate_tags(tags: ["node:123", "user:5", "config:system.site"])
-```
-
-### Clear entity cache
-
-```
-# Clear cache for node 123
-mcp_cache_clear_entity(entity_type: "node", entity_id: "123")
-
-# Clear cache for user 5
-mcp_cache_clear_entity(entity_type: "user", entity_id: "5")
 ```
 
 ### Rebuild specific caches
@@ -68,18 +44,6 @@ mcp_cache_rebuild(type: "theme")
 # Rebuild menu links
 mcp_cache_rebuild(type: "menu")
 ```
-
-## Common Cache Bins
-
-| Bin | Description |
-|-----|-------------|
-| `render` | Rendered entities and blocks |
-| `page` | Full page cache |
-| `entity` | Entity data |
-| `menu` | Menu structures |
-| `config` | Configuration |
-| `discovery` | Plugin discovery |
-| `dynamic_page_cache` | Dynamic page responses |
 
 ## Security
 

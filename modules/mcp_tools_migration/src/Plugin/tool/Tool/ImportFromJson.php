@@ -8,6 +8,7 @@ use Drupal\mcp_tools_migration\Service\MigrationService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mcp_tools\Tool\DryRunInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
@@ -132,7 +133,14 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class ImportFromJson extends McpToolsToolBase {
+class ImportFromJson extends McpToolsToolBase implements DryRunInterface {
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function isDryRun(array $arguments): bool {
+    return ($arguments['dry_run'] ?? FALSE) === TRUE;
+  }
 
   protected const MCP_CATEGORY = 'migration';
 

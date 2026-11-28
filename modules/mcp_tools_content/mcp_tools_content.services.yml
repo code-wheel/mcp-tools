@@ -10,3 +10,13 @@ services:
       - '@datetime.time'
       - '@module_handler'
       - '@?content_moderation.moderation_information'
+
+  mcp_tools_content.revisions:
+    class: Drupal\mcp_tools_content\Service\RevisionService
+    arguments:
+      - '@entity_type.manager'
+      - '@current_user'
+      - '@mcp_tools.access_manager'
+      - '@mcp_tools.audit_logger'
+      - '@datetime.time'
+      - '@?content_moderation.moderation_information'

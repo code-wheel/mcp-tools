@@ -171,8 +171,11 @@ final class ToolListKernelTest extends KernelTestBase {
             $door = $manager->createInstance($id)->access();
           }
           else {
+            // And what the tool says it lacks on this site: the door tells
+            // a call by name why (ForeignRequirementsKernelTest calls it).
             $door = ToolManager::checkPermission($definition, $this->container->get('current_user'))->isAllowed()
-              && $access->allowsForeignToolOperation(($definition->getOperation() ?? ToolOperation::Transform)->value);
+              && $access->allowsForeignToolOperation(($definition->getOperation() ?? ToolOperation::Transform)->value)
+              && $access->unmetRequirement($definition) === NULL;
           }
           $this->assertSame($door, $access->listsTool($definition), sprintf('%s with scopes %s, read-only mode %s', $id, implode(',', $scopes), $readOnly ? 'on' : 'off'));
           $checked++;

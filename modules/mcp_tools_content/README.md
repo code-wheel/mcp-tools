@@ -2,7 +2,7 @@
 
 Content CRUD operations for MCP Tools.
 
-## Tools (4)
+## Tools (9)
 
 | Tool | Description |
 |------|-------------|
@@ -10,6 +10,11 @@ Content CRUD operations for MCP Tools.
 | `mcp_update_content` | Update existing content (creates revision); with `language`, updates only that translation (translatable fields + a `paragraphs` map keyed by source paragraph ID) |
 | `mcp_delete_content` | Delete a single translation (`language`) or, with the explicit `confirm_delete_all` flag, the whole node with all translations. A bare `nid` is rejected. Unknown parameters are rejected |
 | `mcp_publish_content` | Publish or unpublish content |
+| `mcp_content_edit_text` | Change part of a text field without sending the whole text: find and replace (once, or every place with `all`), or add text at the end or the start. Saved as `mcp_update_content` saves |
+| `mcp_content_embed_markup` | The markup a text holds for a media item (as the editor embeds it) or a link to content, for an item that is there and the user may see; says whether a text format shows a media embed |
+| `mcp_content_list_revisions` | The revisions of a node, newest first: time, author, log, which is live; of one language where there are several |
+| `mcp_content_compare_revisions` | The fields that differ between two revisions, before and after |
+| `mcp_content_restore_revision` | Restore an earlier revision as a new one, one language at a time; on moderated content it waits as a draft |
 
 ## Requirements
 

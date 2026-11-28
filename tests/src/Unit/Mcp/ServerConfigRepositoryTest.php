@@ -307,7 +307,7 @@ final class ServerConfigRepositoryTest extends UnitTestCase {
 
     $this->moduleHandler->expects($this->once())
       ->method('alter')
-      ->with('mcp_tools_server_configs', $this->isType('array'));
+      ->with('mcp_tools_server_configs', $this->callback('is_array'));
 
     $repository = $this->createRepository();
     $repository->getServers();

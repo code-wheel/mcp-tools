@@ -113,7 +113,7 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
    * @return array{status: int, body: mixed, reached: bool}
    *   The HTTP status, the decoded body, and whether MCP Server got it.
    */
-  private function post(array|string $payload, string $method = 'POST'): array {
+  private function post(array|string $payload, string $method = 'POST', array $headers = []): array {
     $json = is_string($payload) ? $payload : (string) json_encode($payload);
     $before = count($this->reachedServer);
     $handler = new class($this->reachedServer) implements RequestHandlerInterface {
@@ -131,7 +131,7 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
 
     };
     $response = $this->container->get('mcp_tools_policy.mcp_server')
-      ->process(new ServerRequest($method, 'http://localhost/mcp', ['Content-Type' => 'application/json'], $json), $handler);
+      ->process(new ServerRequest($method, 'http://localhost/mcp', ['Content-Type' => 'application/json'] + $headers, $json), $handler);
     return [
       'status' => $response->getStatusCode(),
       'body' => json_decode((string) $response->getBody(), TRUE),
@@ -269,6 +269,29 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
     // A tool of MCP Tools carries the rules itself: it refuses in its own
     // access check, so it is not judged here.
     $this->assertTrue($this->post($this->call('mcp_cache_clear_all', 3))['reached']);
+  }
+
+  /**
+   * A request a browser on another site sends is refused.
+   *
+   * MCP Server took one with a valid session cookie (its beta7). The MCP
+   * specification has a server check the Origin; MCP Tools' own endpoint
+   * does. The site's own Origin, and no Origin, pass.
+   */
+  public function testAForeignOriginIsRefused(): void {
+    $list = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'];
+    $foreign = $this->post($list, 'POST', ['Origin' => 'https://attacker.example']);
+    $this->assertFalse($foreign['reached'], 'A request from another site reached MCP Server.');
+    $this->assertSame(403, $foreign['status']);
+    $this->assertFalse($this->post('', 'GET', ['Origin' => 'https://attacker.example'])['reached']);
+    $this->assertTrue($this->post($list, 'POST', ['Origin' => 'http://localhost'])['reached']);
+    // The same host on another port is another site, and a browser sends
+    // this site's cookies to it too: a page there is not this one (local
+    // security review, 2026-11-29). The scheme is not compared: behind a
+    // TLS proxy Drupal may see http where the browser sent https.
+    $this->assertFalse($this->post($list, 'POST', ['Origin' => 'http://localhost:9999'])['reached'], 'Another port of this host was taken for this site.');
+    $this->assertTrue($this->post($list, 'POST', ['Origin' => 'HTTP://LocalHost:80'])['reached'], 'This site, written another way, was refused.');
+    $this->assertTrue($this->post($list)['reached']);
   }
 
   /**

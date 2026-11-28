@@ -90,6 +90,36 @@ final class TextLossKernelTest extends KernelTestBase {
   }
 
   /**
+   * Markdown shown as typed, and images the format will not show, are said.
+   *
+   * The probe of 2026-11-24 found both unsaid: Markdown in an HTML format
+   * reads as "## Plan" on the page, and "Restrict images to this site"
+   * puts an error mark where an image is not a file of the site.
+   */
+  public function testMarkdownAndImagesNotShownAreSaid(): void {
+    $format = FilterFormat::load('basic_html');
+    $format->setFilterConfig('filter_html', ['status' => TRUE, 'settings' => ['allowed_html' => '<p> <a href> <h2> <strong> <img src alt>', 'filter_html_help' => FALSE, 'filter_html_nofollow' => FALSE]]);
+    $format->setFilterConfig('filter_html_image_secure', ['status' => TRUE]);
+    $format->save();
+    $content = $this->container->get('mcp_tools_content.content');
+    $message = static fn(array $result): string => (string) ($result['data']['message'] ?? $result['error']);
+
+    $said = $message($content->createContent('page', 'Plan', ['text' => "## Plan\n\n- one\n- two\n\nSee **this**."]));
+    $this->assertStringContainsString('Markdown', $said);
+    $this->assertStringContainsString('field_text', $said);
+    // Plain words with a dash are not Markdown.
+    $this->assertStringNotContainsString('Markdown', $message($content->createContent('page', 'Plain', ['text' => '<p>Open 9 - 5.</p>'])));
+
+    // An image file of the site is shown (core's own, as a kernel test's
+    // files are not under the web root); the other two are not.
+    $said = $message($content->createContent('page', 'Pictures', ['text' => '<p>x</p><img src="/core/misc/druplicon.png" alt="ok"><img src="https://example.com/a.png" alt="a"><img src="/sites/default/files/missing.png" alt="b">']));
+    $this->assertStringContainsString('https://example.com/a.png', $said);
+    $this->assertStringContainsString('missing.png', $said);
+    $this->assertStringNotContainsString('druplicon', $said);
+    $this->assertStringContainsString('mcp_upload_file', $said);
+  }
+
+  /**
    * A format without a list of tags loses nothing.
    */
   public function testFormatThatLetsAllThroughSaysNothing(): void {

@@ -6,14 +6,19 @@
  *
  * Drupal 12 moved the type out of core, to the module text_with_summary. A
  * new site on 12 does not have it. This takes it away on Drupal 10 and 11,
- * so the same test runs on all three.
+ * so the same test runs on all three. The hook is in
+ * Hook\\NoSummaryTypeTestHooks; this function is for Drupal 10.
  */
 
 declare(strict_types=1);
 
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\no_summary_type_test\Hook\NoSummaryTypeTestHooks;
+
 /**
  * Implements hook_field_info_alter().
  */
+#[LegacyHook]
 function no_summary_type_test_field_info_alter(array &$info): void {
-  unset($info['text_with_summary']);
+  (new NoSummaryTypeTestHooks())->fieldInfoAlter($info);
 }

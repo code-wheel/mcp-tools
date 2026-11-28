@@ -83,7 +83,7 @@ class ContentTranslationServiceKernelTest extends KernelTestBase {
     ])->save();
 
     // A translator as Drupal's forms want one (tools follow entity access).
-    $this->setUpCurrentUser([], ['translate article node', 'create content translations', 'update content translations']);
+    $this->setUpCurrentUser([], ['access content', 'translate article node', 'create content translations', 'update content translations']);
     $this->config('mcp_tools.settings')
       ->set('access.allowed_scopes', ['read', 'write'])
       ->set('access.read_only_mode', FALSE)
@@ -291,7 +291,7 @@ class ContentTranslationServiceKernelTest extends KernelTestBase {
   public function testCreatingATranslationTakesDrupalsPermission(): void {
     $node = \Drupal\node\Entity\Node::create(['type' => 'article', 'title' => 'Source', 'langcode' => 'en']);
     $node->save();
-    $this->setUpCurrentUser([], ['translate article node']);
+    $this->setUpCurrentUser([], ['access content', 'translate article node']);
     $result = $this->container->get('mcp_tools_translate.translation')->translateContent((int) $node->id(), 'fr', ['title' => 'Titre']);
     $this->assertFalse($result['success'], 'A translation was made without "create content translations".');
     $this->assertFalse(\Drupal\node\Entity\Node::load($node->id())->hasTranslation('fr'));

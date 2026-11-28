@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_undo\Service;
 
+use Drupal\Core\Entity\RevisionableStorageInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ConfigManagerInterface;
 use Drupal\Core\Config\Entity\ConfigEntityStorageInterface;
@@ -163,6 +164,12 @@ class UndoService {
     }
     $now = ChangeJournal::stamp($entity);
     $after = $change['after'];
+    // The call's revision may be a draft that waits: then it is the newest
+    // one, not the live one that load() gives.
+    if (isset($after['revision']) && $now['revision'] !== $after['revision'] && $storage instanceof RevisionableStorageInterface
+      && (string) $storage->getLatestRevisionId($entity->id()) === $after['revision']) {
+      $now['revision'] = $after['revision'];
+    }
     $same = isset($after['revision']) ? $now['revision'] === $after['revision']
       : (isset($after['changed']) ? $now['changed'] === $after['changed'] : $now['hash'] === $after['hash']);
     return $same ? NULL : "The $what was changed since.";
@@ -182,13 +189,42 @@ class UndoService {
       case 'deleted':
         $made = $storage->create($change['values_before']);
         $made->enforceIsNew();
+        // Every language it had: language and default flags are the
+        // translation's own, set by addTranslation().
+        foreach ($change['translations_before'] ?? [] as $langcode => $values) {
+          if ($made instanceof ContentEntityInterface && !$made->hasTranslation($langcode)) {
+            $made->addTranslation($langcode, array_diff_key($values, array_flip(['langcode', 'default_langcode'])));
+          }
+        }
         $made->save();
         return;
     }
     if (isset($change['revision_before'])) {
       // Back to the revision before, as a new revision: the history stays.
+      // In the language of the change: createRevision() takes that one from
+      // the revision before and the others from what is live, so an undo of
+      // a French edit puts French back and nothing else. And as what the
+      // revision before was: a draft that waited waits again, what was live
+      // is live again.
       $before = $storage->loadRevision($change['revision_before']);
-      $revert = $storage->createRevision($before, TRUE);
+      $langcode = (string) ($change['langcode'] ?? '');
+      if ($langcode !== '' && $before instanceof ContentEntityInterface && $before->hasTranslation($langcode)) {
+        $before = $before->getTranslation($langcode);
+      }
+      // A call that made a waiting draft live: what was live before is live
+      // again, then the draft waits again on top of it.
+      if (isset($change['live_before']) && ($live = $storage->loadRevision($change['live_before'])) instanceof ContentEntityInterface) {
+        if ($langcode !== '' && $live->hasTranslation($langcode)) {
+          $live = $live->getTranslation($langcode);
+        }
+        $back = $storage->createRevision($live, TRUE);
+        if ($back instanceof RevisionLogInterface) {
+          $back->setRevisionLogMessage("Undo of the MCP Tools call $callId");
+        }
+        $back->save();
+        $storage->resetCache([$entity->id()]);
+      }
+      $revert = $storage->createRevision($before, !isset($change['live_before']) && ($before->isDefaultRevision() || $before->wasDefaultRevision()));
       if ($revert instanceof RevisionLogInterface) {
         $revert->setRevisionLogMessage("Undo of the MCP Tools call $callId");
       }
@@ -205,6 +241,27 @@ class UndoService {
       // A password comes back as the hash it was, not hashed again.
       if ($field === 'pass' && isset($entity->get('pass')->pre_hashed)) {
         $entity->get('pass')->pre_hashed = TRUE;
+      }
+    }
+    // The other languages: what the save changed or took away comes back,
+    // what it added goes.
+    $skip = array_flip(array_merge($never, ['langcode', 'default_langcode']));
+    foreach ($change['translations_before'] ?? [] as $langcode => $values) {
+      $values = array_diff_key($values, $skip);
+      if (!$entity->hasTranslation($langcode)) {
+        $entity->addTranslation($langcode, $values);
+        continue;
+      }
+      $translation = $entity->getTranslation($langcode);
+      foreach ($values as $field => $items) {
+        if ($translation->hasField($field) && $translation->get($field)->getValue() != $items) {
+          $translation->set($field, $items);
+        }
+      }
+    }
+    foreach ($change['translations_added'] ?? [] as $langcode) {
+      if ($entity->hasTranslation($langcode) && $entity->getUntranslated()->language()->getId() !== $langcode) {
+        $entity->removeTranslation($langcode);
       }
     }
     $entity->save();

@@ -24,6 +24,12 @@ module the tool comes from:
   audit log, with the tool, its arguments (secrets taken out) and
   whether it worked.
 
+- **Origin.** A request a browser on another site sends (its `Origin`
+  is not this site) is refused, as MCP Tools' own endpoint refuses it.
+  The MCP specification asks a server to check it. Other sites a browser
+  client may call from are those in MCP Tools' `allowed_origins` (the
+  remote settings). Clients that are not browsers send no Origin.
+
 A call that is refused never reaches MCP Server. The client gets a tool
 result marked as an error whose text says why: "Access denied.", or the
 limit and how many seconds to wait.

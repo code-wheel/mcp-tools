@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools\Service;
 
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Language\LanguageManagerInterface;
 
 /**
  * Service for analyzing content.
@@ -15,6 +16,7 @@ class ContentAnalysisService {
   public function __construct(
     protected EntityTypeManagerInterface $entityTypeManager,
     protected EntityFieldManagerInterface $entityFieldManager,
+    protected ?LanguageManagerInterface $languageManager = NULL,
   ) {}
 
   /**
@@ -121,6 +123,9 @@ class ContentAnalysisService {
     $nodes = $storage->loadMultiple($nids);
     $content = [];
 
+    // On a site with more than one language each item says its own and
+    // its translations; a site with one is not told.
+    $languages = $this->languageManager?->isMultilingual() ?? FALSE;
     foreach ($nodes as $node) {
       $content[] = [
         'id' => $node->id(),
@@ -132,7 +137,10 @@ class ContentAnalysisService {
         'changed' => date('Y-m-d H:i:s', (int) $node->getChangedTime()),
         'author' => $node->getOwner()?->getDisplayName() ?? 'Unknown',
         'url' => $node->toUrl()->toString(),
-      ];
+      ] + ($languages ? [
+        'language' => $node->language()->getId(),
+        'translations' => array_values(array_diff(array_keys($node->getTranslationLanguages()), [$node->language()->getId()])),
+      ] : []);
     }
 
     return [

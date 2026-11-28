@@ -16,16 +16,6 @@ Configuration management for MCP Tools.
 
 MCP Tools creates configuration directly in the database. This can cause **configuration drift** if changes aren't exported to your Git repository.
 
-```
-Developer commits config to Git
-  ↓
-Deploys to production
-  ↓
-AI creates new content type via MCP (in database only!)
-  ↓
-Next deploy: Config conflict or overwrite!
-```
-
 This submodule helps you track and export MCP-created configuration.
 
 ## Requirements
@@ -47,24 +37,14 @@ User: "What configuration has MCP created?"
 
 AI calls: mcp_config_mcp_changes()
 
-Returns: [
-  {name: "node.type.article", operation: "create", timestamp: "..."},
-  {name: "field.storage.node.field_image", operation: "create", ...},
-  {name: "user.role.editor", operation: "create", ...}
-]
-```
-
-### Export Configuration
-
-```
-User: "Export all the changes to Git"
-
-AI calls: mcp_config_export()
-
 Returns: {
-  success: true,
-  exported: 15,
-  message: "Configuration exported to sites/default/files/config/sync"
+  total: 3,
+  by_operation: {create: 3},
+  changes: [
+    {name: "node.type.article", operation: "create", time: "..."},
+    {name: "field.storage.node.field_image", operation: "create", ...},
+    {name: "user.role.editor", operation: "create", ...}
+  ]
 }
 ```
 
@@ -75,29 +55,16 @@ User: "What would happen if I created an Event content type?"
 
 AI calls: mcp_config_preview(
   operation: "create_content_type",
-  parameters: {id: "event", label: "Event"}
+  params: {id: "event", label: "Event"}
 )
 
 Returns: {
-  would_create: [
+  dry_run: true,
+  configs_created: [
     "node.type.event",
     "core.entity_form_display.node.event.default",
     "core.entity_view_display.node.event.default"
-  ],
-  would_modify: []
-}
-```
-
-### Show Config Diff
-
-```
-User: "Show me what's different in the article type config"
-
-AI calls: mcp_config_diff(name: "node.type.article")
-
-Returns: {
-  name: "node.type.article",
-  diff: "--- sync\n+++ active\n@@ -5,6 +5,7 @@\n+  new_field: value"
+  ]
 }
 ```
 
@@ -106,8 +73,7 @@ Returns: {
 After using MCP write tools:
 
 ```bash
-# 1. Check what MCP created
-drush mcp:changes
+# 1. Check what MCP created: the mcp_config_mcp_changes tool
 
 # 2. Export to sync directory
 drush config:export

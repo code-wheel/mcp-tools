@@ -7,3 +7,4 @@ services:
       - '@mcp_tools.audit_logger'
       - '@datetime.time'
       - '@config.factory'
+      - '@?content_moderation.moderation_information'

@@ -1,0 +1,24 @@
+<?php
+
+/**
+ * @file
+ * A login per Drupal user for the HTTP endpoint, on Simple OAuth.
+ *
+ * The hooks are in Drupal\mcp_tools_oauth\Hook\McpToolsOauthHooks. These
+ * functions are for Drupal 10, which has no hook classes; Drupal 11.1 and
+ * later skip them.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\mcp_tools_oauth\Hook\McpToolsOauthHooks;
+
+/**
+ * Implements hook_form_FORM_ID_alter() for simple_oauth_authorize_form.
+ */
+#[LegacyHook]
+function mcp_tools_oauth_form_simple_oauth_authorize_form_alter(array &$form, FormStateInterface $form_state): void {
+  (new McpToolsOauthHooks())->consentPage($form, $form_state);
+}

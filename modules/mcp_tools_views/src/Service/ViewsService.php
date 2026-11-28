@@ -105,6 +105,16 @@ class ViewsService {
       'comment_field_data' => 'Comments',
     ];
 
+    // A model names the entity type: 'node' was refused, and the pass ran
+    // out of turns (framework run of 2026-11-27).
+    $baseTable = [
+      'node' => 'node_field_data',
+      'user' => 'users_field_data',
+      'taxonomy_term' => 'taxonomy_term_field_data',
+      'file' => 'file_managed',
+      'media' => 'media_field_data',
+      'comment' => 'comment_field_data',
+    ][$baseTable] ?? $baseTable;
     if (!isset($validBaseTables[$baseTable])) {
       return [
         'success' => FALSE,
@@ -125,10 +135,11 @@ class ViewsService {
     // sort is asked for, the newest come first where the table has a date.
     $sort = [];
     if (isset($options['sort'])) {
+      $options['sort'] = self::sortName((string) $options['sort']);
       if (!isset(self::SORT_OPTIONS[$options['sort']])) {
         return [
           'success' => FALSE,
-          'error' => "Unknown sort '{$options['sort']}'. Use newest, oldest, title or changed. Nothing was created.",
+          'error' => "Unknown sort '{$options['sort']}'. Use " . implode(', ', array_keys(self::SORT_OPTIONS)) . '. Nothing was created.',
         ];
       }
       $sort = $this->buildSorts($baseTable, $options['sort']);
@@ -146,6 +157,22 @@ class ViewsService {
 
     // Fields that are neither a column of the table nor a field of its
     // entity type would give a view that cannot be shown.
+    if (($options['content_type'] ?? '') !== '') {
+      if ($baseTable !== 'node_field_data') {
+        return [
+          'success' => FALSE,
+          'error' => "content_type is for a view of content (base_table node_field_data), not $baseTable. Nothing was created.",
+        ];
+      }
+      $types = array_keys($this->entityTypeManager->getStorage('node_type')->loadMultiple());
+      if (!in_array($options['content_type'], $types, TRUE)) {
+        return [
+          'success' => FALSE,
+          'error' => "There is no content type '{$options['content_type']}'. The content types: " . implode(', ', $types) . '. Nothing was created.',
+        ];
+      }
+    }
+
     $fields = $this->buildFields($baseTable, $options['fields'] ?? []);
     $unknown = array_keys(array_filter($fields, static fn($field): bool => $field === NULL));
     if ($unknown) {
@@ -216,6 +243,11 @@ class ViewsService {
       if (!empty($options['page_path'])) {
         $result['data']['page_path'] = $options['page_path'];
       }
+      // The id to place the block with: a model guessed 'view:...'.
+      if (!empty($options['block'])) {
+        $result['data']['block_plugin_id'] = "views_block:$id-block_1";
+        $result['data']['message'] .= " Place its block with mcp_place_block, plugin_id views_block:$id-block_1.";
+      }
 
       return $result;
     }
@@ -259,9 +291,12 @@ class ViewsService {
       array_unshift($fields, 'title');
     }
 
+    // A page at the id when no path is given, so the list shows somewhere.
+    // A block alone makes no page.
+    $defaultPath = empty($options['block']) ? '/' . str_replace('_', '-', $id) : '';
     $viewOptions = [
       'description' => $options['description'] ?? "Listing of $label",
-      'page_path' => $options['page_path'] ?? '/' . str_replace('_', '-', $id),
+      'page_path' => $options['page_path'] ?? $defaultPath,
       'items_per_page' => $options['items_per_page'] ?? 10,
       'content_type' => $contentType,
       'link_title' => $showTitle,
@@ -279,6 +314,169 @@ class ViewsService {
 
     // Note: createView also checks access, but we check here for early return.
     return $this->createView($id, $label, 'node_field_data', $viewOptions);
+  }
+
+  /**
+   * Change a view after it was made: label, content type, sort, count, path.
+   *
+   * The tools could make a view but not change it: a list with the wrong
+   * filter could only be deleted, which asks a person first.
+   *
+   * @param string $id
+   *   View machine name.
+   * @param array $changes
+   *   Any of: label, content_type ('' takes the filter away),
+   *   items_per_page (0 for all), sort, page_path.
+   *
+   * @return array
+   *   Result with success status.
+   */
+  public function updateView(string $id, array $changes): array {
+    if (!$this->accessManager->canWrite()) {
+      return $this->accessManager->getWriteAccessDenied();
+    }
+    $changes = array_intersect_key($changes, array_flip(['label', 'content_type', 'items_per_page', 'sort', 'page_path']));
+    if ($changes === []) {
+      return [
+        'success' => FALSE,
+        'error' => 'Nothing to change: give label, content_type, items_per_page, sort or page_path.',
+      ];
+    }
+    $view = $this->entityTypeManager->getStorage('view')->load($id);
+    if ($view === NULL) {
+      return [
+        'success' => FALSE,
+        'error' => "There is no view '$id'. mcp_tools_list_config with prefix \"views.view.\" lists them.",
+      ];
+    }
+    $baseTable = (string) $view->get('base_table');
+    $default = &$view->getDisplay('default');
+    $said = [];
+    // What a display of its own keeps: Views uses its value, not the
+    // default display's.
+    $own = function (string $key) use ($view): array {
+      $displays = [];
+      foreach ($view->get('display') as $displayId => $display) {
+        if ($displayId !== 'default' && ($display['display_options']['defaults'][$key] ?? TRUE) === FALSE) {
+          $displays[] = $displayId;
+        }
+      }
+      return $displays;
+    };
+
+    if (array_key_exists('content_type', $changes)) {
+      $type = (string) $changes['content_type'];
+      if ($baseTable !== 'node_field_data') {
+        return [
+          'success' => FALSE,
+          'error' => "View '$id' lists $baseTable, not content: it has no content type to filter on. Nothing was saved.",
+        ];
+      }
+      if ($type === '') {
+        unset($default['display_options']['filters']['type']);
+        $said[] = 'no content type filter';
+      }
+      else {
+        $types = array_keys($this->entityTypeManager->getStorage('node_type')->loadMultiple());
+        if (!in_array($type, $types, TRUE)) {
+          return [
+            'success' => FALSE,
+            'error' => "There is no content type '$type'. The content types: " . implode(', ', $types) . '. Nothing was saved.',
+          ];
+        }
+        $default['display_options']['filters']['type'] = [
+          'id' => 'type',
+          'table' => 'node_field_data',
+          'field' => 'type',
+          'value' => [$type => $type],
+          'plugin_id' => 'bundle',
+        ];
+        $said[] = "content type $type";
+      }
+      if ($displays = $own('filters')) {
+        $said[] = '(' . implode(', ', $displays) . ' keep their own filters)';
+      }
+    }
+    if (array_key_exists('sort', $changes)) {
+      $sort = self::sortName((string) $changes['sort']);
+      if (!isset(self::SORT_OPTIONS[$sort])) {
+        return [
+          'success' => FALSE,
+          'error' => "Unknown sort '$sort'. Use " . implode(', ', array_keys(self::SORT_OPTIONS)) . '. Nothing was saved.',
+        ];
+      }
+      $sorts = $this->buildSorts($baseTable, $sort);
+      if (!$sorts) {
+        return [
+          'success' => FALSE,
+          'error' => "View '$id' cannot be sorted by '$sort': $baseTable has no " . $this->sortColumn($baseTable, $sort) . '. Nothing was saved.',
+        ];
+      }
+      $default['display_options']['sorts'] = $sorts;
+      $said[] = "sorted $sort";
+      if ($displays = $own('sorts')) {
+        $said[] = '(' . implode(', ', $displays) . ' keep their own sort)';
+      }
+    }
+    if (array_key_exists('items_per_page', $changes)) {
+      $items = (int) $changes['items_per_page'];
+      if ($items < 0) {
+        return [
+          'success' => FALSE,
+          'error' => 'items_per_page is 0 for all, or how many a page shows. Nothing was saved.',
+        ];
+      }
+      $default['display_options']['pager']['options']['items_per_page'] = $items;
+      $said[] = $items === 0 ? 'all items' : "$items items a page";
+      if ($displays = $own('pager')) {
+        $said[] = '(' . implode(', ', $displays) . ' keep their own count; a block has block_items)';
+      }
+    }
+    if (array_key_exists('page_path', $changes)) {
+      $path = trim((string) $changes['page_path']);
+      $pages = array_keys(array_filter($view->get('display'), static fn(array $display): bool => ($display['display_plugin'] ?? '') === 'page'));
+      if ($pages === []) {
+        return [
+          'success' => FALSE,
+          'error' => "View '$id' has no page, so it has no path. Add one with mcp_add_view_display (display_type page). Nothing was saved.",
+        ];
+      }
+      if ($path === '' || $path === '/') {
+        return ['success' => FALSE, 'error' => 'page_path is a path such as /news. Nothing was saved.'];
+      }
+      $page = &$view->getDisplay($pages[0]);
+      $page['display_options']['path'] = ltrim($path, '/');
+      $said[] = '/' . ltrim($path, '/') . (count($pages) > 1 ? " (on {$pages[0]})" : '');
+    }
+    if (array_key_exists('label', $changes) && trim((string) $changes['label']) !== '') {
+      $view->set('label', trim((string) $changes['label']));
+      $said[] = "label '" . $view->label() . "'";
+    }
+
+    if (($problem = $this->viewProblem($view)) !== NULL) {
+      return ['success' => FALSE, 'error' => $problem];
+    }
+    try {
+      $view->save();
+    }
+    catch (\Exception $e) {
+      return ['success' => FALSE, 'error' => 'Failed to save the view: ' . $e->getMessage()];
+    }
+    $this->auditLogger->logSuccess('update_view', 'view', $id, ['changed' => array_keys($changes)]);
+
+    $filter = $view->getDisplay('default')['display_options']['filters']['type']['value'] ?? [];
+    $pages = array_filter($view->get('display'), static fn(array $display): bool => ($display['display_plugin'] ?? '') === 'page');
+    return [
+      'success' => TRUE,
+      'data' => [
+        'id' => $id,
+        'label' => (string) $view->label(),
+        'content_type' => implode(', ', array_keys((array) $filter)),
+        'items_per_page' => (int) ($view->getDisplay('default')['display_options']['pager']['options']['items_per_page'] ?? 0),
+        'page_path' => $pages === [] ? '' : '/' . (reset($pages)['display_options']['path'] ?? ''),
+        'message' => "View '" . $view->label() . "' ($id): " . implode(', ', $said) . '.',
+      ],
+    ];
   }
 
   /**
@@ -393,7 +591,8 @@ class ViewsService {
         $display['display_options']['title'] = $options['title'];
       }
 
-      if (!empty($options['items_per_page'])) {
+      // 0 is all, so a 0 counts as given.
+      if (isset($options['items_per_page'])) {
         $pager = $view->getDisplay('default')['display_options']['pager'] ?? [];
         $pager['type'] = $pager['type'] ?? 'some';
         $pager['options']['items_per_page'] = (int) $options['items_per_page'];
@@ -422,8 +621,8 @@ class ViewsService {
           'view_id' => $viewId,
           'display_id' => $displayId,
           'display_type' => $displayType,
-          'message' => "Added $displayType display to view '$viewId'.",
-        ],
+          'message' => "Added $displayType display to view '$viewId'." . ($displayType === 'block' ? " Place it with mcp_place_block, plugin_id views_block:$viewId-$displayId." : ''),
+        ] + ($displayType === 'block' ? ['block_plugin_id' => "views_block:$viewId-$displayId"] : []),
       ];
     }
     catch (\Exception $e) {
@@ -620,20 +819,39 @@ class ViewsService {
    * Build block display configuration.
    */
   protected function buildBlockDisplay(array $options): array {
-    return [
+    $display = [
       'display_plugin' => 'block',
       'id' => 'block_1',
       'display_title' => 'Block',
       'position' => 2,
-      'display_options' => [
-        'pager' => [
-          'type' => 'some',
-          'options' => [
-            'items_per_page' => $options['block_items'] ?? 5,
-          ],
-        ],
-      ],
+      'display_options' => [],
     ];
+    // A number of its own, or the default display's pager. Without the
+    // "defaults" flag Views stores the block's pager and never uses it.
+    if (isset($options['block_items'])) {
+      $display['display_options']['defaults']['pager'] = FALSE;
+      $display['display_options']['pager'] = [
+        'type' => 'some',
+        'options' => ['items_per_page' => (int) $options['block_items']],
+      ];
+    }
+    return $display;
+  }
+
+  /**
+   * The sort a field and an order name, such as 'created:DESC'.
+   *
+   * A model gave that form, was refused, and said it was done (framework
+   * jobs on beta33). It names one sort; another value is left as it is.
+   */
+  private static function sortName(string $given): string {
+    if (isset(self::SORT_OPTIONS[$given])) {
+      return $given;
+    }
+    if (preg_match('/^\s*(created|changed|title)\s*[:\s]\s*(asc|desc)\s*$/i', $given, $match)) {
+      return strtolower($match[1]) . '_' . strtolower($match[2]);
+    }
+    return $given;
   }
 
   /**

@@ -34,6 +34,12 @@ use Drupal\tool\TypedData\InputDefinition;
       description: new TranslatableMarkup('If true, publish the content. If false, unpublish. Default is true.'),
       required: FALSE,
     ),
+    'language' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Language'),
+      description: new TranslatableMarkup('A language code such as "fr", to change that language version of each item only. Without it the source language is changed.'),
+      required: FALSE,
+    ),
   ],
   output_definitions: [
     'action' => new OutputDefinition(
@@ -115,7 +121,8 @@ class PublishMultiple extends McpToolsToolBase {
       return ['success' => FALSE, 'error' => 'Node IDs array is required.'];
     }
 
-    return $this->batchService->publishMultiple($ids, (bool) $publish);
+    $language = isset($input['language']) && is_string($input['language']) && $input['language'] !== '' ? $input['language'] : NULL;
+    return $this->batchService->publishMultiple($ids, (bool) $publish, $language);
   }
 
 }

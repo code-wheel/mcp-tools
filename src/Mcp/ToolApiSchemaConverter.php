@@ -127,6 +127,24 @@ class ToolApiSchemaConverter {
   }
 
   /**
+   * Whether a tool reaches outside the site, as far as we can say.
+   *
+   * MCP Tools' own tools work on the site alone, but for the ones that say
+   * they reach out (MCP_OPEN_WORLD: fetching a remote file). Every tool was
+   * called closed, also that one, and also the tools of other modules, of
+   * which nothing is known: those get no hint, which a client reads as
+   * "may reach out" (the default of the spec).
+   */
+  private static function openWorld(ToolDefinition $definition): ?bool {
+    if (!str_starts_with((string) $definition->getProvider(), 'mcp_tools')) {
+      return NULL;
+    }
+    // The constant is the tool's own (protected): read past its visibility.
+    $class = $definition->getClass();
+    return is_string($class) && class_exists($class) && (new \ReflectionClass($class))->getConstant('MCP_OPEN_WORLD') === TRUE;
+  }
+
+  /**
    * Derives MCP ToolAnnotations hint values from a ToolDefinition.
    *
    * @return array<string, mixed>
@@ -161,8 +179,7 @@ class ToolApiSchemaConverter {
       // takes it for destructive, also when the tool said it is not.
       'destructiveHint' => $readOnly ? NULL : $definition->isDestructive(),
       'idempotentHint' => $idempotent,
-      // Drupal site operations are a closed world (not web search, etc).
-      'openWorldHint' => FALSE,
+      'openWorldHint' => self::openWorld($definition),
     ];
 
     if ($cacheKey !== NULL) {
@@ -232,11 +249,11 @@ class ToolApiSchemaConverter {
       $schema['format'] = $format;
     }
 
-    // Handle entity types with a helpful description.
-    if (str_starts_with($dataType, 'entity:') ||
-      str_starts_with($dataType, 'entity_reference:') ||
-      $dataType === 'entity') {
-      $schema['description'] = 'Entity objects should be passed using an ID or a handle token returned by a previous tool call.';
+    // An entity is given as the handle a tool that returns one gave for it
+    // (ToolApiCallToolHandler turns it back into the entity). It said "an
+    // ID or a handle token", and the server took neither.
+    if (str_starts_with($dataType, 'entity:') || $dataType === 'entity') {
+      $schema['description'] = 'Pass the handle (a text that starts with "handle:") that a tool which returns an entity gave for it.';
     }
 
     // Add description if available.

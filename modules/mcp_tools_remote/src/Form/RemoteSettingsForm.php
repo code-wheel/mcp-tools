@@ -20,10 +20,10 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class RemoteSettingsForm extends ConfigFormBase {
 
   public function __construct(
-    private readonly ApiKeyManager $apiKeyManager,
-    private readonly EntityTypeManagerInterface $entityTypeManager,
-    private readonly PermissionHandlerInterface $permissionHandler,
-    private readonly PasswordGeneratorInterface $passwordGenerator,
+    protected ApiKeyManager $apiKeyManager,
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected PermissionHandlerInterface $permissionHandler,
+    protected PasswordGeneratorInterface $passwordGenerator,
   ) {}
 
   /**

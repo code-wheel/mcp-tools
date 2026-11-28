@@ -4,15 +4,25 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_jsonapi\Service;
 
+use Drupal\Component\Datetime\TimeInterface;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\RevisionableInterface;
+use Drupal\Core\Entity\RevisionableStorageInterface;
+use Drupal\Core\Entity\RevisionLogInterface;
+use Drupal\Core\Entity\RevisionableEntityBundleInterface;
+use Drupal\mcp_tools\Service\ActiveWorkspace;
+use Drupal\mcp_tools\Service\LatestRevision;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\jsonapi\ResourceType\ResourceTypeRepositoryInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\EntityValidation;
+use Drupal\mcp_tools\Service\TextLoss;
 
 /**
  * Service for JSON:API entity operations via MCP.
@@ -36,6 +46,7 @@ class JsonApiService {
     protected AccessManager $accessManager,
     protected AuditLogger $auditLogger,
     protected AccountProxyInterface $currentUser,
+    protected ?TimeInterface $time = NULL,
   ) {}
 
   /**
@@ -325,6 +336,9 @@ class JsonApiService {
         ];
       }
       // Field access and Drupal's validation, as JSON:API runs them.
+      if (($stamped = self::stampedFields($entity, $fields)) !== NULL) {
+        return $stamped;
+      }
       $denied = EntityValidation::notEditable($entity, array_keys($fields), $this->currentUser);
       if ($denied !== []) {
         return [
@@ -346,7 +360,7 @@ class JsonApiService {
       return [
         'success' => TRUE,
         'data' => $this->serializeEntity($entity),
-        'message' => "Created $entityType entity with ID " . $entity->id(),
+        'message' => "Created $entityType entity with ID " . $entity->id() . self::textNotice($entity, $fields),
       ];
     }
     catch (\Exception $e) {
@@ -402,6 +416,17 @@ class JsonApiService {
           'error' => "Entity not found: $entityType with UUID $uuid",
         ];
       }
+      // A paragraph's revisions belong to the page that holds it. With a
+      // draft of the page waiting, a paragraph revision made here is one no
+      // revision of the page points to, and the change was lost (found
+      // 2026-11-29).
+      if ($entity->getEntityType()->get('entity_revision_parent_type_field') && $this->waits($entity)) {
+        return [
+          'success' => FALSE,
+          'error' => "This $entityType belongs to content that has a draft waiting, and a change made here would reach neither the draft nor what is live. Publish the draft or take it back first (mcp_moderation_set_state). Nothing was saved.",
+        ];
+      }
+      $entity = $this->versionToEdit($entity);
 
       // Check update access.
       if (!$entity->access('update', $this->currentUser)) {
@@ -419,6 +444,9 @@ class JsonApiService {
           'success' => FALSE,
           'error' => "This $entityType has no field " . implode(', ', $unknown) . '. Nothing was saved.',
         ];
+      }
+      if (($stamped = self::stampedFields($entity, $fields)) !== NULL) {
+        return $stamped;
       }
       $denied = EntityValidation::notEditable($entity, array_keys($fields), $this->currentUser);
       if ($denied !== []) {
@@ -442,10 +470,16 @@ class JsonApiService {
         'fields_updated' => array_keys($fields),
       ]);
 
+      // A revision that is not the live one waits (moderation): say so,
+      // as the content tools do. In a workspace the tool base says where
+      // the change went.
+      $waits = $entity instanceof RevisionableInterface && $entity->getEntityType()->isRevisionable()
+        && !$entity->isDefaultRevision() && ActiveWorkspace::get() === NULL;
       return [
         'success' => TRUE,
         'data' => $this->serializeEntity($entity),
-        'message' => "Updated $entityType entity.",
+        'message' => "Updated $entityType entity." . self::textNotice($entity, $fields)
+          . ($waits ? ' The change went to the draft that waits, not to what is live: publish it with mcp_moderation_set_state.' : ''),
       ];
     }
     catch (\Exception $e) {
@@ -457,6 +491,82 @@ class JsonApiService {
         'error' => 'Failed to update entity: ' . $e->getMessage(),
       ];
     }
+  }
+
+  /**
+   * Whether a newer revision than the live one waits.
+   */
+  private function waits(EntityInterface $entity): bool {
+    $storage = $this->entityTypeManager->getStorage($entity->getEntityTypeId());
+    return $entity instanceof RevisionableInterface && $entity->getEntityType()->isRevisionable()
+      && $storage instanceof RevisionableStorageInterface
+      && (int) $storage->getLatestRevisionId($entity->id()) !== (int) $entity->getRevisionId();
+  }
+
+  /**
+   * The refusal when the fields name who made a revision, or when.
+   *
+   * That is the site's to say: the tool stamps the user and the time of the
+   * call. Given as fields they came after the stamp, so a caller credited a
+   * revision to another user and dated it back (found 2026-11-29). A node
+   * keeps them from everyone by field access; a term, a media item or a
+   * block does not.
+   */
+  private static function stampedFields(EntityInterface $entity, array $fields): ?array {
+    $type = $entity->getEntityType();
+    $stamped = array_values(array_intersect(array_map('strval', array_keys($fields)), array_filter([
+      $type->getRevisionMetadataKey('revision_user'),
+      $type->getRevisionMetadataKey('revision_created'),
+    ])));
+    if ($stamped === []) {
+      return NULL;
+    }
+    return [
+      'success' => FALSE,
+      'error' => implode(' and ', $stamped) . ' are set by the site: the user and the time of the call. Leave them out. Nothing was saved.',
+    ];
+  }
+
+  /**
+   * The version an update is made on: revisions as Drupal itself keeps them.
+   *
+   * The tool saved into what is live with no new revision. Drupal's own
+   * JSON:API makes one where the bundle asks for it. On moderated content
+   * with a draft that waits, the change was public at once and the draft
+   * left behind: the newest version is edited, as the content tools do.
+   * An entity whose revisions belong to its host (a paragraph) is saved in
+   * place, as before.
+   */
+  private function versionToEdit(EntityInterface $entity): EntityInterface {
+    if (!$entity instanceof RevisionableInterface || !$entity->getEntityType()->isRevisionable()) {
+      return $entity;
+    }
+    $waits = $this->waits($entity);
+    $bundleType = $entity->getEntityType()->getBundleEntityType();
+    $bundle = $bundleType ? $this->entityTypeManager->getStorage($bundleType)->load($entity->bundle()) : NULL;
+    if (!$waits && !($bundle instanceof RevisionableEntityBundleInterface && $bundle->shouldCreateNewRevision())) {
+      return $entity;
+    }
+    $edit = LatestRevision::forEdit($this->entityTypeManager, $entity->getEntityTypeId(), $entity->id());
+    if (!$edit instanceof EntityInterface) {
+      return $entity;
+    }
+    if ($edit instanceof RevisionLogInterface) {
+      $edit->setRevisionUserId((int) $this->currentUser->id());
+      // The clock, not the request time: a long STDIO session keeps the
+      // request time it started with.
+      $edit->setRevisionCreationTime($this->time?->getCurrentTime() ?? time());
+      $edit->setRevisionLogMessage('Updated via MCP Tools (JSON:API)');
+    }
+    return $edit;
+  }
+
+  /**
+   * What the text formats do not let through, as a sentence to append.
+   */
+  private static function textNotice(object $entity, array $fields): string {
+    $notice = $entity instanceof FieldableEntityInterface ? TextLoss::notice($entity, $fields) : '';
+    return $notice === '' ? '' : ' ' . $notice;
   }
 
   /**

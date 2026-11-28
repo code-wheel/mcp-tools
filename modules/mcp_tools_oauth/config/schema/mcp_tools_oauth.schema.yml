@@ -1,0 +1,40 @@
+mcp_tools_oauth.settings:
+  type: config_object
+  label: 'MCP Tools - OAuth settings'
+  mapping:
+    scopes:
+      type: mapping
+      label: 'The OAuth scopes that give a token our write or admin scope'
+      mapping:
+        write:
+          type: sequence
+          label: 'Scope names that give write'
+          sequence:
+            type: string
+        admin:
+          type: sequence
+          label: 'Scope names that give admin'
+          sequence:
+            type: string
+    clients:
+      type: sequence
+      label: 'Client ids whose tokens may call MCP Tools'
+      sequence:
+        type: string
+    cimd:
+      type: mapping
+      label: 'Clients known by their client ID metadata document'
+      mapping:
+        enabled:
+          type: boolean
+          label: 'Take clients by their client ID metadata document'
+        hosts:
+          type: sequence
+          label: 'Hosts whose client documents are taken'
+          sequence:
+            type: string
+        scopes:
+          type: sequence
+          label: 'Scope names such a client may ask for'
+          sequence:
+            type: string

@@ -41,6 +41,12 @@ use Drupal\tool\TypedData\InputDefinition;
       description: new TranslatableMarkup('Target state (e.g., "draft", "published"). Get from mcp_moderation_get_state.'),
       required: TRUE,
     ),
+    'language' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Language'),
+      description: new TranslatableMarkup('The language of the version to move, such as fr: each translation has its own state. Default: the source language.'),
+      required: FALSE,
+    ),
     'revision_message' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Revision Message'),
@@ -84,6 +90,11 @@ use Drupal\tool\TypedData\InputDefinition;
       data_type: 'boolean',
       label: new TranslatableMarkup('State Changed'),
       description: new TranslatableMarkup('True if state was changed, false if already in target state.'),
+    ),
+    'language' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Language'),
+      description: new TranslatableMarkup('The language of the version that was moved.'),
     ),
     'message' => new OutputDefinition(
       data_type: 'string',
@@ -131,7 +142,8 @@ class SetModerationState extends McpToolsToolBase {
 
     $revisionMessage = $input['revision_message'] ?? '';
 
-    return $this->moderationService->setModerationState($entityType, (int) $entityId, $state, $revisionMessage);
+    $language = isset($input['language']) ? (string) $input['language'] : NULL;
+    return $this->moderationService->setModerationState($entityType, (int) $entityId, $state, $revisionMessage, $language);
   }
 
 }

@@ -32,28 +32,6 @@ Manage Drupal image styles and effects via MCP.
    )
 ```
 
-### Add crop effect to existing style
-
-```
-mcp_image_styles_add_effect(
-  style_id: "medium",
-  effect_id: "image_scale_and_crop",
-  configuration: {width: 400, height: 300}
-)
-```
-
-### Common image effects
-
-| Effect ID | Description | Configuration |
-|-----------|-------------|---------------|
-| `image_scale` | Scale maintaining aspect ratio | `{width, height, upscale}` |
-| `image_scale_and_crop` | Scale and center crop | `{width, height}` |
-| `image_crop` | Crop to exact dimensions | `{width, height, anchor}` |
-| `image_resize` | Resize without maintaining ratio | `{width, height}` |
-| `image_rotate` | Rotate image | `{degrees, bgcolor, random}` |
-| `image_desaturate` | Convert to grayscale | `{}` |
-| `image_convert` | Convert image format | `{extension}` |
-
 ## Security
 
 - All write operations require appropriate scope

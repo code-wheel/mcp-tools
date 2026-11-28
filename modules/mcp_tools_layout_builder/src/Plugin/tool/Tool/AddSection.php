@@ -65,6 +65,11 @@ use Drupal\tool\TypedData\InputDefinition;
       label: new TranslatableMarkup('Layout ID'),
       description: new TranslatableMarkup('Layout plugin used for this section.'),
     ),
+    'regions' => new OutputDefinition(
+      data_type: 'list',
+      label: new TranslatableMarkup('Regions'),
+      description: new TranslatableMarkup('The regions of the new section, for mcp_layout_add_block.'),
+    ),
     'delta' => new OutputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Section Delta'),

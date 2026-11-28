@@ -65,4 +65,35 @@ final class CloneReferencesKernelTest extends KernelTestBase {
     $this->assertTrue($done['success'], (string) ($done['error'] ?? ''));
   }
 
+  /**
+   * A referenced clone is unpublished too, as the clone itself is.
+   *
+   * It was saved with its source's status: a published page referenced by
+   * the source went live a second time, under the same title.
+   */
+  public function testAReferencedCloneIsNotLive(): void {
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('node');
+    $this->installSchema('node', ['node_access']);
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'filter', 'node', 'mcp_tools']);
+    NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_related', 'entity_type' => 'node', 'type' => 'entity_reference', 'settings' => ['target_type' => 'node']])->save();
+    FieldConfig::create(['field_name' => 'field_related', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Related'])->save();
+    $this->setUpCurrentUser([], [], TRUE);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $related = Node::create(['type' => 'article', 'title' => 'Related page', 'status' => 1]);
+    $related->save();
+    $node = Node::create(['type' => 'article', 'title' => 'Source', 'status' => 1, 'field_related' => [$related->id()]]);
+    $node->save();
+
+    $done = $this->container->get('mcp_tools_entity_clone.entity_clone')->cloneWithReferences('node', $node->id(), ['field_related']);
+    $this->assertTrue($done['success'], (string) ($done['error'] ?? ''));
+    $clones = array_filter(Node::loadMultiple(), static fn($n) => (int) $n->id() > (int) $node->id());
+    $this->assertCount(2, $clones);
+    foreach ($clones as $clone) {
+      $this->assertFalse($clone->isPublished(), "The clone '{$clone->label()}' went live.");
+    }
+  }
+
 }

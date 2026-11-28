@@ -165,4 +165,65 @@ final class BlockInputsKernelTest extends KernelTestBase {
     $this->assertStringContainsString('Pass at least one of: region, weight, label, label_display, status, visibility, settings.', $result->content[0]->text);
   }
 
+  /**
+   * The block list is searched, and gives a theme's regions when asked.
+   *
+   * It took no inputs. Models gave a theme and a search word, were refused
+   * twice, and ran out of turns (framework jobs on beta33, 2026-11-26).
+   */
+  public function testTheBlockListIsSearchedAndGivesRegions(): void {
+    $list = function (array $input): array {
+      $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_list_available_blocks');
+      foreach ($input as $key => $value) {
+        $tool->setInputValue($key, $value);
+      }
+      $tool->execute();
+      $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
+      return $tool->getResult()->getContextValues();
+    };
+    $all = $list([]);
+    $found = $list(['query' => 'powered']);
+    $this->assertSame(['system_powered_by_block'], array_column($found['blocks'], 'plugin_id'));
+    $this->assertSame(1, $found['count']);
+    $this->assertGreaterThan(1, $all['count']);
+
+    $withRegions = $list(['theme' => 'stark', 'query' => 'powered']);
+    $this->assertContains('content', array_column($withRegions['regions'] ?? [], 'id'), 'The theme\'s regions were not given.');
+
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_list_available_blocks');
+    $tool->setInputValue('theme', 'nope');
+    $tool->execute();
+    $this->assertFalse($tool->getResult()->isSuccess(), 'A theme that is not there was taken.');
+  }
+
+  /**
+   * A block id that is off by its first part is answered with the right one.
+   *
+   * A model placed 'view:newest_courses-block_1', was told to list the
+   * blocks, and spent a turn on it (framework run of 2026-11-27).
+   */
+  public function testANearBlockIdIsNamed(): void {
+    $this->installConfig(['system']);
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_place_block');
+    foreach (['plugin_id' => 'menu_block:main', 'region' => 'content'] as $key => $value) {
+      $tool->setInputValue($key, $value);
+    }
+    $tool->execute();
+    $this->assertFalse($tool->getResult()->isSuccess());
+    $this->assertStringContainsString('system_menu_block:main', (string) $tool->getResult()->getMessage(), 'The block meant was not named.');
+  }
+
+  /**
+   * The block of a menu not made yet says to make the menu first.
+   */
+  public function testTheBlockOfAMenuNotMadeYet(): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_place_block');
+    foreach (['plugin_id' => 'system_menu_block:help', 'region' => 'content'] as $key => $value) {
+      $tool->setInputValue($key, $value);
+    }
+    $tool->execute();
+    $this->assertFalse($tool->getResult()->isSuccess());
+    $this->assertStringContainsString('mcp_menus_create_menu', (string) $tool->getResult()->getMessage(), 'It did not say the menu is not made yet.');
+  }
+
 }

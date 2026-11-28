@@ -15,6 +15,7 @@ This page is generated. Do not edit it by hand.
 - `mcp_structure_create_vocabulary` `{"id":"sweep_tags","label":"Sweep tags","description":"Made by the sweep."}`
 - `mcp_structure_create_term` `{"vocabulary":"sweep_tags","name":"Alpha","description":"First."}`
 - `mcp_structure_create_terms` `{"vocabulary":"sweep_tags","terms":["Beta","Gamma"]}`
+- `mcp_structure_update_term` `{"tid":6,"name":"Alpha one","parent":"Beta"}`
 - `mcp_structure_get_vocabulary` `{"id":"sweep_tags","limit":10}`
 - `mcp_tools_get_terms` `{"vocabulary":"sweep_tags","limit":10,"hierarchical":true}`
 - `mcp_structure_setup_taxonomy` `{"id":"sweep_topics","label":"Sweep topics","terms":["One","Two"]}`
@@ -22,6 +23,8 @@ This page is generated. Do not edit it by hand.
 - `mcp_structure_add_field` `{"bundle":"sweep_page","field_name":"sweep_tags","field_type":"entity_reference","label":"Tags","target_type":"taxonomy_term","target_bundles":["sweep_tags"],"cardinality":-1}`
 - `mcp_structure_add_field` `{"bundle":"sweep_page","field_name":"sweep_kind","field_type":"list_string","label":"Kind","allowed_values":["a","b"]}`
 - `mcp_structure_add_field` `{"bundle":"sweep_page","field_name":"sweep_level","field_type":"list_integer","label":"Level","allowed_values":[1,2]}`
+- `mcp_structure_set_field_display` `{"bundle":"sweep_page","field_name":"sweep_note","formatter":"string","settings":{"link_to_entity":true},"label":"hidden","weight":-5}`
+- `mcp_structure_set_field_widget` `{"bundle":"sweep_page","field_name":"sweep_note","widget":"string_textfield","settings":{"placeholder":"Sweep note"},"weight":-4}`
 - `mcp_structure_scaffold_content_type` `{"id":"sweep_event","label":"Sweep event","fields":[{"name":"place","type":"string","label":"Place"}],"include_body":true}`
 - `mcp_structure_create_role` `{"id":"sweep_role","label":"Sweep role","permissions":["access content"]}`
 - `mcp_structure_grant_permissions` `{"role":"sweep_role","permissions":["view own unpublished content"]}`
@@ -32,6 +35,11 @@ This page is generated. Do not edit it by hand.
 
 - `mcp_create_content` `{"type":"sweep_page","title":"Sweep one","fields":{"body":"Hello from the sweep.","field_sweep_note":"n"},"status":true}`
 - `mcp_update_content` `{"nid":12,"updates":{"title":"Sweep one, changed"}}`
+- `mcp_content_edit_text` `{"nid":12,"field":"body","find":"from the sweep","replace_with":"from the edit"}`
+- `mcp_content_embed_markup` `{"entity_type":"node","id":12}`
+- `mcp_content_list_revisions` `{"nid":12}`
+- `mcp_content_compare_revisions` `{"nid":12}`
+- `mcp_content_restore_revision` `{"nid":12}`
 - `mcp_publish_content` `{"nid":12,"publish":false}`
 - `mcp_publish_content` `{"nid":12,"publish":true}`
 - `mcp_tools_search_content` `{"query":"Sweep","limit":5,"content_type":"sweep_page"}`
@@ -181,12 +189,19 @@ This page is generated. Do not edit it by hand.
 - `mcp_moderation_set_state` `{"entity_id":18,"state":"published","revision_message":"Published by the sweep."}`
 - `mcp_moderation_get_history` `{"entity_id":18,"limit":5}`
 - `mcp_moderation_get_content_by_state` `{"workflow_id":"sweep_flow","state":"published","limit":5}`
+- `mcp_moderation_review_queue` `{"workflow":"sweep_flow"}`
+- `mcp_moderation_set_workflow_types` `{"workflow":"sweep_flow","add":["sweep_page"]}`
+- `mcp_moderation_set_workflow_types` `{"workflow":"sweep_flow","remove":["sweep_page"]}`
 
 ## Translation
 
 - `mcp_get_translation_status` `{"nid":12}`
 - `mcp_get_translatable_content` `{"nid":12}`
 - `mcp_translate_content` `{"nid":12,"language":"fr","translations":{"title":"Bonjour","body":"Bonjour du sweep.","field_sweep_note":"n"}}`
+- `mcp_translate_get_entity` `{"entity_type":"taxonomy_term","id":6,"language":"fr"}`
+- `mcp_translate_entity` `{"entity_type":"taxonomy_term","id":6,"language":"fr","values":{"name":"Alpha un"}}`
+- `mcp_translate_get_config` `{"name":"system.site","language":"fr"}`
+- `mcp_translate_config` `{"name":"system.site","language":"fr","values":{"name":"Site du sweep"}}`
 
 ## Migration
 
@@ -217,6 +232,7 @@ This page is generated. Do not edit it by hand.
 - `mcp_disable_view` `{"id":"sweep_view"}`
 - `mcp_enable_view` `{"id":"sweep_view"}`
 - `mcp_create_content_list_view` `{"id":"sweep_list","label":"Sweep list","content_type":"sweep_page","page_path":"sweep-list","block":true,"sort":"oldest","fields":["title","body"]}`
+- `mcp_update_view` `{"id":"sweep_list","sort":"title_desc","items_per_page":3,"page_path":"/sweep-list-2","label":"Sweep list 2"}`
 - `mcp_create_view` `{"id":"sweep_terms","label":"Sweep terms","base_table":"taxonomy_term_field_data","sort":"title","page_path":"sweep-terms"}`
 - `mcp_create_view` `{"id":"sweep_users","label":"Sweep users","base_table":"users_field_data","block":true}`
 - `mcp_create_content_list_view` `{"id":"sweep_untitled","label":"Sweep untitled","content_type":"sweep_page","show_title":false,"fields":["body"]}`

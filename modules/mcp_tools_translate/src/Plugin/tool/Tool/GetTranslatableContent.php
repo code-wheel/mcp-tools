@@ -30,6 +30,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
   output_definitions: [
+    'source_draft' => new OutputDefinition(
+      data_type: 'map',
+      label: new TranslatableMarkup('Waiting source draft'),
+      description: new TranslatableMarkup('Only when a draft of the source text waits: its revision_id and title. The text given here is what is live.'),
+    ),
     'type' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Content type'),

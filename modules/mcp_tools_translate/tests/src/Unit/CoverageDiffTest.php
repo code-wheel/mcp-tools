@@ -81,7 +81,7 @@ final class CoverageDiffTest extends UnitTestCase {
   public function testTextFieldValueArrayIsCovered(): void {
     $required = ['fields' => ['field_introduction'], 'paragraphs' => []];
     $translations = [
-      'field_introduction' => ['value' => '<p>Intro</p>', 'format' => 'content_format'],
+      'field_introduction' => ['value' => '<p>Intro</p>', 'format' => 'basic_html'],
     ];
 
     $missing = ContentTranslationService::diffCoverage($required, $translations);
@@ -95,7 +95,7 @@ final class CoverageDiffTest extends UnitTestCase {
   public function testEmptyValueArrayCountsAsMissing(): void {
     $required = ['fields' => ['field_introduction'], 'paragraphs' => []];
     $translations = [
-      'field_introduction' => ['value' => '', 'format' => 'content_format'],
+      'field_introduction' => ['value' => '', 'format' => 'basic_html'],
     ];
 
     $missing = ContentTranslationService::diffCoverage($required, $translations);

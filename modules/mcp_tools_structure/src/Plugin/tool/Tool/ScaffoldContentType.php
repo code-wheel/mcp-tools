@@ -133,6 +133,27 @@ class ScaffoldContentType extends McpToolsToolBase {
       return ['success' => FALSE, 'error' => 'Label is required.'];
     }
 
+    // A key scaffold does not take was dropped without a word, so a model
+    // went on as if a default value or a setting was there.
+    $keys = [
+      'name', 'type', 'label', 'required', 'cardinality', 'description',
+      'target_type', 'target_bundles', 'allowed_values',
+    ];
+    foreach ($fields as $field) {
+      $unknown = is_array($field) ? array_diff(array_keys($field), $keys) : [];
+      if ($unknown !== []) {
+        $name = (string) ($field['name'] ?? '(unnamed)');
+        return [
+          'success' => FALSE,
+          'error' => "The field '$name' has keys this tool does not take: " . implode(', ', $unknown) . '. It takes ' . implode(', ', $keys) . '. Nothing was made.',
+        ];
+      }
+      // Before the type is made: a field that takes no value fails later.
+      if (is_array($field) && ($wrong = FieldService::cardinalityError($field['cardinality'] ?? NULL)) !== NULL) {
+        return ['success' => FALSE, 'error' => "The field '" . ($field['name'] ?? '(unnamed)') . "': $wrong"];
+      }
+    }
+
     // Step 1: Create the content type, with core's body field if requested.
     $typeResult = $this->contentTypeService->createContentType($id, $label, [
       'description' => $description,
@@ -157,14 +178,7 @@ class ScaffoldContentType extends McpToolsToolBase {
       }
 
       // FieldService::addField() takes these as one $options array.
-      $options = array_intersect_key($field, array_flip([
-        'required',
-        'cardinality',
-        'description',
-        'target_type',
-        'target_bundles',
-        'allowed_values',
-      ]));
+      $options = array_intersect_key($field, array_flip(array_diff($keys, ['name', 'type', 'label'])));
 
       $fieldResult = $this->fieldService->addField('node', $id, $fieldName, $fieldType, $fieldLabel, $options);
 

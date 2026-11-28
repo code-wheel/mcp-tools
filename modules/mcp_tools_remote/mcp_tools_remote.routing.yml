@@ -8,6 +8,11 @@ mcp_tools_remote.handle:
   methods: [GET, POST]
   options:
     no_cache: TRUE
+    # The controller checks the API key itself, sent as "Authorization:
+    # Bearer" or X-MCP-Api-Key. Simple OAuth's provider is global and took
+    # every Bearer request: our key was refused as a broken OAuth token on
+    # any site with Simple OAuth. This is its own way to opt a route out.
+    _oauth_skip_auth: TRUE
 
 mcp_tools_remote.settings:
   path: '/admin/config/services/mcp-tools/remote'

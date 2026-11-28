@@ -26,7 +26,24 @@ class SchedulerService {
     protected AuditLogger $auditLogger,
     protected TimeInterface $time,
     protected ?ConfigFactoryInterface $configFactory = NULL,
+    protected ?object $moderationInformation = NULL,
   ) {}
+
+  /**
+   * Why a date cannot be set on this node, or NULL.
+   *
+   * On moderated content the workflow's state decides the status, and
+   * Content Moderation puts it back on every save: Scheduler's date does
+   * nothing by itself there (a site needs Scheduler Content Moderation
+   * Integration, and its own fields, for that). And the save of what is
+   * live made a new live revision over a draft that waits.
+   */
+  private function moderated(object $node): ?string {
+    if ($this->moderationInformation === NULL || !$this->moderationInformation->isModeratedEntity($node)) {
+      return NULL;
+    }
+    return sprintf("Content %d is under a moderation workflow: its state decides whether it is published, so a date from Scheduler alone does nothing there. Nothing was saved. To publish or unpublish it, use mcp_moderation_set_state when the time has come; a site that wants dates for moderated content needs the module Scheduler Content Moderation Integration, set up by a person.", $node->id());
+  }
 
   /**
    * Whether Scheduler acts on this node's content type.
@@ -187,6 +204,9 @@ class SchedulerService {
         'error' => "Node with ID $entityId not found.",
       ];
     }
+    if (($why = $this->moderated($node)) !== NULL) {
+      return ['success' => FALSE, 'error' => $why, 'code' => 'MODERATED'];
+    }
 
     if (!$this->schedulingEnabled($node, 'publish')) {
       return [
@@ -262,6 +282,9 @@ class SchedulerService {
         'error' => "Node with ID $entityId not found.",
       ];
     }
+    if (($why = $this->moderated($node)) !== NULL) {
+      return ['success' => FALSE, 'error' => $why, 'code' => 'MODERATED'];
+    }
 
     if (!$this->schedulingEnabled($node, 'unpublish')) {
       return [
@@ -336,6 +359,9 @@ class SchedulerService {
         'success' => FALSE,
         'error' => "Node with ID $entityId not found.",
       ];
+    }
+    if (($why = $this->moderated($node)) !== NULL) {
+      return ['success' => FALSE, 'error' => $why, 'code' => 'MODERATED'];
     }
 
     try {

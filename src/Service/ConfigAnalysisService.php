@@ -60,9 +60,9 @@ class ConfigAnalysisService {
       ];
     }
     catch (\Exception $e) {
+      // Not "no changes": nothing was compared.
       return [
         'error' => 'Unable to compare configuration: ' . $e->getMessage(),
-        'has_changes' => FALSE,
       ];
     }
   }
@@ -86,6 +86,10 @@ class ConfigAnalysisService {
     }
 
     $data = $config->getRawData();
+    // settings.php (or a module) can set a value the site uses instead of
+    // the stored one. The keys are named; their values are not given, as
+    // settings.php often holds secrets.
+    $overridden = self::changedKeys($data, (array) $config->get());
 
     // SECURITY: Avoid leaking secrets by default.
     // Allow full output only when explicitly enabled in settings.
@@ -95,10 +99,33 @@ class ConfigAnalysisService {
       $data = $this->sanitizeConfigData($data);
     }
 
-    return [
+    $result = [
       'name' => $name,
       'data' => $data,
     ];
+    if ($overridden !== []) {
+      $result['overridden'] = $overridden;
+      $result['message'] = 'settings.php or a module overrides ' . implode(', ', $overridden) . ': the site uses other values for these keys than the stored ones given here.';
+    }
+    return $result;
+  }
+
+  /**
+   * The dotted keys whose values differ between two config arrays.
+   */
+  private static function changedKeys(array $stored, array $used, string $prefix = ''): array {
+    $keys = [];
+    foreach (array_unique(array_merge(array_keys($stored), array_keys($used))) as $key) {
+      $a = $stored[$key] ?? NULL;
+      $b = $used[$key] ?? NULL;
+      if (is_array($a) && is_array($b)) {
+        $keys = array_merge($keys, self::changedKeys($a, $b, $prefix . $key . '.'));
+      }
+      elseif ($a !== $b || array_key_exists($key, $stored) !== array_key_exists($key, $used)) {
+        $keys[] = $prefix . $key;
+      }
+    }
+    return $keys;
   }
 
   /**

@@ -1,0 +1,78 @@
+Tool API 1.0.0-beta12 on Drupal 12.
+
+The code part of Tool API's own merge request !260 (issue #3582946, "Make
+tool compatible with Drupal 12"), applied to the 1.0.0-beta12 release:
+Drupal 12 in three info files, the execute() signature Drupal 12 wants in
+the AI connector, and one deprecated call removed. The merge request itself
+targets Tool API's development branch and does not apply to beta12.
+
+Made and tested by MCP Tools, not by Tool API. Not needed once a Tool API
+release allows Drupal 12.
+
+diff --git a/modules/tool_ai_connector/src/Plugin/AiFunctionCall/ToolPluginBase.php b/modules/tool_ai_connector/src/Plugin/AiFunctionCall/ToolPluginBase.php
+index 41484a5..671f9f1 100644
+--- a/modules/tool_ai_connector/src/Plugin/AiFunctionCall/ToolPluginBase.php
++++ b/modules/tool_ai_connector/src/Plugin/AiFunctionCall/ToolPluginBase.php
+@@ -169,8 +169,11 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
+    * failure inside the wrapped Tool plugin's own execute() already carries
+    * a category on its result (\Drupal\tool\Tool\ToolBase::execute() sets
+    * it); getStructuredOutput() reads that one instead of deciding again.
++   *
++   * @param object|null $object
++   *   Unused. Drupal 12 adds it to ExecutableInterface::execute().
+    */
+-  public function execute() {
++  public function execute(?object $object = NULL) {
+     $this->structuredOutputOverride = NULL;
+     $this->stringOutput = '';
+ 
+diff --git a/modules/tool_ai_connector/tool_ai_connector.info.yml b/modules/tool_ai_connector/tool_ai_connector.info.yml
+index c6e97f9..334e985 100644
+--- a/modules/tool_ai_connector/tool_ai_connector.info.yml
++++ b/modules/tool_ai_connector/tool_ai_connector.info.yml
+@@ -2,7 +2,7 @@ name: 'Tool - AI Connector'
+ type: module
+ description: '(Experimental) Provides tools as function calls for the AI module.'
+ package: Tools
+-core_version_requirement: ^10.5 || ^11
++core_version_requirement: ^10.5 || ^11 || ^12
+ dependencies:
+   - tool:tool
+   - ai:ai
+diff --git a/modules/tool_explorer/tool_explorer.info.yml b/modules/tool_explorer/tool_explorer.info.yml
+index 58a4b43..fa9d335 100644
+--- a/modules/tool_explorer/tool_explorer.info.yml
++++ b/modules/tool_explorer/tool_explorer.info.yml
+@@ -2,6 +2,6 @@ name: Tool Explorer
+ type: module
+ description: 'Provides a user interface for exploring and executing tools.'
+ package: Tools
+-core_version_requirement: ^10.5 || ^11
++core_version_requirement: ^10.5 || ^11 || ^12
+ dependencies:
+   - tool:tool
+diff --git a/src/ValueViolationsTrait.php b/src/ValueViolationsTrait.php
+index 532cc61..2619410 100644
+--- a/src/ValueViolationsTrait.php
++++ b/src/ValueViolationsTrait.php
+@@ -93,7 +93,6 @@ trait ValueViolationsTrait {
+     }
+     $typed_data_manager = \Drupal::service('typed_data_manager');
+     $ref = new \ReflectionProperty($typed_data_manager, 'prototypes');
+-    $ref->setAccessible(TRUE);
+     $ref->setValue($typed_data_manager, []);
+   }
+ 
+diff --git a/tool.info.yml b/tool.info.yml
+index 3d80091..5ad215d 100644
+--- a/tool.info.yml
++++ b/tool.info.yml
+@@ -2,7 +2,7 @@ name: 'Tool'
+ type: module
+ description: 'Provides a tool plugin for creating well defined actions.'
+ package: Tools
+-core_version_requirement: ^10.5 || ^11
++core_version_requirement: ^10.5 || ^11 || ^12
+ dependencies:
+   - drupal:serialization
+   - drupal:user

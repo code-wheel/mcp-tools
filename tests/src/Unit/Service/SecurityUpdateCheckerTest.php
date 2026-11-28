@@ -144,5 +144,38 @@ final class SecurityUpdateCheckerTest extends UnitTestCase {
     $this->assertSame('https://example.com/release', $result['release_link']);
   }
 
+  /**
+   * From Drupal 11.5 the update manager answers; the functions go in 13.
+   *
+   * update_get_available() and update_calculate_project_data() are
+   * deprecated in drupal:11.5.0 and removed from drupal:13.0.0 (seen in the
+   * Drupal 12 rc1 trial). A manager that has the methods is asked instead.
+   */
+  public function testTheUpdateManagerIsAskedWhereItCan(): void {
+    $GLOBALS['mcp_tools_test_update_get_available'] = static fn(): never => throw new \LogicException('update_get_available() was called.');
+    $GLOBALS['mcp_tools_test_update_calculate_project_data'] = static fn(): never => throw new \LogicException('update_calculate_project_data() was called.');
+    $manager = new class() {
+
+      /**
+       * As UpdateManagerInterface::getAvailable() from Drupal 11.5.
+       */
+      public function getAvailable(bool $refresh): array {
+        return ['drupal' => []];
+      }
+
+      /**
+       * As UpdateManagerInterface::calculateProjectData() from Drupal 11.5.
+       */
+      public function calculateProjectData(array $available): array {
+        return ['drupal' => ['status' => 5, 'recommended' => '12.0.0', 'latest_version' => '12.0.0', 'releases' => []]];
+      }
+
+    };
+
+    $result = (new SecurityUpdateChecker(NULL, $manager))->getCoreStatus();
+    $this->assertSame('current', $result['status']);
+    $this->assertSame('12.0.0', $result['recommended_version']);
+  }
+
 }
 

@@ -62,40 +62,6 @@ Technical documentation with hierarchical structure and API references.
 
 ## Example Usage
 
-### List Available Templates
-
-```
-User: "What site templates are available?"
-
-AI calls: mcp_templates_list()
-
-Returns: [
-  {id: "blog", label: "Blog", description: "A complete blog setup...", category: "Content"},
-  {id: "portfolio", label: "Portfolio", description: "Showcase projects...", category: "Content"},
-  {id: "business", label: "Business", description: "Business site...", category: "Corporate"},
-  {id: "documentation", label: "Documentation", description: "Technical documentation...", category: "Technical"}
-]
-```
-
-### Get Template Details
-
-```
-User: "What does the blog template include?"
-
-AI calls: mcp_templates_get(template_id: "blog")
-
-Returns: {
-  id: "blog",
-  label: "Blog",
-  components: {
-    content_types: {article: {...}},
-    vocabularies: {tags: {...}, categories: {...}},
-    roles: {author: {...}},
-    views: {recent_articles: {...}}
-  }
-}
-```
-
 ### Preview Template (Dry-Run)
 
 ```
@@ -153,32 +119,6 @@ AI calls: mcp_templates_apply(
 
 The kinds are `content_types`, `vocabularies`, `roles`, `views`,
 `media_types` and `webforms`. Another name is refused.
-
-### Export Current Config as Template
-
-```
-User: "Export my current article and page content types as a template"
-
-AI calls: mcp_templates_export(
-  name: "my_site_template",
-  content_types: ["article", "page"],
-  vocabularies: ["tags"],
-  roles: ["editor"]
-)
-
-Returns: {
-  template: {
-    id: "my_site_template",
-    label: "My Site Template",
-    components: {
-      content_types: {article: {...}, page: {...}},
-      vocabularies: {tags: {...}},
-      roles: {editor: {...}}
-    }
-  },
-  message: "Template \"my_site_template\" exported successfully."
-}
-```
 
 ## Safety Features
 

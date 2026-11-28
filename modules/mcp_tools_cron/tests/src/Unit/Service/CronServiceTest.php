@@ -52,7 +52,7 @@ final class CronServiceTest extends UnitTestCase {
     $moduleHandler->method('moduleExists')->with('automated_cron')->willReturn(TRUE);
     $moduleHandler->method('invokeAllWith')->with(
       'cron',
-      $this->isType('callable'),
+      $this->callback('is_callable'),
     )->willReturnCallback(static function (string $hook, callable $callback): void {
       $callback(static fn() => NULL, 'system');
       $callback(static fn() => NULL, 'node');

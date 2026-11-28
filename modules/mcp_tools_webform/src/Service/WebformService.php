@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools_webform\Service;
 
 use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Render\RendererInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 
@@ -18,7 +19,35 @@ class WebformService {
     protected EntityTypeManagerInterface $entityTypeManager,
     protected AccessManager $accessManager,
     protected AuditLogger $auditLogger,
+    protected ?object $elementsValidator = NULL,
+    protected ?RendererInterface $renderer = NULL,
   ) {}
+
+  /**
+   * Why Webform's own validator refuses these elements, or NULL.
+   *
+   * Its source editor uses it: names, nesting, properties, and no element
+   * removed from a webform that has results (their data would no longer
+   * show). Its message names the ways on.
+   */
+  protected function elementsRefused(object $webform): ?string {
+    if ($this->elementsValidator === NULL || !method_exists($this->elementsValidator, 'validate')) {
+      return NULL;
+    }
+    // Rendering the whole form is the slow part, and the tool's own check
+    // and Drupal's save cover what it would find.
+    $messages = $this->elementsValidator->validate($webform, ['rendering' => FALSE]);
+    if (empty($messages)) {
+      return NULL;
+    }
+    $text = [];
+    foreach ((array) $messages as $message) {
+      $markup = is_array($message) ? (string) $this->renderer?->renderInIsolation($message) : (string) $message;
+      // Its list items become sentences, not one run of words.
+      $text[] = trim(preg_replace(['/\s+/', '/ ([.,])/'], [' ', '$1'], html_entity_decode(preg_replace('/<[^>]+>/', ' ', $markup))));
+    }
+    return 'Webform refuses these elements: ' . implode(' ', $text) . ' Nothing was saved.';
+  }
 
   /**
    * List the webforms with submission counts, all or some.
@@ -238,6 +267,9 @@ class WebformService {
       }
 
       $webform = $this->entityTypeManager->getStorage('webform')->create($webformData);
+      if ($encoded !== [] && ($why = $this->elementsRefused($webform)) !== NULL) {
+        return ['success' => FALSE, 'error' => $why];
+      }
       $webform->save();
 
       $this->auditLogger->logSuccess('create_webform', 'webform', $id, [
@@ -369,6 +401,9 @@ class WebformService {
         }
       }
 
+      if ((isset($updates['elements']) || isset($updates['set_elements']) || isset($updates['remove_elements'])) && ($why = $this->elementsRefused($webform)) !== NULL) {
+        return ['success' => FALSE, 'error' => $why];
+      }
       $webform->save();
 
       $this->auditLogger->logSuccess('update_webform', 'webform', $id, [

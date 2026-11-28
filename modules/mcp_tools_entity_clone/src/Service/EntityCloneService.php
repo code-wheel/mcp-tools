@@ -257,6 +257,11 @@ class EntityCloneService {
           // Handle nested paragraphs.
           if ($refClone instanceof FieldableEntityInterface) {
             $this->cloneChildParagraphs($refClone);
+            // Unpublished, as the clone itself: a referenced page went live
+            // a second time, under the same title.
+            if ($refClone->hasField('status')) {
+              $refClone->set('status', 0);
+            }
           }
 
           $refClone->save();

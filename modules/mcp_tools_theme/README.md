@@ -37,37 +37,6 @@ AI calls:
 2. mcp_theme_set_default(theme: "olivero")
 ```
 
-### Update Logo
-
-```
-User: "Change the site logo"
-
-AI calls: mcp_theme_update_settings(
-  theme: "olivero",
-  settings: {
-    logo: {
-      use_default: false,
-      path: "sites/default/files/logo.svg"
-    }
-  }
-)
-```
-
-### Get Theme Info
-
-```
-User: "What theme is currently active?"
-
-AI calls: mcp_theme_get_active()
-
-Returns: {
-  name: "olivero",
-  label: "Olivero",
-  version: "10.2.0",
-  regions: ["header", "content", "sidebar_first", ...]
-}
-```
-
 ### Configure Theme Settings
 
 ```
@@ -91,5 +60,5 @@ AI calls: mcp_theme_update_settings(
 
 - **Active theme protected:** Cannot disable the current default theme
 - **Admin theme protected:** Cannot disable the current admin theme
-- **Theme validation:** Theme must exist and be compatible
+- **Theme validation:** Theme must exist
 - **Audit logging:** All theme operations logged

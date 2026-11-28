@@ -127,6 +127,22 @@ class SetupTaxonomy extends McpToolsToolBase {
       return ['success' => FALSE, 'error' => 'Label is required.'];
     }
 
+    // A parent has to be one of these terms: the vocabulary is new. One
+    // that is not was left out while the call said success.
+    $names = [];
+    foreach ($terms as $term) {
+      $names[] = is_string($term) ? $term : (string) ($term['name'] ?? '');
+    }
+    foreach ($terms as $term) {
+      if (is_array($term) && !empty($term['parent']) && !in_array((string) $term['parent'], $names, TRUE)) {
+        $child = (string) ($term['name'] ?? '');
+        return [
+          'success' => FALSE,
+          'error' => "The parent '{$term['parent']}' of '$child' is not one of the terms given (" . implode(', ', array_filter($names)) . '). Name one of them, or leave parent out. Nothing was made.',
+        ];
+      }
+    }
+
     // Step 1: Create the vocabulary.
     $vocabResult = $this->taxonomyService->createVocabulary($id, $label, $description);
     if (!($vocabResult['success'] ?? FALSE)) {
@@ -135,6 +151,7 @@ class SetupTaxonomy extends McpToolsToolBase {
 
     $termsCreated = [];
     $termNameToId = [];
+    $problems = [];
 
     if (!empty($terms)) {
       // Step 2: Create terms (handle hierarchy).
@@ -151,6 +168,9 @@ class SetupTaxonomy extends McpToolsToolBase {
           $termsCreated[] = ['name' => $termName, 'tid' => $tid];
           $termNameToId[$termName] = $tid;
         }
+        else {
+          $problems[] = "'$termName' was not made: " . ($termResult['error'] ?? 'unknown error');
+        }
       }
 
       // Second pass: update hierarchy for terms with parents.
@@ -165,7 +185,10 @@ class SetupTaxonomy extends McpToolsToolBase {
         if (isset($termNameToId[$termName]) && isset($termNameToId[$parentName])) {
           // Update the term's parent.
           // Entity ids come back as strings.
-          $this->updateTermParent((int) $termNameToId[$termName], (int) $termNameToId[$parentName]);
+          $error = $this->updateTermParent((int) $termNameToId[$termName], (int) $termNameToId[$parentName]);
+          if ($error !== NULL) {
+            $problems[] = "'$termName' is not under '$parentName': $error";
+          }
         }
       }
     }
@@ -177,6 +200,9 @@ class SetupTaxonomy extends McpToolsToolBase {
     }
     else {
       $message .= ".";
+    }
+    if ($problems !== []) {
+      $message .= ' ' . implode(' ', $problems);
     }
 
     return [
@@ -194,17 +220,21 @@ class SetupTaxonomy extends McpToolsToolBase {
 
   /**
    * Update a term's parent.
+   *
+   * @return string|null
+   *   Why it failed, or NULL.
    */
-  protected function updateTermParent(int $tid, int $parentTid): void {
+  protected function updateTermParent(int $tid, int $parentTid): ?string {
     try {
       $term = $this->entityTypeManager->getStorage('taxonomy_term')->load($tid);
       if ($term) {
         $term->set('parent', $parentTid);
         $term->save();
       }
+      return NULL;
     }
     catch (\Exception $e) {
-      // Silently ignore hierarchy errors.
+      return $e->getMessage();
     }
   }
 

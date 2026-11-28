@@ -16,7 +16,7 @@ You: "Create a blog with articles, categories, tags, and an editor role"
 AI:  Creates the content type, fields, vocabularies, role, and permissions
 ```
 
-- **230 tools:** 25 read-only tools in the base module and 205 more in 33
+- **245 tools:** 25 read-only tools in the base module and 220 more in 33
   optional submodules. They are [Tool API](https://www.drupal.org/project/tool)
   plugins.
 - **Its own MCP server:** STDIO through Drush for local work, HTTP with
@@ -50,8 +50,8 @@ A workflow that fits:
 
 ## Requirements
 
-- Drupal 10.5+ or 11. Tested on 10.6 and 11.4. Drupal 12 once Tool API
-  supports it.
+- Drupal 10.5+, 11 or 12. Tested on 10.6 and 11.4. Drupal 12 needs a
+  patch of Tool API for now: see [Drupal 12](#drupal-12).
 - PHP 8.3+. Tested on 8.3, 8.4 and 8.5.
 - [Tool API](https://www.drupal.org/project/tool) 1.0.0-beta12 or later
 - `mcp/sdk` 0.6 to 0.7.1, 0.9 or 0.10. Composer picks it. 0.8 is
@@ -67,6 +67,57 @@ drush en mcp_tools
 ```
 
 Settings are at `/admin/config/services/mcp-tools`.
+
+### Drupal 12
+
+Tool API 1.0.0-beta12 does not allow Drupal 12 yet. Until a Tool API
+release does, these steps make it install: two Composer plugins and a
+small patch. The patch is the code part of Tool API's own Drupal 12 merge
+request ([!260](https://git.drupalcode.org/project/tool/-/merge_requests/260),
+issue #3582946), fitted to beta12. We made it and test it; Tool API did not.
+
+```bash
+composer config allow-plugins.mglaman/composer-drupal-lenient true
+composer config allow-plugins.cweagans/composer-patches true
+composer require mglaman/composer-drupal-lenient cweagans/composer-patches
+composer config --merge --json extra.drupal-lenient.allowed-list '["drupal/tool"]'
+mkdir -p patches
+curl -fL -o patches/tool-drupal-12.patch https://raw.githubusercontent.com/code-wheel/mcp-tools/1.0.0-beta33/docs/patches/tool-1.0.0-beta12-drupal-12.patch
+composer config --merge --json extra.patches '{"drupal/tool": {"Drupal 12": "patches/tool-drupal-12.patch"}}'
+composer patches-relock
+composer require drupal/tool:1.0.0-beta12 drupal/mcp_tools
+```
+
+Then enable the modules as above. `patches-relock` is needed: without it
+composer-patches 2 installs Tool API unpatched. The patch fits beta12
+only, so keep Tool API at beta12. When a Tool API release allows Drupal
+12, remove the patch, the `drupal-lenient` entry and the pin.
+
+For `mcp_tools_ai` on Drupal 12 you need Drupal AI 1.6 or later (1.5
+does not allow 12). Its dependency `field_validation` does not allow 12
+yet, so let it in the same way:
+
+```bash
+composer config --merge --json extra.drupal-lenient.allowed-list '["drupal/field_validation"]'
+composer require drupal/ai:^1.6@beta
+```
+
+What we ran on Drupal 12.0.0-beta2 and 12.0.0-rc1: a new site built with
+these steps, our server over STDIO and HTTP with the official JavaScript
+and Python clients, and our unit and kernel tests. On rc1 also the tests
+of `mcp_tools_ai` with Drupal AI 1.6.0-beta1, and of the submodules for
+Pathauto, Migrate Plus, Search API and Trash with their Drupal 12
+releases. Not yet: every tool on Drupal 12.
+
+Some submodules build on a module that does not allow Drupal 12 yet
+(checked 2026-11-29), so they cannot be enabled there until it does:
+`mcp_tools_paragraphs` (Paragraphs), `mcp_tools_metatag` (Metatag),
+`mcp_tools_webform` (Webform), `mcp_tools_redirect` (Redirect),
+`mcp_tools_scheduler` (Scheduler), `mcp_tools_sitemap` (Simple XML
+Sitemap), `mcp_tools_ultimate_cron` (Ultimate Cron),
+`mcp_tools_entity_clone` (Entity Clone), `mcp_tools_oauth` (Simple
+OAuth), `mcp_tools_mcp_server` and `mcp_tools_policy` (MCP Server). The
+base module and the other submodules work without them.
 
 ### Local: STDIO (recommended)
 
@@ -134,6 +185,14 @@ So gateway mode is the cheapest. `--grow` takes fewer turns for a few more
 tokens. List every tool only for a client that loads tools on demand
 itself.
 
+Since 1.0.0-beta33 a search result gives each tool's first sentence and
+the sentences that name its inputs or other tools, not its whole
+description. With gpt-oss:20b that used 13 to 18 percent fewer prompt
+tokens on our 12 plain tasks, with the same tasks done (four runs each,
+against two runs of the code before). On 12 harder tasks the difference
+stayed within the runs' own spread. The first sentence alone saved more,
+but lost a task whose hint was in a later sentence.
+
 A model often gets a tool's name a little wrong. When only one tool can
 be meant, it runs, through the same checks as the full name: `tools_`
 left out or put in after `mcp_`, or the wrong module in the name, such
@@ -198,7 +257,7 @@ model.
 The base module also offers read-only MCP resources (for example
 `drupal://site/status`) and prompts (for example `mcp_tools/site-brief`).
 
-### Submodules: 205 tools in 33 submodules
+### Submodules: 220 tools in 33 submodules
 
 Enable what you need. Each submodule lists its tools in its own
 `README.md`, and [docs/TOOL_EXAMPLES.md](docs/TOOL_EXAMPLES.md) has a
@@ -206,13 +265,13 @@ real call for every tool.
 
 | Submodule | Tools | What it does |
 |-----------|------:|--------------|
-| `mcp_tools_content` | 4 | Create, update, delete and publish content |
-| `mcp_tools_translate` | 3 | Read translatable fields, create and update linked translations, also in paragraphs |
-| `mcp_tools_structure` | 20 | Content types, fields, vocabularies, roles, permissions |
+| `mcp_tools_content` | 9 | Create, update, delete and publish content; edit text, revisions, embed markup |
+| `mcp_tools_translate` | 7 | Read translatable fields, create and update linked translations, also in paragraphs; language versions of terms, menu links and media; the text in configuration (site name, menu titles, labels) |
+| `mcp_tools_structure` | 23 | Content types, fields, vocabularies, roles, permissions |
 | `mcp_tools_undo` | 2 | Undo what one tool call changed, and list the calls of the last week |
 | `mcp_tools_users` | 5 | User accounts, roles, blocking |
 | `mcp_tools_menus` | 5 | Menus and menu links |
-| `mcp_tools_views` | 6 | Views |
+| `mcp_tools_views` | 7 | Views |
 | `mcp_tools_blocks` | 5 | Block placement and configuration |
 | `mcp_tools_media` | 7 | Media types, uploads, media |
 | `mcp_tools_webform` | 7 | Webforms and submissions (needs `webform`) |
@@ -221,7 +280,7 @@ real call for every tool.
 | `mcp_tools_recipes` | 6 | Drupal Recipes. Needs the `admin` scope. |
 | `mcp_tools_config` | 5 | Configuration diff, export, change tracking, preview |
 | `mcp_tools_paragraphs` | 6 | Paragraph types and fields (needs `paragraphs`) |
-| `mcp_tools_moderation` | 6 | Content moderation (needs `content_moderation`) |
+| `mcp_tools_moderation` | 8 | Content moderation (needs `content_moderation`) |
 | `mcp_tools_scheduler` | 5 | Scheduled publishing (needs `scheduler`) |
 | `mcp_tools_metatag` | 5 | Meta tags (needs `metatag`) |
 | `mcp_tools_image_styles` | 7 | Image styles and effects |
@@ -236,13 +295,15 @@ real call for every tool.
 | `mcp_tools_analysis` | 8 | SEO, security, accessibility and performance checks |
 | `mcp_tools_batch` | 6 | Bulk content operations (50 items a batch at most) |
 | `mcp_tools_templates` | 5 | Site templates (blog, portfolio, business, docs) |
-| `mcp_tools_migration` | 7 | CSV and JSON import and export (100 items at most) |
+| `mcp_tools_migration` | 8 | CSV and JSON import and export (100 items at most) |
 | `mcp_tools_jsonapi` | 6 | Any entity through JSON:API (needs `jsonapi`) |
 | `mcp_tools_remote_media` | 1 | Fetch a remote file and make media of it |
 
-Six more submodules have no tools: `mcp_tools_stdio` and
+Eight more submodules have no tools: `mcp_tools_stdio` and
 `mcp_tools_remote` (our server), `mcp_tools_ai`, `mcp_tools_policy`,
-`mcp_tools_mcp_server` and `mcp_tools_observability`.
+`mcp_tools_mcp_server`, `mcp_tools_observability`,
+`mcp_tools_workspaces` (AI writes wait in a core Workspace for a person),
+and `mcp_tools_oauth` (a login per Drupal user for HTTP, on Simple OAuth).
 
 Two bundles to start with:
 
@@ -352,13 +413,15 @@ a site installed with 1.0.0-beta22 or later has it on. A site from
 before keeps what it had, which is off: there such a call runs, and the
 audit log has it, the last two kinds as warnings.
 
-30 tools declare themselves destructive: the ones that delete, remove
-or revoke, the bulk imports, turning Layout Builder off (it deletes the
-layouts), cancelling a schedule, and a few that clear something for
-good (a search index, a cron key). The cache tools and the sitemap
-rebuild do not, because what they clear is rebuilt, and neither do the
-tools that disable a view, a theme or a cron job, which can be switched
-on again.
+34 tools declare themselves destructive: the ones that delete, remove
+or revoke, the bulk imports and their rollback, undo, restoring an old
+revision, changing which content types a workflow covers, turning
+Layout Builder off (it deletes the layouts), cancelling a schedule, and
+a few that clear something for good (a search index, a cron key). The
+cache tools and the sitemap rebuild do not, because what they clear is
+rebuilt, and neither do the tools that disable a view, a theme or a
+cron job, which can be switched on again. A dry run of an import writes
+nothing, so it runs without a yes.
 
 To run these calls where nobody can be asked, untick the setting on the
 settings form, or:
@@ -384,6 +447,15 @@ server also runs the Tool API tools of other modules. They are held to
 the same rules as MCP Tools' own: the scope their operation needs,
 read-only and config-only mode, the write limits when rate limiting is
 on, and a line in the audit log for each write that ran.
+
+Some of them pass an entity from call to call (Tool Belt's do: one tool
+loads an entity, the next reads its fields). Here an entity goes out as
+a handle, a text that starts with `handle:`, with a line on what it
+stands for, and a later call gives the handle back. Tool API keeps the
+handles for the user. Tried with Tool Belt 1.0.0-alpha7: its 59 tools
+are listed, and a load, a read of fields and a create ran through the
+server. Its tools that say they are destructive need a yes from the
+client's user, as every such tool.
 
 ## Server profiles
 

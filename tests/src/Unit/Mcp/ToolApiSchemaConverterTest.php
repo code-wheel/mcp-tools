@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use Drupal\mcp_tools_remote_media\Plugin\tool\Tool\FetchRemoteImage;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\StringTranslation\TranslationInterface;
 use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
@@ -36,6 +37,28 @@ final class ToolApiSchemaConverterTest extends UnitTestCase {
     $this->assertTrue($readAnnotations['readOnlyHint']);
     $this->assertFalse($readAnnotations['openWorldHint']);
     $this->assertNull($readAnnotations['destructiveHint']);
+
+    // A tool that fetches from outside says so; of another module's tool
+    // nothing is known, so nothing is claimed.
+    $fetch = new ToolDefinition([
+      'id' => 'mcp_fetch_remote_image',
+      'provider' => 'mcp_tools_remote_media',
+      'class' => FetchRemoteImage::class,
+      'label' => $this->markup('Fetch'),
+      'description' => $this->markup('Fetch'),
+      'operation' => ToolOperation::Write,
+      'destructive' => FALSE,
+    ]);
+    $this->assertTrue($converter->toolDefinitionToAnnotations($fetch)['openWorldHint'], 'A tool that fetches a remote file is called closed.');
+    $foreign = new ToolDefinition([
+      'id' => 'other:tool',
+      'provider' => 'other_module',
+      'label' => $this->markup('Other'),
+      'description' => $this->markup('Other'),
+      'operation' => ToolOperation::Read,
+      'destructive' => FALSE,
+    ]);
+    $this->assertNull($converter->toolDefinitionToAnnotations($foreign)['openWorldHint'], 'Another module\'s tool is called closed, which nobody knows.');
 
     $write = new ToolDefinition([
       'id' => 'mcp_tools:test_write',
@@ -174,7 +197,10 @@ final class ToolApiSchemaConverterTest extends UnitTestCase {
     $this->assertSame(['a', 'b'], $properties['choice']['enum']);
 
     $this->assertSame('string', $properties['ref']['type']);
-    $this->assertStringContainsString('Entity objects should be passed', $properties['ref']['description']);
+    // An entity is given as a handle. The text said "an ID or a handle
+    // token" when the server took neither (EntityHandlesKernelTest).
+    $this->assertStringContainsString('Pass the handle', $properties['ref']['description']);
+    $this->assertStringNotContainsString('an ID', $properties['ref']['description']);
 
     $this->assertSame('array', $properties['tags']['type']);
     $this->assertInstanceOf(\stdClass::class, $properties['tags']['items']);

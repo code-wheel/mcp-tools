@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_migration\Service;
 
 use Drupal\Core\Entity\EntityFieldManagerInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\FieldValue;
 use Drupal\mcp_tools\Service\LinkTarget;
+use Drupal\mcp_tools\Service\TextLoss;
 
 /**
  * Service for content import/export and migration operations.
@@ -313,7 +315,8 @@ class MigrationService {
     // What is there already. Made by an earlier run of this import: it is
     // updated. Matched by uuid: updated, as an export imported back. Matched
     // by name or source and not made by this import: left as it is.
-    $made = $this->migrateImport->made($importId, array_keys($byKey));
+    $madeIds = $this->migrateImport->madeIds($importId, array_keys($byKey));
+    $made = array_fill_keys(array_keys($madeIds), TRUE);
     $existing = [];
     $ids = [];
     foreach (array_keys($byKey) as $value) {
@@ -330,6 +333,21 @@ class MigrationService {
       }
       $existing[$value] = ['row' => $numberOf[$value], 'key' => (string) $value, 'id' => $found['id']];
       unset($byKey[$value]);
+    }
+
+    // A row that would update an item on which a draft waits is left: the
+    // update of what is live would be public at once, and the draft left
+    // behind it. The other rows run, and a reference to a row left still
+    // names its item.
+    $left = [];
+    foreach ($this->migrateImport->withWaitingDraft($entityType, $ids + $madeIds) as $value => $entityId) {
+      $left[$value] = $entityId;
+      $failed[$numberOf[$value]] = [
+        'row' => $numberOf[$value],
+        'key' => (string) $value,
+        'error' => "Row {$numberOf[$value]}: the $entityType $entityId it would update has a draft that waits, and an import changes what is live. Publish the draft or take it back first (mcp_moderation_set_state), or change the draft with mcp_update_content. This row was left as it is.",
+      ];
+      unset($byKey[$value], $ids[$value], $made[$value]);
     }
 
     // Reference fields to this same type may name other rows by their key.
@@ -368,8 +386,8 @@ class MigrationService {
               $row["_self_$field"][] = $part;
               $needs[$value][] = $part;
             }
-            elseif (isset($existing[$part])) {
-              $row["_ids_$field"][] = (int) $existing[$part]['id'];
+            elseif (isset($existing[$part]) || isset($left[$part])) {
+              $row["_ids_$field"][] = (int) ($existing[$part]['id'] ?? $left[$part]);
             }
             else {
               [$refs, $missing] = $this->references($definitions[$field], $part, $type['bundles'] ? [$bundle] : NULL);
@@ -483,6 +501,14 @@ class MigrationService {
         $warnings[] = ['row' => $numberOf[$value] ?? 0, 'key' => (string) $value, 'warning' => $warning];
       }
     }
+    // What the text formats do not let through, by row, as the content
+    // tools say it. Rows with the same notice are named together.
+    $notices = [];
+    foreach ($this->migrateImport->savedEntities($importId, $run['saved']) as $value => $entity) {
+      if ($entity instanceof FieldableEntityInterface && ($notice = TextLoss::notice($entity, $rows[$value] ?? [])) !== '') {
+        $notices[$notice][] = $numberOf[$value] ?? 0;
+      }
+    }
     $this->auditLogger->logSuccess('import_content', 'migration', $importId, [
       'entity_type' => $entityType,
       'bundle' => $bundle,
@@ -496,6 +522,9 @@ class MigrationService {
     }
     if ($run['reset']) {
       $message .= ' An earlier run of this import had stopped halfway; it was reset.';
+    }
+    foreach ($notices as $notice => $numbers) {
+      $message .= ' ' . (count($numbers) === 1 ? 'Row ' : 'Rows ') . implode(', ', $numbers) . ': ' . $notice;
     }
     return [
       'success' => TRUE,

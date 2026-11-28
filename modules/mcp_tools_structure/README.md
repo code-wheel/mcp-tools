@@ -2,7 +2,7 @@
 
 Site structure management: content types, fields, taxonomy, and roles.
 
-## Tools (20)
+## Tools (23)
 
 ### Content Types
 
@@ -17,7 +17,9 @@ Site structure management: content types, fields, taxonomy, and roles.
 
 | Tool | Description |
 |------|-------------|
-| `mcp_structure_add_field` | Add fields to content types (18 field types) |
+| `mcp_structure_add_field` | Add fields to content types (20 field types) |
+| `mcp_structure_set_field_display` | Set how a field is shown: formatter, label, order, hidden |
+| `mcp_structure_set_field_widget` | Set how a field is edited: widget, its settings, order, hidden from the form |
 | `mcp_structure_delete_field` | Remove fields from content types |
 | `mcp_structure_list_field_types` | List available field types |
 
@@ -30,6 +32,7 @@ Site structure management: content types, fields, taxonomy, and roles.
 | `mcp_structure_list_vocabularies` | List all vocabularies |
 | `mcp_structure_setup_taxonomy` | Set up a complete taxonomy structure |
 | `mcp_structure_create_term` | Create individual taxonomy terms |
+| `mcp_structure_update_term` | Rename a term, move it under another or to the top, change its description or weight |
 | `mcp_structure_create_terms` | Bulk create taxonomy terms |
 
 ### Roles & Permissions
@@ -49,7 +52,7 @@ Site structure management: content types, fields, taxonomy, and roles.
 |------|-------------|
 | `mcp_structure_scaffold_content_type` | Scaffold a complete content type with fields |
 
-## Supported Field Types (19)
+## Supported Field Types (20)
 
 - `string` / `string_long` - Plain text, one line or long
 - `text` / `text_long` / `text_with_summary` - Formatted text
@@ -63,8 +66,9 @@ Site structure management: content types, fields, taxonomy, and roles.
 - `list_string` / `list_integer` - A fixed set of options
 
 Only the types the site has are offered: `mcp_structure_list_field_types`
-lists them. Drupal 12 moved `text_with_summary` to a module of that
-name. On a site without it such a field is made as `text_long`.
+lists them. Drupal 11.5 moved `text_with_summary` to a module of that
+name (Drupal 12 has no other). On a site where that module is not
+enabled such a field is made as `text_long`, and the answer says so.
 
 Options (`allowed_values`) are a list of labels, a list of whole
 numbers, or items like `{"value": "d", "label": "Draft"}`. Given with
@@ -74,7 +78,6 @@ says so. With any other type the call is refused.
 Reference fields take `target_bundles` by machine name, like
 `["tags"]`. A bundle that does not exist is refused, and the answer
 names the ones there are.
-- `email` / `telephone` - Contact fields
 
 ## Requirements
 

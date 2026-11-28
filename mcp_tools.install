@@ -7,6 +7,27 @@
 
 declare(strict_types=1);
 
+use Drupal\mcp_tools\Service\ControlledAccounts;
+
+/**
+ * Implements hook_uninstall().
+ *
+ * Drupal removes the module's config, not what it keeps elsewhere: the list
+ * of accounts a connection made, and the rate limit counters in State.
+ */
+function mcp_tools_uninstall(): void {
+  ControlledAccounts::clear();
+  // Every State key of this module starts with "mcp_tools."; a submodule's
+  // start with its own name. State has no lookup by prefix.
+  $ours = array_values(array_filter(
+    array_keys(\Drupal::keyValue('state')->getAll()),
+    static fn($key): bool => str_starts_with((string) $key, 'mcp_tools.'),
+  ));
+  if ($ours !== []) {
+    \Drupal::state()->deleteMultiple($ours);
+  }
+}
+
 /**
  * Rename mcp_tools_servers.settings to mcp_tools.servers.
  *

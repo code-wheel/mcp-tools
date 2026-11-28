@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_policy;
 
+use CodeWheel\McpSecurity\Validation\OriginValidator;
 use Drupal\Component\Plugin\PluginManagerInterface;
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\mcp_tools\Policy\CallStageInterface;
+use Drupal\mcp_tools\Service\SameOrigin;
 use Drupal\mcp_tools\Policy\ToolPolicy;
 use Drupal\mcp_tools\Policy\ToolRefusal;
 use Drupal\tool\Tool\ToolDefinition;
@@ -53,6 +57,8 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
     private readonly ToolPolicy $policy,
     private readonly PluginManagerInterface $mcpServerTools,
     private readonly PluginManagerInterface $tools,
+    private readonly ?ConfigFactoryInterface $configFactory = NULL,
+    private readonly ?CallStageInterface $stage = NULL,
   ) {}
 
   /**
@@ -69,6 +75,18 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
    * {@inheritdoc}
    */
   public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface {
+    // A browser page of another site sends its Origin. MCP Server took one
+    // with a valid session cookie (seen on its beta7); the MCP
+    // specification has a server check it, and MCP Tools' own endpoint
+    // does. A page on another port of this host is another site.
+    // Clients that are not browsers send none. Against DNS rebinding this
+    // does not help (the Origin then names the attacker's host, and so does
+    // the Host header): Drupal's trusted_host_patterns does.
+    $origin = trim($request->getHeaderLine('Origin'));
+    $hostHeader = $request->getHeaderLine('Host') ?: $request->getUri()->getAuthority();
+    if ($origin !== '' && !$this->originAllowed($origin, $hostHeader)) {
+      return new Response(403, ['Content-Type' => 'text/plain'], 'Forbidden: a request from another site (its Origin) is not taken here.');
+    }
     if (strtoupper($request->getMethod()) !== 'POST') {
       return $handler->handle($request);
     }
@@ -106,10 +124,19 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
     }
 
     if (!$anyRefused) {
+      $admitted = FALSE;
       foreach ($verdicts as $at => $verdict) {
         if (is_array($verdict)) {
           $this->pending[self::key($messages[$at]['id'])][] = $verdict;
+          $admitted = TRUE;
         }
+      }
+      // MCP Server's bridge runs the tools it was let call while this
+      // handles the request, each at once through Tool API's runner. Where
+      // the site stages calls (mcp_tools_workspaces), that is in the stage,
+      // as on every other way in: here they went to Live.
+      if ($admitted && $this->stage !== NULL) {
+        return $this->stage->run(static fn(): ResponseInterface => $handler->handle($request));
       }
       return $handler->handle($request);
     }
@@ -135,6 +162,25 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
         ];
     }
     return new Response(200, ['Content-Type' => 'application/json'], (string) json_encode($batch ? $answers : $answers[0]));
+  }
+
+  /**
+   * Whether an Origin may call: this site itself, or a listed host.
+   *
+   * This site is its host and port, as the browser sent them (SameOrigin).
+   * The list is MCP Tools' own (mcp_tools_remote allowed_origins), of
+   * hosts, so one list serves both endpoints.
+   */
+  private function originAllowed(string $origin, string $hostHeader): bool {
+    $originHost = (string) parse_url($origin, PHP_URL_HOST);
+    if ($originHost === '') {
+      return FALSE;
+    }
+    if (SameOrigin::is($origin, $hostHeader)) {
+      return TRUE;
+    }
+    $listed = array_values(array_filter(array_map('trim', (array) ($this->configFactory?->get('mcp_tools_remote.settings')->get('allowed_origins') ?? []))));
+    return $listed !== [] && (new OriginValidator($listed))->isAllowed($originHost);
   }
 
   /**

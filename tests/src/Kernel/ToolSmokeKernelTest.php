@@ -101,7 +101,12 @@ final class ToolSmokeKernelTest extends KernelTestBase {
 
     // Base module + core-only submodules provide 161 tools.
     // 162 with mcp_migration_rollback (beta25).
-    $this->assertCount(162, $mcpDefinitions);
+    // 163 with mcp_structure_update_term (beta33).
+    // 164 with mcp_structure_set_field_display, 165 with
+    // mcp_content_edit_text, 166 with mcp_content_embed_markup, 169 with
+    // the three revision tools, 170 with mcp_moderation_review_queue, 171
+    // with mcp_moderation_set_workflow_types (beta33).
+    $this->assertCount(173, $mcpDefinitions);
 
     $account = $this->createMock(AccountInterface::class);
     $account->method('hasPermission')->willReturn(FALSE);

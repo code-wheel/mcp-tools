@@ -57,9 +57,23 @@ class BlockService {
     // Validate the block plugin exists.
     $definitions = $this->blockManager->getDefinitions();
     if (!isset($definitions[$pluginId])) {
+      // Off by its first part, such as view: for views_block: (a model
+      // guessed so): name the block with the same derivative.
+      $rest = str_contains($pluginId, ':') ? substr($pluginId, strpos($pluginId, ':') + 1) : '';
+      // Or without its display, as views_block:newest_recipes for
+      // views_block:newest_recipes-block_1.
+      $near = array_values(array_filter(array_keys($definitions), static fn(string $id): bool => ($rest !== '' && str_ends_with($id, ':' . $rest)) || str_starts_with($id, $pluginId . '-')));
+      // A menu's block is there once the menu is.
+      if (str_starts_with($pluginId, 'system_menu_block:') && $near === []) {
+        return [
+          'success' => FALSE,
+          'error' => "There is no menu '$rest' yet, so it has no block. Make it with mcp_menus_create_menu; its block is then $pluginId.",
+        ];
+      }
       return [
         'success' => FALSE,
-        'error' => "Block plugin '$pluginId' not found. Use mcp_list_available_blocks to see available block types.",
+        'error' => "Block plugin '$pluginId' not found." . ($near !== [] ? " Did you mean '" . implode("' or '", array_slice($near, 0, 3)) . "'?" : '')
+          . ' mcp_list_available_blocks (with query) lists the blocks there are.',
       ];
     }
 
@@ -163,7 +177,7 @@ class BlockService {
    *   Result array with success status.
    */
   public function removeBlock(string $blockId): array {
-    if (!$this->accessManager->canWrite()) {
+    if (!$this->accessManager->canWrite('delete')) {
       return $this->accessManager->getWriteAccessDenied();
     }
 
@@ -344,15 +358,36 @@ class BlockService {
   /**
    * List available block plugins.
    *
+   * It took no inputs; models gave a theme and a search word, were refused
+   * and ran out of turns (framework jobs on beta33, 2026-11-26).
+   *
+   * @param string|null $query
+   *   Only the blocks whose plugin id, label or category has this word.
+   * @param string|null $theme
+   *   Also give this theme's regions.
+   *
    * @return array
    *   Result array with available block plugins.
    */
-  public function listAvailableBlocks(): array {
+  public function listAvailableBlocks(?string $query = NULL, ?string $theme = NULL): array {
+    $regions = NULL;
+    if ($theme !== NULL) {
+      $listed = $this->listRegions($theme);
+      if (!($listed['success'] ?? FALSE)) {
+        return $listed;
+      }
+      $regions = array_map(static fn(array $region): array => ['id' => $region['id'], 'label' => $region['label']], $listed['data']['regions'] ?? []);
+    }
     try {
       $definitions = $this->blockManager->getDefinitions();
       $blocks = [];
 
       foreach ($definitions as $pluginId => $definition) {
+        $label = (string) ($definition['admin_label'] ?? $pluginId);
+        $category = (string) ($definition['category'] ?? 'Other');
+        if ($query !== NULL && mb_stripos("$pluginId $label $category", $query) === FALSE) {
+          continue;
+        }
         $blocks[] = [
           'plugin_id' => $pluginId,
           'label' => (string) ($definition['admin_label'] ?? $pluginId),
@@ -376,7 +411,7 @@ class BlockService {
         'data' => [
           'blocks' => $blocks,
           'count' => count($blocks),
-        ],
+        ] + ($regions !== NULL ? ['regions' => $regions] : []),
       ];
     }
     catch (\Exception $e) {

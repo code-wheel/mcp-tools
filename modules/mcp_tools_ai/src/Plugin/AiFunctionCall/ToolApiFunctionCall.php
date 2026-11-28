@@ -66,6 +66,7 @@ final class ToolApiFunctionCall extends FunctionCallBase implements ExecutableFu
       $plugin_id,
       $plugin_definition,
       $container->get('ai.context_definition_normalizer'),
+      $container->get('plugin.manager.ai_data_type_converter'),
     );
     $instance->toolManager = $container->get('plugin.manager.tool');
     $instance->toolPolicy = $container->get('mcp_tools.tool_policy');

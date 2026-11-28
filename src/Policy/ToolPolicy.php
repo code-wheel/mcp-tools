@@ -11,6 +11,7 @@ use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\mcp_tools\Service\RateLimiter;
 use Drupal\mcp_tools\Tool\AsksFirstInterface;
+use Drupal\mcp_tools\Tool\DryRunInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\ToolDefinition;
@@ -48,6 +49,7 @@ final class ToolPolicy {
     private readonly AccountInterface $currentUser,
     private readonly ?McpToolCallContext $callContext = NULL,
     private readonly ?PluginManagerInterface $toolManager = NULL,
+    private readonly ?CallStageInterface $stage = NULL,
   ) {}
 
   /**
@@ -71,12 +73,27 @@ final class ToolPolicy {
     if (($refusal = $this->unconfirmed($definition, $values)) !== NULL) {
       return $refusal;
     }
+    // A stage holds content, not config: a config change would go live at
+    // once, past the person who was to look at the staged work first.
+    if (($target = $this->stage?->target()) !== NULL && McpToolsToolBase::writesConfig($definition)) {
+      return ToolRefusal::staged("This site stages AI writes in the workspace '$target', for a person to look at before they go live. A config change cannot be staged and would go live at once, so nothing was done. Change content, or ask a person to make this change.");
+    }
     if (McpToolsToolBase::owns($definition)) {
       return NULL;
     }
     $operation = $definition->getOperation() ?? ToolOperation::Transform;
     if (!$this->accessManager->allowsForeignToolOperation($operation->value)) {
       return ToolRefusal::access();
+    }
+    // What the tool says it lacks here (Tool API's checkRequirements()):
+    // it is left off the list, and a call by name is told why. Only a
+    // caller who may use the tool: what it lacks is its set-up (a key, a
+    // service), and Tool API asks for the declared permission only later.
+    if (($lacks = $this->accessManager->unmetRequirement($definition)) !== NULL) {
+      if (!ToolManager::checkPermission($definition, $this->currentUser)->isAllowed()) {
+        return ToolRefusal::access();
+      }
+      return ToolRefusal::unavailable(sprintf("The tool '%s' says it cannot work on this site yet: %s Nothing was run. A person has to set that up first.", (string) $definition->id(), rtrim($lacks, '.') . '.'));
     }
     $limit = $this->limitFor($definition);
     if ($limit !== NULL) {
@@ -119,7 +136,9 @@ final class ToolPolicy {
     if ($reason !== NULL) {
       return ToolRefusal::confirmation($reason . ' This site runs such a call only after a person confirmed it. Nobody was asked, so nothing was run. No argument changes that: do not call it again. Tell the user what you wanted to run, so a person can do it or allow it.');
     }
-    if ($definition->get('destructive') === TRUE) {
+    $class = $definition->getClass();
+    $dryRun = is_string($class) && is_a($class, DryRunInterface::class, TRUE) && $class::isDryRun($values);
+    if ($definition->get('destructive') === TRUE && !$dryRun) {
       return ToolRefusal::confirmation(sprintf("The tool '%s' says it is destructive, and this site runs such a tool only after a person confirmed it. Nobody was asked, so the tool was not run. No argument changes that: do not call it again. Tell the user what you wanted to run, so a person can do it or allow it.", (string) $definition->id()));
     }
     return NULL;
@@ -231,7 +250,8 @@ final class ToolPolicy {
     // The call is counted before it runs, because nothing can be refused
     // between Tool API's access check and the tool.
     try {
-      $invocation = $this->runner->run((string) $definition->id(), $values, [], $invoker);
+      $call = fn() => $this->runner->run((string) $definition->id(), $values, [], $invoker);
+      $invocation = $this->stage !== NULL ? $this->stage->run($call) : $call();
     }
     catch (\Throwable $e) {
       if ($enforce) {

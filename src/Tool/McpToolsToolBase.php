@@ -9,6 +9,7 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\ActiveWorkspace;
 use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -93,6 +94,13 @@ abstract class McpToolsToolBase extends ToolBase {
         if (!is_string($message) || $message === '') {
           $message = 'Success.';
         }
+        // In a core workspace a write waits there for a person, and the
+        // tool's own words ("Content updated") read as live.
+        $definition = $this->getPluginDefinition();
+        $operation = $definition instanceof ToolDefinition ? ($definition->getOperation() ?? ToolOperation::Transform) : ToolOperation::Transform;
+        if (!in_array($operation, [ToolOperation::Read, ToolOperation::Explain], TRUE) && ($workspace = ActiveWorkspace::get()) !== NULL) {
+          $message .= sprintf(" This change is in the workspace '%s' (%s), not on the live site: a person publishes it from there.", $workspace->id(), $workspace->label());
+        }
 
         $context = [];
         if (array_key_exists('data', $legacy)) {
@@ -174,7 +182,8 @@ abstract class McpToolsToolBase extends ToolBase {
       return NULL;
     }
     $reason = $this instanceof AsksFirstInterface ? $this->reasonToAsk($values) : NULL;
-    $destructive = $this->getPluginDefinition() instanceof ToolDefinition && $this->getPluginDefinition()->get('destructive') === TRUE;
+    $destructive = $this->getPluginDefinition() instanceof ToolDefinition && $this->getPluginDefinition()->get('destructive') === TRUE
+      && !($this instanceof DryRunInterface && static::isDryRun($values));
     if ($reason === NULL && !$destructive) {
       return NULL;
     }
@@ -310,6 +319,17 @@ abstract class McpToolsToolBase extends ToolBase {
       }
     }
     return 'discovery';
+  }
+
+  /**
+   * Whether a tool is one of ours that changes config.
+   */
+  public static function writesConfig(ToolDefinition $definition): bool {
+    $class = $definition->getClass();
+    $operation = $definition->getOperation();
+    return is_string($class) && is_subclass_of($class, self::class)
+      && ($operation === ToolOperation::Write || $operation === ToolOperation::Trigger)
+      && $class::getMcpWriteKind() === AccessManager::WRITE_KIND_CONFIG;
   }
 
   /**

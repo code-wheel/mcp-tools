@@ -8,6 +8,9 @@ use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
+use Drupal\Core\Field\FormatterPluginManager;
+use Drupal\Core\Field\WidgetPluginManager;
+use Drupal\mcp_tools\Service\SummaryType;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\FieldInput;
@@ -24,7 +27,248 @@ class FieldService {
     protected AccessManager $accessManager,
     protected AuditLogger $auditLogger,
     protected EntityDisplayRepositoryInterface $displays,
+    protected ?FormatterPluginManager $formatters = NULL,
+    protected ?WidgetPluginManager $widgets = NULL,
   ) {}
+
+  /**
+   * How a field is shown in a view mode: formatter, label, order, hidden.
+   *
+   * No tool did it: a model could add a field but not hide its label, put
+   * it first or show it another way.
+   *
+   * @param string $entityType
+   *   The entity type, such as node.
+   * @param string $bundle
+   *   The bundle, such as page.
+   * @param string $fieldName
+   *   The field, by its name or without the field_ prefix.
+   * @param string $viewMode
+   *   The view mode; default for the full display.
+   * @param array $settings
+   *   Any of: formatter, label (above, inline, hidden, visually_hidden),
+   *   weight, hidden.
+   *
+   * @return array
+   *   Result with success status.
+   */
+  public function setFieldDisplay(string $entityType, string $bundle, string $fieldName, string $viewMode = 'default', array $settings = []): array {
+    return $this->setComponent('view', $entityType, $bundle, $fieldName, $viewMode, $settings);
+  }
+
+  /**
+   * How a field is edited in a form mode: widget, its settings, order, hidden.
+   *
+   * The display tool set how a field is shown; the edit form had no tool.
+   *
+   * @param string $entityType
+   *   The entity type, such as node.
+   * @param string $bundle
+   *   The bundle, such as page.
+   * @param string $fieldName
+   *   The field, by its name or without the field_ prefix.
+   * @param string $formMode
+   *   The form mode; default for the edit form.
+   * @param array $settings
+   *   Any of: widget, settings, weight, hidden.
+   *
+   * @return array
+   *   Result with success status.
+   */
+  public function setFieldWidget(string $entityType, string $bundle, string $fieldName, string $formMode = 'default', array $settings = []): array {
+    return $this->setComponent('form', $entityType, $bundle, $fieldName, $formMode, $settings);
+  }
+
+  /**
+   * One field's part of a view display or a form display.
+   *
+   * @param string $context
+   *   The kind: 'view' for how it is shown, 'form' for how it is edited.
+   * @param string $entityType
+   *   The entity type.
+   * @param string $bundle
+   *   The bundle.
+   * @param string $fieldName
+   *   The field.
+   * @param string $mode
+   *   The view mode or form mode.
+   * @param array $settings
+   *   What to change.
+   *
+   * @return array
+   *   Result with success status.
+   */
+  private function setComponent(string $context, string $entityType, string $bundle, string $fieldName, string $mode, array $settings): array {
+    if (!$this->accessManager->canWrite()) {
+      return $this->accessManager->getWriteAccessDenied();
+    }
+    $view = $context === 'view';
+    $plugin = $view ? 'formatter' : 'widget';
+    $keys = $view ? ['formatter', 'settings', 'label', 'weight', 'hidden'] : ['widget', 'settings', 'weight', 'hidden'];
+    $settings = array_intersect_key($settings, array_flip($keys));
+    if ($settings === []) {
+      return [
+        'success' => FALSE,
+        'error' => $view ? 'Nothing to change: give a formatter, settings, a label, a weight or hidden.' : 'Nothing to change: give a widget, settings, a weight or hidden.',
+      ];
+    }
+    if (($noBundle = $this->noBundle($entityType, $bundle)) !== NULL) {
+      return ['success' => FALSE, 'error' => $noBundle];
+    }
+
+    $definitions = $this->entityFieldManager->getFieldDefinitions($entityType, $bundle);
+    $configurable = array_keys(array_filter($definitions, static fn($definition) => $definition->isDisplayConfigurable($context)));
+    if (!isset($definitions[$fieldName]) && isset($definitions['field_' . $fieldName])) {
+      $fieldName = 'field_' . $fieldName;
+    }
+    if (!isset($definitions[$fieldName])) {
+      return [
+        'success' => FALSE,
+        'error' => "$entityType.$bundle has no field '$fieldName'. Its fields: " . implode(', ', $configurable) . '.',
+      ];
+    }
+    if (!in_array($fieldName, $configurable, TRUE)) {
+      return [
+        'success' => FALSE,
+        'error' => $view ? "Drupal shows $fieldName its own way: the display does not set it." : "Drupal edits $fieldName its own way: the form display does not set it.",
+      ];
+    }
+
+    $labels = ['above', 'inline', 'hidden', 'visually_hidden'];
+    if (isset($settings['label']) && !in_array($settings['label'], $labels, TRUE)) {
+      return ['success' => FALSE, 'error' => "label is one of: " . implode(', ', $labels) . '.'];
+    }
+    $fieldType = $definitions[$fieldName]->getType();
+    // The services file always passes both managers.
+    $manager = $view ? $this->formatters : $this->widgets;
+    $options = $manager?->getOptions($fieldType) ?? [];
+    if (isset($settings[$plugin]) && !isset($options[$settings[$plugin]])) {
+      return [
+        'success' => FALSE,
+        'error' => ucfirst($plugin) . " '{$settings[$plugin]}' does not fit a $fieldType field. It takes: " . implode(', ', array_keys($options)) . '.',
+      ];
+    }
+    // A required field with no default cannot be left off the edit form:
+    // the form would no longer save.
+    $field = $definitions[$fieldName];
+    if (!$view && !empty($settings['hidden']) && $field->isRequired() && $field->getDefaultValueLiteral() === [] && (string) $field->getDefaultValueCallback() === '') {
+      return [
+        'success' => FALSE,
+        'error' => "$fieldName is required and has no default value: hidden from the form, the form could not be saved. Give it a default value, or make it optional, first.",
+      ];
+    }
+
+    // A mode with no settings of its own uses the default ones: a change
+    // there would be stored and never used.
+    $display = $this->entityTypeManager->getStorage($view ? 'entity_view_display' : 'entity_form_display')->load("$entityType.$bundle.$mode");
+    if ($mode !== 'default' && ($display === NULL || !$display->status())) {
+      return [
+        'success' => FALSE,
+        'error' => $view
+          ? "The $mode view mode of $entityType.$bundle has no settings of its own, so it is shown as the default display. Use view_mode default, or give $mode its own settings at Manage display first."
+          : "The $mode form mode of $entityType.$bundle has no settings of its own, so it uses the default form. Use form_mode default, or give $mode its own settings at Manage form display first.",
+      ];
+    }
+    $display ??= $view ? $this->displays->getViewDisplay($entityType, $bundle, $mode) : $this->displays->getFormDisplay($entityType, $bundle, $mode);
+    if ($view && method_exists($display, 'isLayoutBuilderEnabled') && $display->isLayoutBuilderEnabled()) {
+      return [
+        'success' => FALSE,
+        'error' => "Layout Builder is on for $entityType.$bundle, so its layout decides what is shown, not these settings. mcp_layout_get shows the layout, and the other mcp_layout_ tools change it.",
+      ];
+    }
+
+    if (!empty($settings['hidden'])) {
+      $display->removeComponent($fieldName);
+      $said = 'hidden';
+    }
+    else {
+      $component = $display->getComponent($fieldName) ?? [];
+      if (isset($settings[$plugin]) && ($component['type'] ?? NULL) !== $settings[$plugin]) {
+        // Another plugin's settings do not fit this one.
+        $component['type'] = $settings[$plugin];
+        $component['settings'] = [];
+      }
+      $component['type'] ??= $this->fieldTypeManager->getDefinition($fieldType)[$view ? 'default_formatter' : 'default_widget'] ?? array_key_first($options);
+      if (isset($settings['settings'])) {
+        $known = $manager?->getDefaultSettings($component['type']) ?? [];
+        $unknown = array_diff(array_keys((array) $settings['settings']), array_keys($known));
+        if ($unknown !== []) {
+          return [
+            'success' => FALSE,
+            'error' => "The $plugin {$component['type']} has no setting " . implode(', ', $unknown) . '. Its settings: ' . (implode(', ', array_keys($known)) ?: 'none') . '.',
+          ];
+        }
+        $component['settings'] = (array) $settings['settings'] + ($component['settings'] ?? []);
+      }
+      if (isset($settings['label'])) {
+        $component['label'] = $settings['label'];
+      }
+      if (isset($settings['weight'])) {
+        $component['weight'] = (int) $settings['weight'];
+      }
+      $component['region'] ??= 'content';
+      $display->setComponent($fieldName, $component);
+      $component = $display->getComponent($fieldName);
+      $said = "$plugin {$component['type']}" . ($view ? ", label {$component['label']}" : '') . ", weight {$component['weight']}";
+      // What Manage display says of these settings: a setting that falls
+      // back (an image style that is not there) shows here.
+      $summary = array_map('strval', (array) ($display->getRenderer($fieldName)?->settingsSummary() ?? []));
+      if ($summary !== []) {
+        $said .= ' (' . implode('; ', array_map('strip_tags', $summary)) . ')';
+      }
+    }
+
+    try {
+      $display->save();
+    }
+    catch (\Exception $e) {
+      return ['success' => FALSE, 'error' => 'Failed to save the display: ' . $e->getMessage()];
+    }
+    $this->auditLogger->logSuccess($view ? 'set_field_display' : 'set_field_widget', $view ? 'entity_view_display' : 'entity_form_display', "$entityType.$bundle.$mode", [
+      'field' => $fieldName,
+      'changed' => array_keys($settings),
+    ]);
+
+    // The order a reader sees, so a model need not guess it.
+    $components = $display->getComponents();
+    uasort($components, static fn(array $a, array $b): int => ($a['weight'] ?? 0) <=> ($b['weight'] ?? 0));
+    $order = array_keys($components);
+    $component = $display->getComponent($fieldName);
+    $data = [
+      'entity_type' => $entityType,
+      'bundle' => $bundle,
+      ($view ? 'view_mode' : 'form_mode') => $mode,
+      'field_name' => $fieldName,
+      $plugin => (string) ($component['type'] ?? ''),
+    ];
+    if ($view) {
+      $data['label'] = (string) ($component['label'] ?? '');
+    }
+    return [
+      'success' => TRUE,
+      'data' => $data + [
+        'hidden' => $component === NULL,
+        ($view ? 'shown' : 'order') => $order,
+        'message' => "$fieldName on $entityType.$bundle ($mode): $said. " . ($view ? 'Shown' : 'On the form') . ', in order: ' . ($order === [] ? 'nothing' : implode(', ', $order)) . '.',
+      ],
+    ];
+  }
+
+  /**
+   * Why there is no such bundle, or NULL when there is.
+   */
+  private function noBundle(string $entityType, string $bundle): ?string {
+    $definition = $this->entityTypeManager->getDefinition($entityType, FALSE);
+    if ($definition === NULL) {
+      return "There is no entity type '$entityType'.";
+    }
+    $bundleType = $definition->getBundleEntityType();
+    $bundles = $bundleType ? array_keys($this->entityTypeManager->getStorage($bundleType)->loadMultiple()) : [$entityType];
+    if (in_array($bundle, $bundles, TRUE)) {
+      return NULL;
+    }
+    return "$entityType has no type '$bundle'. " . ($bundles === [] ? 'It has no types yet.' : 'Its types: ' . implode(', ', $bundles) . '.');
+  }
 
   /**
    * Get available field types.
@@ -59,6 +303,41 @@ class FieldService {
       'types' => $types,
       'total' => count($types),
     ];
+  }
+
+  /**
+   * Why a field cannot go on a storage that is there, or NULL when it can.
+   */
+  private function storageClash(object $storage, string $type, ?string $targetType): ?string {
+    $name = $storage->getName();
+    $entityType = $storage->getTargetEntityTypeId();
+    $bundles = implode(', ', $storage->getBundles());
+    if ($storage->getType() !== $type) {
+      return "The field name '$name' is a '{$storage->getType()}' field on $entityType already (on $bundles): a field of that name is that type everywhere. Use another name, or the type '{$storage->getType()}'.";
+    }
+    $target = $storage->getSetting('target_type');
+    if ($targetType !== NULL && $target !== NULL && $target !== $targetType) {
+      return "The field name '$name' refers to $target on $entityType already (on $bundles): a field of that name refers to $target everywhere. Use another name, or target_type '$target'.";
+    }
+    return NULL;
+  }
+
+  /**
+   * Why a cardinality cannot be used, or NULL when it can (or is not given).
+   *
+   * A field of cardinality 0 takes no value: a model gave 0 for "as many as
+   * one likes", the field was made, and the first content with a value was
+   * refused with "exactly 0 elements" (framework run of 2026-11-27).
+   */
+  public static function cardinalityError(mixed $cardinality): ?string {
+    if ($cardinality === NULL || $cardinality === '') {
+      return NULL;
+    }
+    if (filter_var($cardinality, FILTER_VALIDATE_INT) !== FALSE && ((int) $cardinality >= 1 || (int) $cardinality === -1)) {
+      return NULL;
+    }
+    return "cardinality is how many values the field takes: 1 or more, or -1 for no limit. "
+      . var_export($cardinality, TRUE) . ' takes none. Nothing was made.';
   }
 
   /**
@@ -112,6 +391,9 @@ class FieldService {
         'error' => 'Field name must be 32 characters or less.',
       ];
     }
+    if (($wrong = self::cardinalityError($options['cardinality'] ?? NULL)) !== NULL) {
+      return ['success' => FALSE, 'error' => $wrong];
+    }
 
     // Options on a type that has none were dropped without a word, and the
     // call said success. A text or a whole number with options can only be
@@ -127,10 +409,10 @@ class FieldService {
       $fieldType = $fieldType === 'integer' ? 'list_integer' : 'list_string';
     }
 
-    // Drupal 12 has no text_with_summary in core: the type moved to the
-    // module of that name. Where the site does not have it, a long
-    // formatted text is the nearest type, and the answer says so.
-    $noSummaryType = $fieldType === 'text_with_summary' && !$this->fieldTypeManager->hasDefinition('text_with_summary');
+    // Drupal 11.5 moved text_with_summary to the module of that name (12
+    // has no other). Where the site does not have it, a long formatted
+    // text is the nearest type, and the answer says so.
+    $noSummaryType = $fieldType === 'text_with_summary' && !SummaryType::usable($this->fieldTypeManager);
     if ($noSummaryType) {
       $fieldType = 'text_long';
     }
@@ -222,6 +504,22 @@ class FieldService {
         ->getStorage('field_storage_config')
         ->load($fieldStorageId);
 
+      // One name is one storage per entity type, and the storage holds the
+      // type: a field asked for as another type would get the old one.
+      if ($fieldStorage) {
+        $given = $typeConfig['target_type'] ?? (is_string($options['target_type'] ?? NULL) && $options['target_type'] !== '' ? $options['target_type'] : NULL);
+        if (($clash = $this->storageClash($fieldStorage, $typeConfig['type'], $given)) !== NULL) {
+          return ['success' => FALSE, 'error' => $clash];
+        }
+        // With no target given, a reference of that name points where its
+        // storage points, not to the default (node).
+        $stored = $fieldStorage->getSetting('target_type');
+        if ($targetType !== NULL && is_string($stored) && $stored !== $targetType) {
+          $targetType = $stored;
+          $targetBundles = FieldInput::targetBundles($options['target_bundles'] ?? NULL, $targetType, $this->entityTypeManager);
+        }
+      }
+
       if (!$fieldStorage) {
         // Create field storage.
         $storageSettings = array_merge(
@@ -291,7 +589,7 @@ class FieldService {
       $message = "Field '$label' ($fieldName) added to $entityType.$bundle.";
       if ($fieldType !== $typeAsked) {
         $message .= " It is a $fieldType field, not $typeAsked, because "
-          . ($noSummaryType ? 'this site has no text_with_summary type (Drupal 12 moved it to a module of that name).' : 'allowed_values were given.');
+          . ($noSummaryType ? 'this site has no text_with_summary type to build on (Drupal 11.5 moved it to a module of that name, which is not enabled here).' : 'allowed_values were given.');
       }
 
       return [

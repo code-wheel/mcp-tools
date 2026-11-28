@@ -2,10 +2,6 @@
 
 Expose MCP Tools over STDIO via Drush (recommended for local development).
 
-## Overview
-
-This module provides an MCP server that communicates over standard input/output (STDIO). This is the recommended transport for local development as it's secure (no network exposure) and works seamlessly with MCP clients like Claude Desktop and Claude Code.
-
 ## Requirements
 
 - mcp_tools (base module)
@@ -43,25 +39,9 @@ MCP_SCOPE=read,write drush mcp-tools:serve --uid=1
 
 ## Client Configuration
 
-### Claude Desktop
+### Claude Desktop / Claude Code
 
-Add to `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "drupal": {
-      "command": "drush",
-      "args": ["mcp-tools:serve", "--uid=1"],
-      "cwd": "/path/to/drupal"
-    }
-  }
-}
-```
-
-### Claude Code
-
-Add to your MCP settings:
+Add to `claude_desktop_config.json` (Claude Desktop) or your MCP settings (Claude Code):
 
 ```json
 {

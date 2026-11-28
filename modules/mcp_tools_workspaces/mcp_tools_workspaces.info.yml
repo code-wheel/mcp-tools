@@ -1,0 +1,9 @@
+name: 'MCP Tools - Workspaces'
+type: module
+description: 'Stage what AI tool calls change in a core Workspace, for a person to look at and publish.'
+core_version_requirement: ^10.5 || ^11 || ^12
+package: MCP Tools
+lifecycle: experimental
+dependencies:
+  - mcp_tools:mcp_tools
+  - drupal:workspaces

@@ -1,0 +1,3 @@
+# The machine name of the workspace AI tool calls write into. Empty: they
+# write live, as without this module.
+workspace: ''

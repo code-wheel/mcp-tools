@@ -6,15 +6,15 @@ namespace Drupal\mcp_tools_remote\Controller;
 
 use CodeWheel\McpSecurity\Validation\IpValidator;
 use CodeWheel\McpSecurity\Validation\OriginValidator;
+use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
-use Drupal\Component\Plugin\PluginManagerInterface;
+use Drupal\mcp_tools\Mcp\Error\ToolErrorHandlerInterface;
 use Drupal\mcp_tools\Mcp\McpToolsServerFactory;
 use Drupal\mcp_tools\Mcp\MinimumLevelLogger;
-use Drupal\mcp_tools\Mcp\Error\ToolErrorHandlerInterface;
 use Drupal\mcp_tools\Mcp\Prompt\PromptRegistry;
 use Drupal\mcp_tools\Mcp\Resource\ResourceRegistry;
 use Drupal\mcp_tools\Mcp\Sdk;
@@ -23,7 +23,9 @@ use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\McpClientBridge;
 use Drupal\mcp_tools\Service\McpToolCallContext;
+use Drupal\mcp_tools\Service\SameOrigin;
 use Drupal\mcp_tools_remote\Service\ApiKeyManager;
+use Drupal\mcp_tools_remote\Service\BearerAuthInterface;
 use GuzzleHttp\Psr7\HttpFactory;
 use Mcp\Server\Session\FileSessionStore;
 use Mcp\Server\Transport\Http\Middleware\CorsMiddleware;
@@ -63,6 +65,7 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
     private readonly ?CacheBackendInterface $schemaCache = NULL,
     private readonly ?McpToolCallContext $toolCallContext = NULL,
     private readonly string $appRoot = '',
+    private readonly ?BearerAuthInterface $bearerAuth = NULL,
   ) {}
 
   /**
@@ -86,6 +89,7 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
       $container->get('cache.default'),
       $container->get('mcp_tools.tool_call_context'),
       (string) $container->getParameter('app.root'),
+      $container->has('mcp_tools_remote.bearer_auth') ? $container->get('mcp_tools_remote.bearer_auth') : NULL,
     );
   }
 
@@ -108,12 +112,17 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
       return new Response('Missing dependency: mcp/sdk', 500);
     }
 
-    // API key authentication.
+    // API key authentication. A Bearer value that is not one of our keys
+    // may be a login token, when a module knows one (mcp_tools_oauth).
     $apiKey = $this->extractApiKey($request);
     $key = $apiKey ? $this->apiKeyManager->validate($apiKey) : NULL;
-    if (!$key) {
+    $grant = NULL;
+    if (!$key && $this->bearerAuth !== NULL && str_starts_with((string) $request->headers->get('Authorization', ''), 'Bearer ')) {
+      $grant = $this->bearerAuth->authenticate($request);
+    }
+    if (!$key && !$grant) {
       $response = new JsonResponse(['error' => 'Authentication required'], 401);
-      $response->headers->set('WWW-Authenticate', 'Bearer realm="mcp_tools_remote"');
+      $response->headers->set('WWW-Authenticate', $this->bearerAuth?->challenge($request) ?? 'Bearer realm="mcp_tools_remote"');
       return $response;
     }
 
@@ -130,22 +139,33 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
       }
     }
 
-    // Set rate-limit client ID from API key.
+    // Set rate-limit client ID from API key, or from the token's client and
+    // user.
     if (!empty($key['key_id']) && is_string($key['key_id'])) {
       $request->attributes->set('mcp_tools.client_id', 'remote_key:' . $key['key_id']);
     }
+    if ($grant) {
+      $request->attributes->set('mcp_tools.client_id', 'oauth:' . $grant->client . ':' . $grant->account->id());
+    }
 
-    // Resolve and set scopes.
-    $scopeResult = $this->resolveScopes($key, $serverConfig);
+    // Resolve and set scopes: a token's go through the same caps as a key's.
+    $scopeResult = $this->resolveScopes($key ?: ['scopes' => $grant->scopes], $serverConfig);
     if ($scopeResult instanceof Response) {
       return $scopeResult;
     }
     $this->accessManager->setScopes($scopeResult);
 
-    // Resolve execution user.
-    $accountResult = $this->resolveExecutionAccount($remoteConfig);
+    // Resolve execution user: a token's own user, with Drupal's permissions
+    // as its scopes let it have them; for an API key, the configured one.
+    $accountResult = $grant ? $grant->account : $this->resolveExecutionAccount($remoteConfig);
     if ($accountResult instanceof Response) {
       return $accountResult;
+    }
+    // Nothing runs as uid 1 here unless the site said so, also for a token
+    // of uid 1: Simple OAuth keeps uid 1's all-access pass for a token uid 1
+    // authorized, whatever the scopes (found 2026-11-29).
+    if ($grant && (int) $grant->account->id() === 1 && !$remoteConfig->get('allow_uid1')) {
+      return new JsonResponse(['error' => 'This site does not run MCP calls as uid 1, the site admin. Log in as another user, or enable "Use site admin (uid 1)" in the remote settings.'], 403);
     }
 
     // Execute request as configured user.
@@ -538,7 +558,6 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
    */
   private function validateOrigin(Request $request, array $allowedOrigins): ?Response {
     $originHeader = trim((string) $request->headers->get('Origin', ''));
-    $requestHost = $request->getHost();
 
     if ($originHeader !== '') {
       $originHost = $this->extractHostnameFromHeader($originHeader);
@@ -552,10 +571,10 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
           return new Response('Not found.', 404);
         }
       }
-      else {
-        if ($requestHost === '' || strcasecmp($originHost, $requestHost) !== 0) {
-          return new Response('Not found.', 404);
-        }
+      // This site: host and port, as the browser sent them. A page on
+      // another port of the host is another site (found 2026-11-29).
+      elseif (!SameOrigin::is($originHeader, (string) $request->headers->get('host', ''))) {
+        return new Response('Not found.', 404);
       }
 
       return NULL;

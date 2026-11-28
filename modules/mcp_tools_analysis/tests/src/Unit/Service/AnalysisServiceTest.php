@@ -145,7 +145,7 @@ final class AnalysisServiceTest extends UnitTestCase {
       ->with(
         'HEAD',
         'https://example.com/missing',
-        $this->isType('array'),
+        $this->callback('is_array'),
       )
       ->willReturn(new Response(404));
 

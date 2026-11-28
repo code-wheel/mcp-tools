@@ -27,6 +27,16 @@ final class ToolRefusal {
    */
   public const CONFIRMATION = 'confirmation';
 
+  /**
+   * A change the site's stage cannot hold, so it would go live.
+   */
+  public const STAGED = 'staged';
+
+  /**
+   * The tool says that what it needs is not set up on this site.
+   */
+  public const UNAVAILABLE = 'unavailable';
+
   private function __construct(
     public readonly string $reason,
     public readonly string $message,
@@ -49,6 +59,20 @@ final class ToolRefusal {
    */
   public static function confirmation(string $message): self {
     return new self(self::CONFIRMATION, $message, 'CONFIRMATION_REQUIRED', 0);
+  }
+
+  /**
+   * Refused: the site stages writes, and this change cannot be staged.
+   */
+  public static function staged(string $message): self {
+    return new self(self::STAGED, $message, 'NOT_STAGED', 0);
+  }
+
+  /**
+   * Refused: the tool itself says it cannot work on this site.
+   */
+  public static function unavailable(string $message): self {
+    return new self(self::UNAVAILABLE, $message, 'REQUIREMENTS_NOT_MET', 0);
   }
 
   /**

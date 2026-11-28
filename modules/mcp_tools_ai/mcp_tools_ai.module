@@ -1,0 +1,23 @@
+<?php
+
+/**
+ * @file
+ * MCP Tools - AI Function Calls.
+ *
+ * The hooks are in Drupal\mcp_tools_ai\Hook\McpToolsAiHooks. This function
+ * is for Drupal 10, which has no hook classes; Drupal 11.1 and later skip
+ * it.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\mcp_tools_ai\Hook\McpToolsAiHooks;
+
+/**
+ * Implements hook_ai_function_call_info_alter().
+ */
+#[LegacyHook]
+function mcp_tools_ai_ai_function_call_info_alter(array &$definitions): void {
+  (new McpToolsAiHooks())->aiFunctionCallInfoAlter($definitions);
+}

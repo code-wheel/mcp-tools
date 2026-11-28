@@ -77,6 +77,11 @@ final class TextFormat {
     if (!is_array($value)) {
       return ['value' => $value, 'format' => self::resolve($entityTypeManager)];
     }
+    // Each value of a list, as one value: the list kept the formats it was
+    // given, and plain strings in it got none.
+    if ($value !== [] && array_is_list($value)) {
+      return array_map(static fn(mixed $item): mixed => is_array($item) && array_is_list($item) ? $item : self::fieldValue($entityTypeManager, $item), $value);
+    }
     if (isset($value['format']) && is_string($value['format'])) {
       $value['format'] = self::resolve($entityTypeManager, $value['format']);
     }

@@ -48,7 +48,12 @@ final class ImportOnMigrateKernelTest extends KernelTestBase {
     $type = NodeType::create(['type' => 'article', 'name' => 'Article']);
     $type->save();
     // The body field a content type made in the UI has.
-    // Drupal 10's node module ships the storage; 11 does not.
+    // Drupal 10's node module ships the storage; 11 does not. From 11.5
+    // its type is in the module text_with_summary, which a site with such
+    // fields has on.
+    if ($this->container->get('extension.list.module')->exists('text_with_summary')) {
+      $this->enableModules(['text_with_summary']);
+    }
     if (!FieldStorageConfig::loadByName('node', 'body')) {
       FieldStorageConfig::create(['field_name' => 'body', 'entity_type' => 'node', 'type' => 'text_with_summary'])->save();
     }
@@ -296,6 +301,33 @@ final class ImportOnMigrateKernelTest extends KernelTestBase {
     $this->assertSame(3, $calls, 'A run of 250 rows did not end in three parts of 100.');
     $this->assertSame(0, $result['data']['remaining']);
     $this->assertCount(250, $this->titles());
+  }
+
+  /**
+   * The answer says, by row, what a text format does not let through.
+   *
+   * The content, batch, JSON:API and translation tools say it; an import
+   * of the same text said only how many rows were made.
+   */
+  public function testTheAnswerSaysWhatTheFormatLoses(): void {
+    \Drupal\filter\Entity\FilterFormat::create([
+      'format' => 'basic_html',
+      'name' => 'Basic',
+      'filters' => ['filter_html' => ['status' => TRUE, 'settings' => ['allowed_html' => '<p> <strong>', 'filter_html_help' => FALSE, 'filter_html_nofollow' => FALSE]]],
+    ])->save();
+    $result = $this->import()->importFromJson('article', [
+      ['id' => '1', 'title' => 'One', 'body' => ['value' => '<table><tr><td>x</td></tr></table>', 'format' => 'basic_html']],
+      ['id' => '2', 'title' => 'Two', 'body' => ['value' => '<p>fine <strong>b</strong></p>', 'format' => 'basic_html']],
+      ['id' => '3', 'title' => 'Three', 'body' => ['value' => '<h1>x</h1>', 'format' => 'basic_html']],
+    ], 'id');
+    $this->assertTrue($result['success'], (string) ($result['error'] ?? ''));
+    $said = (string) $result['data']['message'];
+    $this->assertSame(3, $result['data']['created_count'], $said);
+    foreach (["'basic_html'", '<table>', '<td>', '<h1>', 'body', 'Row'] as $part) {
+      $this->assertStringContainsString($part, $said);
+    }
+    // Two rows lose something, each named once; the fine one is not.
+    $this->assertSame(2, substr_count($said, "'basic_html' does not let"), $said);
   }
 
 }

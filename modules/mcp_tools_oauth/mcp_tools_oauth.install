@@ -1,0 +1,18 @@
+<?php
+
+/**
+ * @file
+ * Install and uninstall of MCP Tools OAuth.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_uninstall().
+ *
+ * The clients made from client ID documents go with the module that made
+ * them, and their tokens with them: nothing would keep them in step.
+ */
+function mcp_tools_oauth_uninstall(): void {
+  \Drupal::service('mcp_tools_oauth.cimd_clients')->removeAll();
+}

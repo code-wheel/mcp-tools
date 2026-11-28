@@ -4,27 +4,29 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools\Mcp;
 
-use Drupal\mcp_tools\Mcp\Error\FailureText;
-use Drupal\Component\Plugin\Exception\PluginException;
-use Drupal\Component\Plugin\PluginManagerInterface;
-use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\Tool\ToolDefinition;
 use CodeWheel\McpEvents\ToolExecutionFailedEvent;
 use CodeWheel\McpEvents\ToolExecutionStartedEvent;
 use CodeWheel\McpEvents\ToolExecutionSucceededEvent;
+use Drupal\Component\Plugin\Exception\PluginException;
+use Drupal\Component\Plugin\PluginManagerInterface;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_tools\Mcp\Error\DefaultToolErrorHandler;
+use Drupal\mcp_tools\Mcp\Error\FailureText;
 use Drupal\mcp_tools\Mcp\Error\ToolErrorHandlerInterface;
 use Drupal\mcp_tools\Policy\ToolPolicy;
 use Drupal\mcp_tools\Policy\ToolRefusal;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\McpClientBridge;
 use Drupal\mcp_tools\Service\McpToolCallContext;
-use Drupal\mcp_tools\Tool\AsksFirstInterface;
-use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\mcp_tools\Service\SecretRedactor;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
+use Drupal\mcp_tools\Tool\DryRunInterface;
+use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
+use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
@@ -295,6 +297,26 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       $values[$name] = $inputDefinition instanceof InputDefinitionInterface
         ? $this->upcastArgument($arguments[$name], $inputDefinition)
         : $arguments[$name];
+      // An entity is given as the handle an earlier call returned for it.
+      if ($inputDefinition instanceof InputDefinitionInterface && self::isEntityType($inputDefinition->getDataType())) {
+        // An empty text is no entity: for an optional input it means not
+        // given, as a null does (models send "" for a field they skip).
+        if ($values[$name] === '' && !$inputDefinition->isRequired()) {
+          unset($values[$name]);
+          continue;
+        }
+        try {
+          $values[$name] = $this->entitiesOfHandles($values[$name]);
+        }
+        catch (\Throwable $e) {
+          $message = "$name: " . $e->getMessage() . ' An entity is given as a handle: the text that starts with "handle:" which a tool that returns an entity gave for it, in a call of this user.';
+          return $failed(ToolExecutionFailedEvent::REASON_VALIDATION, new CallToolResult([new TextContent($message)], TRUE, [
+            'success' => FALSE,
+            'message' => $message,
+            'data' => [],
+          ]));
+        }
+      }
     }
 
     // The site's rules apply when this server was built with them. Another
@@ -318,6 +340,15 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       }
       if ($outcome->reason === ToolRefusal::CONFIRMATION) {
         return $this->confirmationRefusal($requestId, $toolName, $outcome->message);
+      }
+      if ($outcome->reason === ToolRefusal::STAGED || $outcome->reason === ToolRefusal::UNAVAILABLE) {
+        return $failed(ToolExecutionFailedEvent::REASON_POLICY, new CallToolResult([new TextContent($outcome->message)], TRUE, [
+          'success' => FALSE,
+          'message' => $outcome->message,
+          'error' => $outcome->message,
+          'error_code' => $outcome->code,
+          'tool' => $toolName,
+        ]));
       }
       return $failed(ToolExecutionFailedEvent::REASON_POLICY_BUDGET, new CallToolResult([new TextContent($outcome->message)], TRUE, [
         'success' => FALSE,
@@ -368,6 +399,13 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
           $output[$name] = $context[$name] ?? NULL;
         }
       }
+      // An entity goes out as a handle, with a line on what it stands for.
+      $handleHints = [];
+      if (is_array($output)) {
+        foreach ($output as $name => $value) {
+          $output[$name] = $this->handlesOfEntities((string) $name, $value, $handleHints);
+        }
+      }
       $output = $this->normalizeValue($output);
       if (is_array($output)) {
         $output = self::emptyMapsAsObjects($output, $declared);
@@ -387,6 +425,9 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
     $text = $result->isSuccess() ? $message : FailureText::short($message);
     if (!empty($output)) {
       $text .= "\n" . json_encode($output, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+    if (!empty($handleHints)) {
+      $text .= "\n" . implode("\n", $handleHints);
     }
 
     $callToolResult = new CallToolResult([new TextContent($text)], !$result->isSuccess(), $structured);
@@ -540,6 +581,90 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
   }
 
   /**
+   * Whether a data type is an entity itself (not a reference to one).
+   */
+  private static function isEntityType(string $dataType): bool {
+    return $dataType === 'entity' || str_starts_with($dataType, 'entity:');
+  }
+
+  /**
+   * Tool API's entity handles, where the site's Tool API has them.
+   *
+   * A tool of another module may return an entity and take one (Tool
+   * Belt's do). Over MCP an entity is a handle: a text Tool API keeps for
+   * the user, which a later call gives back. MCP Tools' own tools take
+   * and give IDs, and never get here.
+   */
+  private function entityHandles(): ?object {
+    return \Drupal::hasContainer() && \Drupal::hasService('tool.entity_handle_transformer')
+      ? \Drupal::service('tool.entity_handle_transformer')
+      : NULL;
+  }
+
+  /**
+   * The entity a handle stands for, also in a list of handles.
+   *
+   * @param mixed $value
+   *   What the client gave for an entity input.
+   *
+   * @return mixed
+   *   The entity or entities. Something that is no text stays as it is,
+   *   and Tool API's input check says what is wrong with it.
+   *
+   * @throws \InvalidArgumentException
+   *   For a text that is no handle.
+   * @throws \Throwable
+   *   Tool API's own, for a handle that is unknown or has expired.
+   */
+  private function entitiesOfHandles(mixed $value): mixed {
+    if (is_array($value)) {
+      return array_map(fn(mixed $item): mixed => $this->entitiesOfHandles($item), $value);
+    }
+    $handles = $this->entityHandles();
+    if (!is_string($value) || $handles === NULL) {
+      return $value;
+    }
+    $resolved = $handles->resolveInput($value);
+    if (is_string($resolved)) {
+      throw new \InvalidArgumentException(sprintf('"%s" is not a handle. An ID alone does not say which entity is meant.', mb_substr($value, 0, 60)));
+    }
+    return $resolved;
+  }
+
+  /**
+   * An output with its entities replaced by handles, also in a list.
+   *
+   * @param string $name
+   *   The output's name.
+   * @param mixed $value
+   *   The output's value.
+   * @param string[] $hints
+   *   Gets a line for each handle: what it stands for, and what it is for.
+   *
+   * @return mixed
+   *   The value, with a handle in place of each content entity.
+   */
+  private function handlesOfEntities(string $name, mixed $value, array &$hints): mixed {
+    if (is_array($value)) {
+      foreach ($value as $key => $item) {
+        $value[$key] = $this->handlesOfEntities($name, $item, $hints);
+      }
+      return $value;
+    }
+    if (!$value instanceof ContentEntityInterface) {
+      return $value;
+    }
+    $given = $this->entityHandles()?->transformOutput($name, $value);
+    if ($given === NULL || !is_string($given->value)) {
+      return $value;
+    }
+    if ($given->hint !== NULL) {
+      $hints[] = $given->hint;
+    }
+    return $given->value;
+  }
+
+  /**
    * Normalizes values to scalars/arrays suitable for structuredContent.
    */
   private function normalizeValue(mixed $value): mixed {
@@ -609,7 +734,8 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
     }
     $class = $definition->getClass();
     $asksItself = is_string($class) && is_a($class, AsksFirstInterface::class, TRUE);
-    $destructive = $definition->get('destructive') === TRUE;
+    $destructive = $definition->get('destructive') === TRUE
+      && !(is_string($class) && is_a($class, DryRunInterface::class, TRUE) && $class::isDryRun($arguments));
     if (!$asksItself && !$destructive) {
       return $arguments;
     }
@@ -781,6 +907,13 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
     $normalized = $arguments;
     foreach ($inputDefinitions as $name => $definition) {
       if (!array_key_exists($name, $normalized)) {
+        continue;
+      }
+      // A null for an optional input means it was not given: clients in
+      // typed languages send every field, and Tool API's own schema takes
+      // null there. A required input is not given by a null.
+      if ($normalized[$name] === NULL && !$definition->isRequired()) {
+        unset($normalized[$name]);
         continue;
       }
       $normalized[$name] = $this->upcastArgument($normalized[$name], $definition);

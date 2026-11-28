@@ -95,6 +95,26 @@ final class MenuLinkTargetKernelTest extends KernelTestBase {
   }
 
   /**
+   * A parent of 0 is refused, through the tool as a model calls it.
+   *
+   * It was passed over as empty: the link went to the top, the answer had
+   * no warning, and the model believed the link sat under the one it
+   * meant (framework run of 2026-11-27).
+   */
+  public function testAParentOfZeroIsRefused(): void {
+    $this->container->get('mcp_tools_menus.menu')->addMenuLink('main', 'Guides', '/node/1');
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_menus_add_menu_link');
+    foreach (['menu' => 'main', 'title' => 'About', 'uri' => 'internal:/node/1', 'parent' => 0, 'weight' => 1] as $key => $value) {
+      $tool->setInputValue($key, $value);
+    }
+    $tool->execute();
+    $this->assertFalse($tool->getResult()->isSuccess(), 'A link with parent 0 was added at the top, with no word.');
+    $this->assertStringContainsString('mcp_tools_get_menu_tree', (string) $tool->getResult()->getMessage());
+    $titles = array_map(static fn($link) => $link->label(), $this->container->get('entity_type.manager')->getStorage('menu_link_content')->loadMultiple());
+    $this->assertNotContains('About', $titles);
+  }
+
+  /**
    * The tree gives what a parent is given as, so a model can use it.
    *
    * A wrong parent is refused with "Give the plugin_id ... or its id", and
@@ -147,6 +167,24 @@ final class MenuLinkTargetKernelTest extends KernelTestBase {
     $this->assertTrue($top['success'], (string) ($top['error'] ?? ''));
     $storage->resetCache();
     $this->assertSame('', $storage->load($team['id'])->getParentId());
+  }
+
+  /**
+   * A new menu's answer gives the block to place it with.
+   *
+   * A model tried the menu's block before the menu was made, was refused,
+   * and after making the menu said there is no block for it (framework
+   * run of 2026-11-27).
+   */
+  public function testANewMenuGivesItsBlock(): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_menus_create_menu');
+    foreach (['id' => 'help', 'label' => 'Help'] as $key => $value) {
+      $tool->setInputValue($key, $value);
+    }
+    $tool->execute();
+    $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
+    $this->assertSame('system_menu_block:help', $tool->getResult()->getContextValues()['block_plugin_id'] ?? NULL);
+    $this->assertStringContainsString('system_menu_block:help', (string) $tool->getResult()->getMessage());
   }
 
 }

@@ -18,30 +18,6 @@ Manage Drupal cron operations via MCP.
 
 ## Usage Examples
 
-### Check cron status
-
-```
-mcp_cron_get_status()
-
-# Returns:
-# - last_run: "2024-01-15 10:30:00"
-# - is_overdue: false
-# - autorun_threshold: 10800 (3 hours)
-# - jobs: [...list of registered cron jobs...]
-```
-
-### Run cron immediately
-
-```
-mcp_cron_run()
-
-# Returns:
-# - success: true
-# - duration_seconds: 12.5
-# - previous_run: "2024-01-15 10:30:00"
-# - current_run: "2024-01-15 14:45:00"
-```
-
 ### Process a specific queue
 
 ```
@@ -70,15 +46,6 @@ mcp_cron_reset_key()
 
 # Returns new cron key - old cron URL will no longer work
 ```
-
-## Common Queues
-
-| Queue | Description |
-|-------|-------------|
-| `aggregator_feeds` | Feed aggregation |
-| `locale_translation` | Translation updates |
-| `update_fetch_tasks` | Module update checks |
-| `cron_queue_1` | Custom queue workers |
 
 ## Security
 

@@ -31,7 +31,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'updates' => new InputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup('Updates'),
-      description: new TranslatableMarkup('Fields to update: mail, status (bool), roles (array). Only specified fields are changed.'),
+      description: new TranslatableMarkup("Fields to update: mail, status (bool), roles (array), and the account's own fields by name, such as field_phone. Only specified fields are changed."),
       required: TRUE,
     ),
   ],

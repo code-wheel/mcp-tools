@@ -21,7 +21,7 @@ final class SettingsForm extends ConfigFormBase {
   public function __construct(
     ConfigFactoryInterface $config_factory,
     TypedConfigManagerInterface $typed_config_manager,
-    private readonly PluginManagerInterface $functionCallManager,
+    protected PluginManagerInterface $functionCallManager,
   ) {
     parent::__construct($config_factory, $typed_config_manager);
   }

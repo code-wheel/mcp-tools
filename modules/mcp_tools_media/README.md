@@ -47,41 +47,13 @@ User: "Create a media entity for the uploaded image"
 AI calls: mcp_create_media(
   bundle: "image",
   name: "Company Logo",
-  field_media_image: {
-    target_id: 123,
-    alt: "Company Logo"
-  }
+  source_field_value: 123
 )
-```
-
-### Create Custom Media Type
-
-```
-User: "Create a media type for PDFs"
-
-AI calls: mcp_create_media_type(
-  id: "document",
-  label: "Document",
-  source: "file",
-  source_configuration: {
-    source_field: "field_media_document"
-  }
-)
-```
-
-### List Media Types
-
-```
-User: "What media types are available?"
-
-AI calls: mcp_list_media_types()
-
-Returns: image, document, video, audio, remote_video
 ```
 
 ## Safety Features
 
-- **File validation:** MIME types and extensions validated
+- **File validation:** a list of dangerous extensions is refused
 - **Directory permissions:** Files only uploaded to allowed directories
-- **Size limits:** Respects Drupal's upload size limits
+- **Size limit:** files up to 10 MB
 - **Audit logging:** All media operations logged

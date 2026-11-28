@@ -11,13 +11,15 @@ use Drupal\Tests\UnitTestCase;
  *
  * Nearly all asked canWrite() for a plain write, so a site's lower limit
  * for deletes did not hold. Deleting a piece of the site's structure may
- * count as a structure change, the other stricter limit.
+ * count as a structure change, the other stricter limit. A method named
+ * remove... deletes too: a block placement, a layout section and what is in
+ * it. Those three asked for a plain write until beta33.
  */
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
 final class DeleteLimitTest extends UnitTestCase {
 
   /**
-   * No delete method asks for a plain write.
+   * No delete or remove method asks for a plain write.
    */
   public function testDeletesAskForADelete(): void {
     $root = dirname(__DIR__, 4);
@@ -31,7 +33,7 @@ final class DeleteLimitTest extends UnitTestCase {
         if (preg_match('/function (\w+)\(/', $line, $match)) {
           $method = $match[1];
         }
-        if (preg_match('/^delete[A-Z]/', $method) && preg_match('/->canWrite\((.*)\)/', $line, $match)) {
+        if (preg_match('/^(delete|remove)[A-Z]/', $method) && preg_match('/->canWrite\((.*)\)/', $line, $match)) {
           preg_match("/^'(delete|structure)'/", $match[1]) ? $right++ : $wrong[] = basename($file) . '::' . $method;
         }
       }

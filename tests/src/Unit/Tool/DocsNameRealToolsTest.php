@@ -32,9 +32,6 @@ final class DocsNameRealToolsTest extends UnitTestCase {
     'mcp_executor',
     // The query parameter for scopes.
     'mcp_scope',
-    // A role and a user in the translate README's setup example.
-    'mcp_operator',
-    'mcp_service',
     // The made-up tool of the "write your own tool" example.
     'mcp_my_tool',
     // In the code: the role of the remote endpoint's own user, and the

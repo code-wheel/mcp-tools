@@ -29,29 +29,6 @@ drush en mcp_tools_layout_builder
 
 ## Example Usage
 
-### Enable Layout Builder
-
-```
-User: "Enable Layout Builder for articles"
-
-AI calls: mcp_layout_enable(
-  entity_type: "node",
-  bundle: "article"
-)
-```
-
-### Allow Custom Layouts Per Node
-
-```
-User: "Let editors customize layouts on individual articles"
-
-AI calls: mcp_layout_allow_custom(
-  entity_type: "node",
-  bundle: "article",
-  allow: true
-)
-```
-
 ### Add Two-Column Section
 
 ```
@@ -75,24 +52,8 @@ AI calls: mcp_layout_add_block(
   bundle: "article",
   section_delta: 0,
   region: "second",
-  plugin_id: "views_block:related_content-block_1"
+  block_id: "views_block:related_content-block_1"
 )
-```
-
-### List Available Layouts
-
-```
-User: "What layout options are available?"
-
-AI calls: mcp_layout_list_plugins()
-
-Returns: [
-  {id: "layout_onecol", label: "One column"},
-  {id: "layout_twocol", label: "Two column"},
-  {id: "layout_twocol_bricks", label: "Two column bricks"},
-  {id: "layout_threecol_25_50_25", label: "Three column 25/50/25"},
-  ...
-]
 ```
 
 ## Safety Features

@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools\Service;
 
 use CodeWheel\McpErrorCodes\ErrorCode;
+use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
+use Drupal\tool\Exception\RequirementsException;
+use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolOperation;
@@ -40,6 +43,7 @@ class AccessManager implements AccessManagerInterface {
     protected AccountProxyInterface $currentUser,
     protected RequestStack $requestStack,
     protected ?RateLimiter $rateLimiter = NULL,
+    protected ?PluginManagerInterface $toolManager = NULL,
   ) {}
 
   /**
@@ -142,10 +146,68 @@ class AccessManager implements AccessManagerInterface {
    *   TRUE if the tool is listed.
    */
   public function listsTool(ToolDefinition $definition): bool {
+    if ($this->unmetRequirement($definition) !== NULL) {
+      return FALSE;
+    }
     if ($this->configFactory->get('mcp_tools.settings')->get('access.list_all_tools')) {
       return TRUE;
     }
     return $this->couldCall($definition);
+  }
+
+  /**
+   * What each tool of another module said it lacks, by plugin ID.
+   *
+   * @var array<string, string|null>
+   */
+  private array $requirements = [];
+
+  /**
+   * What a tool of another module says it lacks on this site, if anything.
+   *
+   * Tool API lets a tool say that what it needs is missing (an API key, a
+   * setting): checkRequirements(), "a configuration-time signal" that
+   * listings use to leave the tool out (#3582975). Our lists never asked,
+   * so a tool with no key was offered and a model spent calls on it. The
+   * list leaves it out now, and the door says why (ToolPolicy), so the two
+   * agree. Only a tool that has requirements of its own is built to be
+   * asked; MCP Tools' own tools declare none.
+   *
+   * @return string|null
+   *   The tool's own words, or NULL when it lacks nothing.
+   */
+  public function unmetRequirement(ToolDefinition $definition): ?string {
+    $id = (string) $definition->id();
+    if (array_key_exists($id, $this->requirements)) {
+      return $this->requirements[$id];
+    }
+    $this->requirements[$id] = NULL;
+    $class = $definition->getClass();
+    // The services file always passes the tool manager.
+    if ($this->toolManager === NULL || McpToolsToolBase::owns($definition) || !is_string($class) || !method_exists($class, 'checkRequirements')
+      || (new \ReflectionMethod($class, 'checkRequirements'))->getDeclaringClass()->getName() === ToolBase::class) {
+      return NULL;
+    }
+    try {
+      $this->toolManager->createInstance($id)->checkRequirements();
+    }
+    catch (RequirementsException $e) {
+      $this->requirements[$id] = $e->getMessage() !== '' ? $e->getMessage() : 'Its requirements are not met.';
+    }
+    catch (\Throwable) {
+      // A tool that cannot be built says so when it is called.
+    }
+    return $this->requirements[$id];
+  }
+
+  /**
+   * Forgets what the tools said of their requirements.
+   *
+   * A long STDIO session asks again when its list is built anew; a test
+   * that changes a requirement asks at once.
+   */
+  public function forgetRequirements(): void {
+    $this->requirements = [];
   }
 
   /**

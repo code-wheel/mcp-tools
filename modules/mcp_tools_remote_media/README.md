@@ -124,7 +124,7 @@ needed beyond having the module enabled.
 - All operations are logged via `mcp_tools.audit_logger`
 - SSRF protection: private/internal IP ranges are blocked by default
 - Extension blocklist: dangerous file extensions (e.g. `.php`, `.phar`,
-  `.html`) are rejected regardless of MIME type
+  `.sh`) are rejected regardless of MIME type
 - SVG sanitization: `<script>`, event handlers (`onload`, etc.),
   `<foreignObject>`, and remote references are stripped via
   [enshrined/svg-sanitize](https://packagist.org/packages/enshrined/svg-sanitize)

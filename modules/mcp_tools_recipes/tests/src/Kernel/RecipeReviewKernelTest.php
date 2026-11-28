@@ -277,10 +277,12 @@ final class RecipeReviewKernelTest extends KernelTestBase {
    *
    * Every install entry was checked as a module: core's
    * core_recommended_front_end_theme failed with "Required module olivero
-   * is not available", and apply refused it.
+   * is not available", and apply refused it. Drupal 12 has no such recipe
+   * (nor Olivero), so the check takes core_recommended_admin_theme, which
+   * is in Drupal 10, 11 and 12 and installs a theme and a module together.
    */
   public function testACoreRecipeThatInstallsAThemeIsValid(): void {
-    $result = $this->container->get('mcp_tools_recipes.recipes')->validateRecipe('core_recommended_front_end_theme');
+    $result = $this->container->get('mcp_tools_recipes.recipes')->validateRecipe('core_recommended_admin_theme');
     $this->assertTrue($result['success'], json_encode($result));
     $this->assertTrue($result['data']['valid'] ?? FALSE, 'A core recipe that installs a theme was not valid: ' . json_encode($result['data']['errors'] ?? []));
   }

@@ -94,6 +94,11 @@ class FetchRemoteImage extends McpToolsToolBase {
   protected const MCP_CATEGORY = 'remote media';
 
   /**
+   * It fetches from outside the site: the tool list says so (openWorldHint).
+   */
+  protected const MCP_OPEN_WORLD = TRUE;
+
+  /**
    * The remote image service.
    *
    * @var \Drupal\mcp_tools_remote_media\Service\RemoteImageService

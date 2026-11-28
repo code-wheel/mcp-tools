@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_translate\Service;
 
 use Drupal\content_translation\ContentTranslationManagerInterface;
+use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\mcp_tools\Service\AuditLogger;
@@ -12,7 +13,7 @@ use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\node\NodeInterface;
 
 /**
- * Loads nodes and authorizes MCP translation operations.
+ * Loads nodes and authorizes MCP translation operations, for any item.
  *
  * Separated from ContentTranslationService so the translation mechanics
  * (field copying, paragraph duplication) stay independent of the access
@@ -75,10 +76,14 @@ class ContentTranslationAccess {
   }
 
   /**
-   * Checks whether the current user may translate the given node.
+   * Checks whether the current user may translate the given item.
    *
-   * @param \Drupal\node\NodeInterface $node
-   *   The node to be translated.
+   * The one rule for every translation tool: a node, a term, a menu link,
+   * media or a block. Not the right to edit the item: Drupal's translation
+   * pages let a translator translate what they may not edit.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The item to be translated.
    * @param string|null $operation
    *   'create' or 'update' for a write, which Drupal's translation handler
    *   decides where tools follow entity access; NULL for a read.
@@ -86,43 +91,42 @@ class ContentTranslationAccess {
    * @return array<string, mixed>|null
    *   A legacy MCP error result when access is denied, NULL when allowed.
    */
-  public function checkTranslateAccess(NodeInterface $node, ?string $operation = NULL): ?array {
-    $entityTypeId = $node->getEntityTypeId();
+  public function checkTranslateAccess(ContentEntityInterface $entity, ?string $operation = NULL): ?array {
+    $entityTypeId = $entity->getEntityTypeId();
+    $permission = $entity->getEntityType()->getPermissionGranularity() === 'bundle'
+      ? "translate {$entity->bundle()} {$entityTypeId}"
+      : "translate {$entityTypeId}";
     // Where tools follow entity access, Drupal's translation handler decides
     // a write, as its translation forms do: it also asks "create content
-    // translations" or "update content translations", which this did not.
-    if ($operation !== NULL && EntityAccess::applies() && $this->entityTypeManager->hasHandler($entityTypeId, 'translation')) {
-      $handler = $this->entityTypeManager->getHandler($entityTypeId, 'translation');
-      if (method_exists($handler, 'getTranslationAccess') && !$handler->getTranslationAccess($node, $operation)->isAllowed()) {
-        return [
-          'success' => FALSE,
-          'error' => sprintf("Access denied: this user may not %s translations of '%s' content (Drupal asks for \"%s content translations\" and a translate permission).", $operation, $node->bundle(), $operation),
-          'code' => 'ACCESS_DENIED',
-        ];
-      }
-    }
-    $permission = $node->getEntityType()->getPermissionGranularity() === 'bundle'
-      ? "translate {$node->bundle()} {$entityTypeId}"
-      : "translate {$entityTypeId}";
+    // translations" or "update content translations". Either refusal is
+    // written to the log.
+    $handler = $operation !== NULL && EntityAccess::applies() && $this->entityTypeManager->hasHandler($entityTypeId, 'translation')
+      ? $this->entityTypeManager->getHandler($entityTypeId, 'translation')
+      : NULL;
 
-    if ($this->currentUser->hasPermission('translate any entity')
-      || $this->currentUser->hasPermission($permission)) {
+    // To read an item for translating, or to make a translation of it, the
+    // user has to be able to see it: Drupal's page to add a translation asks
+    // for that too. Without it a translator read an unpublished page, and
+    // made a published copy of an unpublished term (found 2026-11-29).
+    // Updating a translation does not ask it, there as here.
+    if ($operation !== 'update' && EntityAccess::denied($entity, 'view') !== NULL) {
+      $error = sprintf("Access denied: this user may not see this '%s' %s, and Drupal asks for that to read or translate it.", $entity->bundle(), $entityTypeId);
+    }
+    elseif ($handler !== NULL && method_exists($handler, 'getTranslationAccess') && !$handler->getTranslationAccess($entity, $operation)->isAllowed()) {
+      $error = sprintf("Access denied: this user may not %s translations of this '%s' %s (Drupal asks for \"%s content translations\" and '%s' or 'translate any entity').", $operation, $entity->bundle(), $entityTypeId, $operation, $permission);
+    }
+    elseif (!$this->currentUser->hasPermission('translate any entity') && !$this->currentUser->hasPermission($permission)) {
+      $error = sprintf("Access denied: translating a '%s' %s needs the permission '%s'.", $entity->bundle(), $entityTypeId, $permission);
+    }
+    else {
       return NULL;
     }
 
-    $this->auditLogger->logFailure('translate_access_denied', 'node', (string) $node->id(), [
-      'bundle' => $node->bundle(),
+    $this->auditLogger->logFailure('translate_access_denied', $entityTypeId, (string) $entity->id(), [
+      'bundle' => $entity->bundle(),
       'required_permission' => $permission,
-    ]);
-
-    return [
-      'success' => FALSE,
-      'error' => sprintf(
-        "Access denied: translating a '%s' node requires the '%s' permission.",
-        $node->bundle(),
-        $permission,
-      ),
-    ];
+    ] + ($operation !== NULL ? ['operation' => $operation] : []));
+    return ['success' => FALSE, 'error' => $error, 'code' => 'ACCESS_DENIED'];
   }
 
 }

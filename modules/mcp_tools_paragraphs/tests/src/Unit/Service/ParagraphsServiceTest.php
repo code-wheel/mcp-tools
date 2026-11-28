@@ -270,13 +270,15 @@ final class ParagraphsServiceTest extends UnitTestCase {
     $this->assertSame(5, $result['usage_count']);
   }
 
-  public function testDeleteParagraphTypeAllowsForceDelete(): void {
+  public function testForceDoesNotDeleteATypeInUse(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
     $type = $this->createMock(ParagraphsTypeInterface::class);
     $type->method('id')->willReturn('text');
     $type->method('label')->willReturn('Text Block');
-    $type->expects($this->once())->method('delete');
+    // It said 5 paragraphs were deleted while nothing deleted them: they
+    // stayed, of a type that was gone (DeleteParagraphTypeKernelTest).
+    $type->expects($this->never())->method('delete');
 
     $this->paragraphsTypeStorage->method('load')
       ->with('text')
@@ -288,8 +290,9 @@ final class ParagraphsServiceTest extends UnitTestCase {
     $service = $this->createService();
     $result = $service->deleteParagraphType('text', TRUE);
 
-    $this->assertTrue($result['success']);
-    $this->assertSame(5, $result['data']['deleted_paragraphs']);
+    $this->assertFalse($result['success']);
+    $this->assertStringContainsString('Nothing was deleted', $result['error']);
+    $this->assertSame(5, $result['usage_count']);
   }
 
   public function testAddFieldRequiresWriteAccess(): void {

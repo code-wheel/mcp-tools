@@ -8,13 +8,20 @@ use Drupal\field\FieldConfigInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
+use Drupal\mcp_tools\Service\SummaryType;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\EntityAccess;
 
 /**
  * Service for managing content types.
  */
 class ContentTypeService {
+
+  /**
+   * The most content a forced delete removes in one call.
+   */
+  public const FORCE_BATCH = 200;
 
   public function __construct(
     protected EntityTypeManagerInterface $entityTypeManager,
@@ -304,20 +311,47 @@ class ContentTypeService {
 
     try {
       $label = $nodeType->label();
+      // Deleting the type alone leaves its nodes, of a type that is gone:
+      // Drupal's own form refuses that. With force the content goes first,
+      // through the entity API, a part a call.
+      $deleted = 0;
+      if ($contentCount > 0) {
+        $content = $this->deleteContentOf($id);
+        if (isset($content['error'])) {
+          return $content;
+        }
+        $deleted = $content['deleted'];
+        if ($deleted < $contentCount) {
+          $remaining = (int) $contentCount - $deleted;
+          $this->auditLogger->logSuccess('delete_content_type', 'node_type', $id, [
+            'label' => $label,
+            'deleted_content' => $deleted,
+            'remaining' => $remaining,
+          ]);
+          return [
+            'success' => TRUE,
+            'data' => [
+              'id' => $id,
+              'message' => "Deleted $deleted of the $contentCount content items of '$label' ($id); $remaining are left. The type stays until none are: call again with force.",
+              'deleted_content' => $deleted,
+            ],
+          ];
+        }
+      }
       $nodeType->delete();
 
       $this->auditLogger->logSuccess('delete_content_type', 'node_type', $id, [
         'label' => $label,
         'force' => $force,
-        'deleted_content' => $force ? (int) $contentCount : 0,
+        'deleted_content' => $deleted,
       ]);
 
       return [
         'success' => TRUE,
         'data' => [
           'id' => $id,
-          'message' => "Content type '$label' ($id) deleted successfully.",
-          'deleted_content' => $force ? (int) $contentCount : 0,
+          'message' => $deleted > 0 ? "Content type '$label' ($id) deleted, with its $deleted content items." : "Content type '$label' ($id) deleted successfully.",
+          'deleted_content' => $deleted,
         ],
       ];
     }
@@ -334,6 +368,33 @@ class ContentTypeService {
   }
 
   /**
+   * Deletes up to FORCE_BATCH nodes of a type, each one the user may delete.
+   *
+   * Each node counts against the write limits. One the user may not delete
+   * stops the call before any is deleted.
+   *
+   * @return array
+   *   ['deleted' => int], or a refusal.
+   */
+  private function deleteContentOf(string $type): array {
+    $storage = $this->entityTypeManager->getStorage('node');
+    // All of the type, as the count above: the type is going away.
+    $ids = $storage->getQuery()->accessCheck(FALSE)->condition('type', $type)->sort('nid')->range(0, self::FORCE_BATCH)->execute();
+    $nodes = $storage->loadMultiple($ids);
+    foreach ($nodes as $node) {
+      if (($denied = EntityAccess::denied($node, 'delete')) !== NULL) {
+        $denied['error'] .= " Content of the type '$type' has to go with it. Nothing was deleted.";
+        return $denied;
+      }
+    }
+    if (!$this->accessManager->canWrite('delete', count($nodes))) {
+      return $this->accessManager->getWriteAccessDenied();
+    }
+    $storage->delete($nodes);
+    return ['deleted' => count($nodes)];
+  }
+
+  /**
    * Create the body field for a content type.
    *
    * @param string $bundle
@@ -346,9 +407,9 @@ class ContentTypeService {
       ->load('node.body');
 
     if (!$fieldStorage) {
-      // Drupal 12 has no text_with_summary in core: the type moved to the
-      // module of that name. A site without it gets a long formatted text.
-      $hasSummaryType = $this->fieldTypeManager === NULL || $this->fieldTypeManager->hasDefinition('text_with_summary');
+      // Drupal 11.5 moved text_with_summary to the module of that name
+      // (12 has no other): a site without it gets a long formatted text.
+      $hasSummaryType = $this->fieldTypeManager === NULL || SummaryType::usable($this->fieldTypeManager);
       // Create field storage.
       $fieldStorage = $this->entityTypeManager
         ->getStorage('field_storage_config')
