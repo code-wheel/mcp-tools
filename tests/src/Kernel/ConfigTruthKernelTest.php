@@ -57,7 +57,7 @@ final class ConfigTruthKernelTest extends KernelTestBase {
    * A comparison that failed is a failure, not "no changes".
    */
   public function testAFailedComparisonIsNotNoChanges(): void {
-    $sync = $this->createMock(StorageInterface::class);
+    $sync = $this->createStub(StorageInterface::class);
     $sync->method('listAll')->willThrowException(new \RuntimeException('The sync directory cannot be read.'));
     $sync->method('getAllCollectionNames')->willReturn([]);
     $sync->method('createCollection')->willReturnSelf();

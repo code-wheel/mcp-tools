@@ -20,7 +20,7 @@ use Drupal\Tests\UnitTestCase;
 class ConfigAnalysisServiceTest extends UnitTestCase {
 
   public function testGetConfigRedactsSensitiveKeysByDefault(): void {
-    $targetConfig = $this->createMock(Config::class);
+    $targetConfig = $this->createStub(Config::class);
     $targetConfig->method('isNew')->willReturn(FALSE);
     $targetConfig->method('getRawData')->willReturn([
       'normal' => 'ok',
@@ -36,14 +36,14 @@ class ConfigAnalysisServiceTest extends UnitTestCase {
       ->with('output.include_sensitive')
       ->willReturn(FALSE);
 
-    $configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
     $configFactory->method('get')
       ->willReturnCallback(function (string $name) use ($targetConfig, $settingsConfig) {
         return $name === 'mcp_tools.settings' ? $settingsConfig : $targetConfig;
       });
 
-    $activeStorage = $this->createMock(StorageInterface::class);
-    $syncStorage = $this->createMock(StorageInterface::class);
+    $activeStorage = $this->createStub(StorageInterface::class);
+    $syncStorage = $this->createStub(StorageInterface::class);
 
     $service = new ConfigAnalysisService($configFactory, $activeStorage, $syncStorage);
     $result = $service->getConfig('system.site');
@@ -56,7 +56,7 @@ class ConfigAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testGetConfigIncludesSensitiveWhenEnabled(): void {
-    $targetConfig = $this->createMock(Config::class);
+    $targetConfig = $this->createStub(Config::class);
     $targetConfig->method('isNew')->willReturn(FALSE);
     $targetConfig->method('getRawData')->willReturn([
       'api_key' => 'abc123',
@@ -67,14 +67,14 @@ class ConfigAnalysisServiceTest extends UnitTestCase {
       ->with('output.include_sensitive')
       ->willReturn(TRUE);
 
-    $configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
     $configFactory->method('get')
       ->willReturnCallback(function (string $name) use ($targetConfig, $settingsConfig) {
         return $name === 'mcp_tools.settings' ? $settingsConfig : $targetConfig;
       });
 
-    $activeStorage = $this->createMock(StorageInterface::class);
-    $syncStorage = $this->createMock(StorageInterface::class);
+    $activeStorage = $this->createStub(StorageInterface::class);
+    $syncStorage = $this->createStub(StorageInterface::class);
 
     $service = new ConfigAnalysisService($configFactory, $activeStorage, $syncStorage);
     $result = $service->getConfig('system.site');
@@ -83,20 +83,20 @@ class ConfigAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testGetConfigReturnsErrorWhenMissing(): void {
-    $targetConfig = $this->createMock(Config::class);
+    $targetConfig = $this->createStub(Config::class);
     $targetConfig->method('isNew')->willReturn(TRUE);
 
-    $settingsConfig = $this->createMock(ImmutableConfig::class);
+    $settingsConfig = $this->createStub(ImmutableConfig::class);
     $settingsConfig->method('get')->willReturn(FALSE);
 
-    $configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
     $configFactory->method('get')
       ->willReturnCallback(function (string $name) use ($targetConfig, $settingsConfig) {
         return $name === 'mcp_tools.settings' ? $settingsConfig : $targetConfig;
       });
 
-    $activeStorage = $this->createMock(StorageInterface::class);
-    $syncStorage = $this->createMock(StorageInterface::class);
+    $activeStorage = $this->createStub(StorageInterface::class);
+    $syncStorage = $this->createStub(StorageInterface::class);
 
     $service = new ConfigAnalysisService($configFactory, $activeStorage, $syncStorage);
     $result = $service->getConfig('does.not.exist');
@@ -105,13 +105,13 @@ class ConfigAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testListConfigReturnsAllNames(): void {
-    $configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
     $activeStorage = $this->createMock(StorageInterface::class);
     $activeStorage->method('listAll')
       ->with('')
       ->willReturn(['system.site', 'system.performance', 'node.type.article']);
 
-    $syncStorage = $this->createMock(StorageInterface::class);
+    $syncStorage = $this->createStub(StorageInterface::class);
 
     $service = new ConfigAnalysisService($configFactory, $activeStorage, $syncStorage);
     $result = $service->listConfig();
@@ -123,13 +123,13 @@ class ConfigAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testListConfigFiltersWithPrefix(): void {
-    $configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
     $activeStorage = $this->createMock(StorageInterface::class);
     $activeStorage->method('listAll')
       ->with('system.')
       ->willReturn(['system.site', 'system.performance']);
 
-    $syncStorage = $this->createMock(StorageInterface::class);
+    $syncStorage = $this->createStub(StorageInterface::class);
 
     $service = new ConfigAnalysisService($configFactory, $activeStorage, $syncStorage);
     $result = $service->listConfig('system.');
@@ -140,14 +140,14 @@ class ConfigAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testGetOverridesReturnsEmptyWhenNoOverrides(): void {
-    $configMock = $this->createMock(ImmutableConfig::class);
+    $configMock = $this->createStub(ImmutableConfig::class);
     $configMock->method('hasOverrides')->willReturn(FALSE);
 
-    $configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
     $configFactory->method('get')->willReturn($configMock);
 
-    $activeStorage = $this->createMock(StorageInterface::class);
-    $syncStorage = $this->createMock(StorageInterface::class);
+    $activeStorage = $this->createStub(StorageInterface::class);
+    $syncStorage = $this->createStub(StorageInterface::class);
 
     $service = new ConfigAnalysisService($configFactory, $activeStorage, $syncStorage);
     $result = $service->getOverrides();
@@ -159,20 +159,20 @@ class ConfigAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testGetOverridesReturnsOverriddenConfigs(): void {
-    $siteConfig = $this->createMock(ImmutableConfig::class);
+    $siteConfig = $this->createStub(ImmutableConfig::class);
     $siteConfig->method('hasOverrides')->willReturn(TRUE);
 
-    $otherConfig = $this->createMock(ImmutableConfig::class);
+    $otherConfig = $this->createStub(ImmutableConfig::class);
     $otherConfig->method('hasOverrides')->willReturn(FALSE);
 
-    $configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
     $configFactory->method('get')
       ->willReturnCallback(function (string $name) use ($siteConfig, $otherConfig) {
         return $name === 'system.site' ? $siteConfig : $otherConfig;
       });
 
-    $activeStorage = $this->createMock(StorageInterface::class);
-    $syncStorage = $this->createMock(StorageInterface::class);
+    $activeStorage = $this->createStub(StorageInterface::class);
+    $syncStorage = $this->createStub(StorageInterface::class);
 
     $service = new ConfigAnalysisService($configFactory, $activeStorage, $syncStorage);
     $result = $service->getOverrides();

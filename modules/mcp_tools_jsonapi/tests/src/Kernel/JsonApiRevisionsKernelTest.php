@@ -68,7 +68,7 @@ final class JsonApiRevisionsKernelTest extends KernelTestBase {
    * The tool stamped the new revision with the user and the time, then set
    * the fields given: revision_user and revision_created among them, so a
    * caller credited the revision to another user and dated it back (local
-   * security review, 2026-11-29). Core's JSON:API stamps after the fields.
+   * security review, 2026-11-28). Core's JSON:API stamps after the fields.
    */
   public function testTheRevisionAuthorAndTimeAreNotTheCallers(): void {
     // A node keeps these two from everyone by field access; a term, a

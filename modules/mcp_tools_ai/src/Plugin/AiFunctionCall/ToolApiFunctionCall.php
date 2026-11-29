@@ -12,6 +12,7 @@ use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\mcp_tools\Policy\ToolPolicy;
 use Drupal\mcp_tools\Policy\ToolRefusal;
+use Drupal\mcp_tools\Service\OtherModules;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\Invoker;
@@ -137,6 +138,16 @@ final class ToolApiFunctionCall extends FunctionCallBase implements ExecutableFu
     try {
       $definition = $this->toolManager->getDefinition($tool_id);
       assert($definition instanceof ToolDefinition);
+      // The other modules the site chose. This function call can be from a
+      // list made before the choice changed (review of beta34, 2026-11-28).
+      if (!OtherModules::offered($definition, TRUE)) {
+        $this->output = json_encode([
+          'success' => FALSE,
+          'message' => sprintf("Nothing was run: this site does not offer the tools of the module '%s'. A person ticks it under \"Tools of other modules\" on the MCP Tools settings page.", $definition->getProvider()),
+          'data' => [],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '';
+        return;
+      }
 
       // Tool API tools read inputs from their own typed values, not from
       // execute() arguments: hand over each provided context value.

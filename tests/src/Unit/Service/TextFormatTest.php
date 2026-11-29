@@ -45,7 +45,7 @@ final class TextFormatTest extends UnitTestCase {
    * Without the filter module there is nothing to choose from.
    */
   public function testWithoutFormatsItStaysAsItWas(): void {
-    $manager = $this->createMock(EntityTypeManagerInterface::class);
+    $manager = $this->createStub(EntityTypeManagerInterface::class);
     $manager->method('hasDefinition')->willReturn(FALSE);
     $this->assertSame('basic_html', TextFormat::resolve($manager));
     $this->assertSame('rich', TextFormat::resolve($manager, 'rich'));

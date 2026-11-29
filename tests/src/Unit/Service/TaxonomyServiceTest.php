@@ -16,8 +16,8 @@ final class TaxonomyServiceTest extends UnitTestCase {
 
   public function testSearchTermsRequiresMinimumLength(): void {
     $service = new TaxonomyService(
-      $this->createMock(EntityTypeManagerInterface::class),
-      $this->createMock(Connection::class),
+      $this->createStub(EntityTypeManagerInterface::class),
+      $this->createStub(Connection::class),
     );
     $result = $service->searchTerms('a');
     $this->assertArrayHasKey('error', $result);
@@ -27,15 +27,15 @@ final class TaxonomyServiceTest extends UnitTestCase {
     $vocabStorage = $this->createMock(EntityStorageInterface::class);
     $vocabStorage->method('load')->with('tags')->willReturn(NULL);
 
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->willReturnMap([
-      ['taxonomy_term', $this->createMock(EntityStorageInterface::class)],
+      ['taxonomy_term', $this->createStub(EntityStorageInterface::class)],
       ['taxonomy_vocabulary', $vocabStorage],
     ]);
 
     $service = new TaxonomyService(
       $entityTypeManager,
-      $this->createMock(Connection::class),
+      $this->createStub(Connection::class),
     );
     $result = $service->getTerms('tags');
 
@@ -45,8 +45,8 @@ final class TaxonomyServiceTest extends UnitTestCase {
 
   public function testBuildHierarchyNestsChildrenUnderFirstParent(): void {
     $service = new TaxonomyService(
-      $this->createMock(EntityTypeManagerInterface::class),
-      $this->createMock(Connection::class),
+      $this->createStub(EntityTypeManagerInterface::class),
+      $this->createStub(Connection::class),
     );
 
     $method = new \ReflectionMethod($service, 'buildHierarchy');

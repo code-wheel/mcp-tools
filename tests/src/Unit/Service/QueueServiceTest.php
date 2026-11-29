@@ -14,11 +14,12 @@ use Drupal\Tests\UnitTestCase;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\QueueService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class QueueServiceTest extends UnitTestCase {
 
   public function testGetQueueStatusIncludesWorkersAndDatabaseQueues(): void {
-    $queueFactory = $this->createMock(QueueFactory::class);
-    $queueWorkerManager = $this->createMock(QueueWorkerManagerInterface::class);
+    $queueFactory = $this->createStub(QueueFactory::class);
+    $queueWorkerManager = $this->createStub(QueueWorkerManagerInterface::class);
 
     $queueWorkerManager->method('getDefinitions')->willReturn([
       'foo' => ['title' => 'Foo', 'cron' => ['time' => 30]],
@@ -67,12 +68,12 @@ final class QueueServiceTest extends UnitTestCase {
 
   public function testGetQueueDetailsIncludesOldestItemAgeWhenAvailable(): void {
     $queueFactory = $this->createMock(QueueFactory::class);
-    $queueWorkerManager = $this->createMock(QueueWorkerManagerInterface::class);
+    $queueWorkerManager = $this->createStub(QueueWorkerManagerInterface::class);
     $queueWorkerManager->method('getDefinitions')->willReturn([
       'foo' => ['title' => 'Foo'],
     ]);
 
-    $queue = $this->createMock(QueueInterface::class);
+    $queue = $this->createStub(QueueInterface::class);
     $queue->method('numberOfItems')->willReturn(3);
     $queueFactory->method('get')->with('foo')->willReturn($queue);
 

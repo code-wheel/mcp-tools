@@ -22,7 +22,7 @@ use Symfony\Component\HttpFoundation\Request;
  * a role the user does not hold, Simple OAuth gives that user nothing, and
  * the mapping still gave MCP Tools' write: other modules' tools that
  * declare no permission then ran writes for that user (local security
- * review, 2026-11-29).
+ * review, 2026-11-28).
  */
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_oauth')]
@@ -80,14 +80,14 @@ final class ScopeMappingKernelTest extends KernelTestBase {
       'auth_user_id' => $authorizedByUser ? $user->id() : NULL,
       'scopes' => [['scope_id' => (string) array_key_first($scope)]],
     ]);
-    $client = $this->createMock(ClientEntityInterface::class);
+    $client = $this->createStub(ClientEntityInterface::class);
     $client->method('getIdentifier')->willReturn('agent');
-    $account = $this->createMock(TokenAuthUserInterface::class);
+    $account = $this->createStub(TokenAuthUserInterface::class);
     $account->method('isAuthenticated')->willReturn(TRUE);
     $account->method('id')->willReturn($user->id());
     $account->method('getClient')->willReturn($client);
     $account->method('getToken')->willReturn($token);
-    $provider = $this->createMock('Drupal\\Core\\Authentication\\AuthenticationProviderInterface');
+    $provider = $this->createStub('Drupal\\Core\\Authentication\\AuthenticationProviderInterface');
     $provider->method('authenticate')->willReturn($account);
     $bearer = new OAuthBearer($provider, $this->container->get('config.factory'), NULL, $this->container->get('simple_oauth.oauth2_scope.provider'));
     return $bearer->authenticate(Request::create('/_mcp_tools'))->scopes;

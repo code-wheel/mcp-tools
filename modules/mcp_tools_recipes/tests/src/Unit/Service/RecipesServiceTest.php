@@ -17,6 +17,7 @@ use Psr\Log\LoggerInterface;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_recipes\Service\RecipesService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_recipes')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class RecipesServiceTest extends UnitTestCase {
 
   private string $appRoot;
@@ -32,15 +33,15 @@ final class RecipesServiceTest extends UnitTestCase {
     $this->appRoot = $overrides['app_root'] ?? sys_get_temp_dir() . '/mcp_tools_recipes_' . bin2hex(random_bytes(8));
 
     return new RecipesService(
-      $overrides['config_factory'] ?? $this->createMock(ConfigFactoryInterface::class),
-      $overrides['module_extension_list'] ?? $this->createMock(ModuleExtensionList::class),
+      $overrides['config_factory'] ?? $this->createStub(ConfigFactoryInterface::class),
+      $overrides['module_extension_list'] ?? $this->createStub(ModuleExtensionList::class),
       $overrides['file_system'] ?? $this->createTestFileSystem(),
       $this->appRoot,
-      $overrides['access_manager'] ?? $this->createMock(AccessManager::class),
-      $overrides['audit_logger'] ?? $this->createMock(AuditLogger::class),
-      $overrides['state'] ?? $this->createMock(StateInterface::class),
-      $overrides['current_user'] ?? $this->createMock(AccountProxyInterface::class),
-      $overrides['logger'] ?? $this->createMock(LoggerInterface::class),
+      $overrides['access_manager'] ?? $this->createStub(AccessManager::class),
+      $overrides['audit_logger'] ?? $this->createStub(AuditLogger::class),
+      $overrides['state'] ?? $this->createStub(StateInterface::class),
+      $overrides['current_user'] ?? $this->createStub(AccountProxyInterface::class),
+      $overrides['logger'] ?? $this->createStub(LoggerInterface::class),
     );
   }
 
@@ -62,7 +63,7 @@ final class RecipesServiceTest extends UnitTestCase {
   }
 
   public function testListRecipesFindsSiteAndCoreRecipes(): void {
-    $moduleList = $this->createMock(ModuleExtensionList::class);
+    $moduleList = $this->createStub(ModuleExtensionList::class);
     $moduleList->method('getAllInstalledInfo')->willReturn([]);
 
     $service = $this->createService([
@@ -90,7 +91,7 @@ final class RecipesServiceTest extends UnitTestCase {
   }
 
   public function testGetRecipeReturnsNotFound(): void {
-    $moduleList = $this->createMock(ModuleExtensionList::class);
+    $moduleList = $this->createStub(ModuleExtensionList::class);
     $moduleList->method('getAllInstalledInfo')->willReturn([]);
 
     $service = $this->createService([
@@ -103,7 +104,7 @@ final class RecipesServiceTest extends UnitTestCase {
   }
 
   public function testGetRecipeIncludesFiles(): void {
-    $moduleList = $this->createMock(ModuleExtensionList::class);
+    $moduleList = $this->createStub(ModuleExtensionList::class);
     $moduleList->method('getAllInstalledInfo')->willReturn([]);
 
     $service = $this->createService([
@@ -133,7 +134,7 @@ final class RecipesServiceTest extends UnitTestCase {
   }
 
   public function testValidateRecipeReportsYamlAndDependencyErrors(): void {
-    $moduleList = $this->createMock(ModuleExtensionList::class);
+    $moduleList = $this->createStub(ModuleExtensionList::class);
     $moduleList->method('getAllInstalledInfo')->willReturn([]);
     $moduleList->method('exists')->willReturnMap([
       ['missing_module', FALSE],
@@ -176,7 +177,7 @@ YAML);
   }
 
   public function testCreateRecipeRejectsInvalidMachineName(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canAdmin')->willReturn(TRUE);
 
     $service = $this->createService([
@@ -189,7 +190,7 @@ YAML);
   }
 
   public function testCreateRecipeWritesRecipeAndConfigFiles(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canAdmin')->willReturn(TRUE);
 
     $service = $this->createService([

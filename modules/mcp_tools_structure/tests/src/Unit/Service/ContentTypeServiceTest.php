@@ -23,6 +23,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_structure\Service\ContentTypeService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class ContentTypeServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -40,14 +41,14 @@ class ContentTypeServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->bundleInfo = $this->createMock(EntityTypeBundleInfoInterface::class);
-    $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
-    $this->entityFieldManager = $this->createMock(EntityFieldManagerInterface::class);
-    $this->nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
-    $this->nodeStorage = $this->createMock(EntityStorageInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->bundleInfo = $this->createStub(EntityTypeBundleInfoInterface::class);
+    $this->configFactory = $this->createStub(ConfigFactoryInterface::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
+    $this->entityFieldManager = $this->createStub(EntityFieldManagerInterface::class);
+    $this->nodeTypeStorage = $this->createStub(EntityStorageInterface::class);
+    $this->nodeStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->willReturnMap([
@@ -80,7 +81,7 @@ class ContentTypeServiceTest extends UnitTestCase {
     $type->method('id')->willReturn($id);
     $type->method('label')->willReturn($label);
     // getDescription returns TranslatableMarkup in Drupal 10+.
-    $descriptionMock = $this->createMock(TranslatableMarkup::class);
+    $descriptionMock = $this->createStub(TranslatableMarkup::class);
     $descriptionMock->method('__toString')->willReturn($description);
     $type->method('getDescription')->willReturn($descriptionMock);
     return $type;

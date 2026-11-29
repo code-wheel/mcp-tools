@@ -20,6 +20,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_media\Service\MediaService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_media')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class MediaServiceTest extends UnitTestCase {
 
   protected function mockTime(): TimeInterface {
@@ -42,14 +43,14 @@ class MediaServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->fileSystem = $this->createMock(FileSystemInterface::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->fileSystem = $this->createStub(FileSystemInterface::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
 
     $this->mediaTypeStorage = $this->createMock(EntityStorageInterface::class);
-    $this->mediaStorage = $this->createMock(EntityStorageInterface::class);
-    $this->fileStorage = $this->createMock(EntityStorageInterface::class);
+    $this->mediaStorage = $this->createStub(EntityStorageInterface::class);
+    $this->fileStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->willReturnMap([
@@ -89,7 +90,7 @@ class MediaServiceTest extends UnitTestCase {
   public function testCreateMediaTypeAlreadyExists(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $existingType = $this->createMock(MediaTypeInterface::class);
+    $existingType = $this->createStub(MediaTypeInterface::class);
     $this->mediaTypeStorage->method('load')->with('image')->willReturn($existingType);
 
     $service = $this->createMediaService();

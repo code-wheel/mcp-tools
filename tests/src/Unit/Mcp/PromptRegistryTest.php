@@ -24,12 +24,12 @@ final class PromptRegistryTest extends TestCase {
   }
 
   public function testGetPromptsCollectsFromAllProviders(): void {
-    $provider1 = $this->createMock(PromptProviderInterface::class);
+    $provider1 = $this->createStub(PromptProviderInterface::class);
     $provider1->method('getPrompts')->willReturn([
       ['name' => 'prompt1', 'description' => 'First prompt'],
     ]);
 
-    $provider2 = $this->createMock(PromptProviderInterface::class);
+    $provider2 = $this->createStub(PromptProviderInterface::class);
     $provider2->method('getPrompts')->willReturn([
       ['name' => 'prompt2', 'description' => 'Second prompt'],
       ['name' => 'prompt3', 'description' => 'Third prompt'],
@@ -62,7 +62,7 @@ final class PromptRegistryTest extends TestCase {
   }
 
   public function testGetPromptsWithIterableProviders(): void {
-    $provider = $this->createMock(PromptProviderInterface::class);
+    $provider = $this->createStub(PromptProviderInterface::class);
     $provider->method('getPrompts')->willReturn([
       ['name' => 'iterable_prompt'],
     ]);

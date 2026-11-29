@@ -20,6 +20,7 @@ use Drupal\user\RoleInterface;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_users\Service\UserService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_users')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class UserServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -35,15 +36,15 @@ class UserServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->passwordGenerator = $this->createMock(PasswordGeneratorInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->passwordGenerator = $this->createStub(PasswordGeneratorInterface::class);
     $this->passwordGenerator->method('generate')->willReturn('generated_password_123');
 
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
 
     $this->userStorage = $this->createMock(EntityStorageInterface::class);
-    $this->roleStorage = $this->createMock(EntityStorageInterface::class);
+    $this->roleStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->willReturnMap([
@@ -80,7 +81,7 @@ class UserServiceTest extends UnitTestCase {
   public function testCreateUserDuplicateUsername(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $existingUser = $this->createMock(UserInterface::class);
+    $existingUser = $this->createStub(UserInterface::class);
     $this->userStorage->method('loadByProperties')
       ->willReturnMap([
         [['name' => 'existinguser'], [$existingUser]],
@@ -96,7 +97,7 @@ class UserServiceTest extends UnitTestCase {
   public function testCreateUserDuplicateEmail(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $existingUser = $this->createMock(UserInterface::class);
+    $existingUser = $this->createStub(UserInterface::class);
     $this->userStorage->method('loadByProperties')
       ->willReturnCallback(function ($properties) use ($existingUser) {
         if (isset($properties['name'])) {
@@ -175,7 +176,7 @@ class UserServiceTest extends UnitTestCase {
   public function testBlockUserAlreadyBlocked(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $user = $this->createMock(UserInterface::class);
+    $user = $this->createStub(UserInterface::class);
     $user->method('isActive')->willReturn(FALSE);
     $user->method('getAccountName')->willReturn('testuser');
     $user->method('getRoles')->willReturn(['authenticated']);
@@ -204,7 +205,7 @@ class UserServiceTest extends UnitTestCase {
   public function testActivateUserAlreadyActive(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $user = $this->createMock(UserInterface::class);
+    $user = $this->createStub(UserInterface::class);
     $user->method('isActive')->willReturn(TRUE);
     $user->method('getAccountName')->willReturn('testuser');
 
@@ -281,7 +282,7 @@ class UserServiceTest extends UnitTestCase {
   public function testFilterRolesRemovesAdministrator(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $user = $this->createMock(UserInterface::class);
+    $user = $this->createStub(UserInterface::class);
     $user->method('getRoles')->willReturn([]);
     $user->method('getAccountName')->willReturn('testuser');
     $user->method('id')->willReturn(5);

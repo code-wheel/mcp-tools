@@ -60,6 +60,22 @@ final class McpToolsHooks {
   }
 
   /**
+   * Implements hook_modules_uninstalled().
+   *
+   * A ticked module that was uninstalled came back ticked when it was
+   * enabled again, though the settings page says a module enabled later is
+   * not offered until it is ticked (review of beta34, 2026-11-28).
+   */
+  #[Hook('modules_uninstalled')]
+  public function modulesUninstalled(array $modules): void {
+    $config = \Drupal::configFactory()->getEditable('mcp_tools.settings');
+    $chosen = $config->get('access.other_modules');
+    if (!$config->isNew() && is_array($chosen) && array_intersect($chosen, $modules) !== []) {
+      $config->set('access.other_modules', array_values(array_diff($chosen, $modules)))->save();
+    }
+  }
+
+  /**
    * Implements hook_help().
    */
   #[Hook('help')]

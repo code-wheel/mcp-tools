@@ -138,7 +138,7 @@ final class LongSessionFreshnessKernelTest extends KernelTestBase {
    * shows.
    */
   public function testTheContextServiceResetsTheFieldLists(): void {
-    $manager = $this->createMock(EntityFieldManagerInterface::class);
+    $manager = $this->createStub(EntityFieldManagerInterface::class);
     $calls = [];
     $manager->method('useCaches')->willReturnCallback(static function ($use) use (&$calls): void {
       $calls[] = $use;

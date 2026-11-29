@@ -100,7 +100,7 @@ class OAuthSettingsForm extends ConfigFormBase {
     $form['cimd']['enabled'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Take clients that name themselves by a client ID metadata document'),
-      '#description' => $this->t('An app nobody registered here (a hosted AI app, say) names itself by the https address of a document about it, and this site makes its client record from that document. Know what this opens: anyone who can reach the login page can make this site fetch such a document from the hosts below, and a user who allows such an app gives it a token with the scopes below, which Simple OAuth takes on this whole site, not only for MCP Tools.'),
+      '#description' => $this->t('A hosted AI app that no admin added here names itself by the https address of a document about it, and this site makes its client record from that document. Know what this opens: anyone who can reach the login page can make this site fetch such a document from the hosts below, and a user who allows such an app gives it a token with the scopes below, which Simple OAuth takes on this whole site, not only for MCP Tools.'),
       '#default_value' => !empty($cimd['enabled']),
     ];
     $form['cimd']['hosts'] = [

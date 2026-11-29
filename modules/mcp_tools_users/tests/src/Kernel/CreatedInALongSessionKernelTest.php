@@ -53,7 +53,8 @@ final class CreatedInALongSessionKernelTest extends KernelTestBase {
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
     $this->assertGreaterThanOrEqual($began, (int) $this->container->get('datetime.time')->getRequestTime(), 'The call did not start with the request time of now.');
 
-    $made = user_load_by_name('late_arrival');
+    $found = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'late_arrival']);
+    $made = $found ? reset($found) : FALSE;
     $this->assertNotFalse($made);
     $this->assertGreaterThanOrEqual($began, (int) $made->getCreatedTime(), 'The account is dated at the session\'s start.');
     $this->assertGreaterThanOrEqual($began, (int) $made->getChangedTime());

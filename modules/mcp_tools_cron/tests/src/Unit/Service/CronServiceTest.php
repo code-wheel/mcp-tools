@@ -23,18 +23,18 @@ final class CronServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): CronService {
     return new CronService(
-      $overrides['cron'] ?? $this->createMock(CronInterface::class),
-      $overrides['state'] ?? $this->createMock(StateInterface::class),
-      $overrides['config_factory'] ?? $this->createMock(ConfigFactoryInterface::class),
-      $overrides['module_handler'] ?? $this->createMock(ModuleHandlerInterface::class),
-      $overrides['queue_worker_manager'] ?? $this->createMock(QueueWorkerManagerInterface::class),
-      $overrides['queue_factory'] ?? $this->createMock(QueueFactory::class),
+      $overrides['cron'] ?? $this->createStub(CronInterface::class),
+      $overrides['state'] ?? $this->createStub(StateInterface::class),
+      $overrides['config_factory'] ?? $this->createStub(ConfigFactoryInterface::class),
+      $overrides['module_handler'] ?? $this->createStub(ModuleHandlerInterface::class),
+      $overrides['queue_worker_manager'] ?? $this->createStub(QueueWorkerManagerInterface::class),
+      $overrides['queue_factory'] ?? $this->createStub(QueueFactory::class),
       $overrides['account_switcher'] ?? NULL,
     );
   }
 
   public function testGetCronStatusIncludesJobsFromHooksAndQueueWorkers(): void {
-    $state = $this->createMock(StateInterface::class);
+    $state = $this->createStub(StateInterface::class);
     $state->method('get')->willReturnMap([
       ['system.cron_last', 0, 1700000000],
       ['system.cron_key', '', 'cronkey'],
@@ -58,7 +58,7 @@ final class CronServiceTest extends UnitTestCase {
       $callback(static fn() => NULL, 'node');
     });
 
-    $queueWorkerManager = $this->createMock(QueueWorkerManagerInterface::class);
+    $queueWorkerManager = $this->createStub(QueueWorkerManagerInterface::class);
     $queueWorkerManager->method('getDefinitions')->willReturn([
       'foo' => ['provider' => 'system', 'title' => 'Foo', 'cron' => ['time' => 30]],
       'bar' => ['provider' => 'system', 'title' => 'Bar'],
@@ -83,10 +83,10 @@ final class CronServiceTest extends UnitTestCase {
   }
 
   public function testRunCronReturnsSuccessWhenCronRuns(): void {
-    $cron = $this->createMock(CronInterface::class);
+    $cron = $this->createStub(CronInterface::class);
     $cron->method('run')->willReturn(TRUE);
 
-    $state = $this->createMock(StateInterface::class);
+    $state = $this->createStub(StateInterface::class);
     $calls = 0;
     $state->method('get')->willReturnCallback(static function (string $key, mixed $default = NULL) use (&$calls): mixed {
       if ($key !== 'system.cron_last') {
@@ -108,7 +108,7 @@ final class CronServiceTest extends UnitTestCase {
   }
 
   public function testRunQueueReturnsNotFoundForUnknownQueue(): void {
-    $queueWorkerManager = $this->createMock(QueueWorkerManagerInterface::class);
+    $queueWorkerManager = $this->createStub(QueueWorkerManagerInterface::class);
     $queueWorkerManager->method('getDefinitions')->willReturn(['known' => []]);
 
     $service = $this->createService([
@@ -198,9 +198,9 @@ final class CronServiceTest extends UnitTestCase {
    * item claimed, and ten failures answered success with "Processed 0".
    */
   public function testRunQueueAsCronDoes(): void {
-    $manager = $this->createMock(QueueWorkerManagerInterface::class);
+    $manager = $this->createStub(QueueWorkerManagerInterface::class);
     $manager->method('getDefinitions')->willReturn(['foo' => ['title' => 'Foo', 'cron' => ['time' => 5]]]);
-    $worker = $this->createMock(QueueWorkerInterface::class);
+    $worker = $this->createStub(QueueWorkerInterface::class);
     $worker->method('processItem')->willReturnCallback(function ($data): void {
       match ($data) {
         'requeue' => throw new \Drupal\Core\Queue\RequeueException(),
@@ -211,11 +211,11 @@ final class CronServiceTest extends UnitTestCase {
     });
     $manager->method('createInstance')->willReturn($worker);
     $run = function (array $data) use ($manager): array {
-      $queue = $this->createMock(QueueInterface::class);
+      $queue = $this->createStub(QueueInterface::class);
       $items = array_map(fn($d) => (object) ['data' => $d], $data);
       $queue->method('claimItem')->willReturnOnConsecutiveCalls(...[...$items, FALSE]);
       $queue->method('numberOfItems')->willReturn(count($data));
-      $factory = $this->createMock(QueueFactory::class);
+      $factory = $this->createStub(QueueFactory::class);
       $factory->method('get')->willReturn($queue);
       return $this->createService(['queue_worker_manager' => $manager, 'queue_factory' => $factory])->runQueue('foo', 10);
     };

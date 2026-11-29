@@ -27,6 +27,7 @@ use GuzzleHttp\Psr7\Response;
  * @group mcp_tools_remote_media
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(RemoteImageService::class)]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class RemoteImageServiceTest extends UnitTestCase {
 
   /**
@@ -84,21 +85,21 @@ class RemoteImageServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->fileSystem = $this->createMock(FileSystemInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->fileSystem = $this->createStub(FileSystemInterface::class);
     $this->httpClient = $this->getMockBuilder(Client::class)
       ->disableOriginalConstructor()
       ->onlyMethods(['get', 'request', 'send'])
       ->getMock();
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
-    $this->time = $this->createMock(TimeInterface::class);
-    $this->mediaService = $this->createMock(MediaService::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
+    $this->time = $this->createStub(TimeInterface::class);
+    $this->mediaService = $this->createStub(MediaService::class);
 
     $this->time->method('getCurrentTime')->willReturn(1234567890);
 
-    $mediaTypeStorage = $this->createMock(EntityStorageInterface::class);
-    $mediaStorage = $this->createMock(EntityStorageInterface::class);
+    $mediaTypeStorage = $this->createStub(EntityStorageInterface::class);
+    $mediaStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->willReturnMap([

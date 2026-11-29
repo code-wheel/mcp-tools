@@ -380,7 +380,7 @@ class ContentService {
       ];
     }
     // It is saved by the translate tools' service: their permission too, as
-    // for a call of them (found 2026-11-29).
+    // for a call of them (found 2026-11-28).
     if ($translated && !$this->currentUser->hasPermission('mcp_tools use translation')) {
       return [
         'success' => FALSE,

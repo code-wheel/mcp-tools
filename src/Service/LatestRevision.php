@@ -54,7 +54,7 @@ final class LatestRevision {
       // workspace stages: core's lookups are limited to a workspace only
       // inside one. Core's entity repository gives what is live there, and
       // so does this. Taken as the version to edit, a workspace's staged
-      // content went live (found 2026-11-29).
+      // content went live (found 2026-11-28).
       $live = $storage->load($id);
       return $live instanceof TranslatableInterface && $langcode !== NULL && $live->hasTranslation($langcode) ? $live->getTranslation($langcode) : $live;
     }
@@ -163,7 +163,7 @@ final class LatestRevision {
     $state = $type->getState($now);
     // A state with no transition to itself (archived in core's editorial
     // workflow) cannot be kept by anyone, and asking whether it may threw:
-    // every edit of such content failed (found 2026-11-29).
+    // every edit of such content failed (found 2026-11-28).
     if ($type->hasTransitionFromStateToState($now, $now) && $validation->isTransitionValid($workflow, $state, $state, $user, $revision)) {
       return;
     }

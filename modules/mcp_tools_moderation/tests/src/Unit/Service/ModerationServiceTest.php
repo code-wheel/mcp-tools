@@ -22,13 +22,13 @@ final class ModerationServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): ModerationService {
     return new ModerationService(
-      $overrides['entity_type_manager'] ?? $this->createMock(EntityTypeManagerInterface::class),
-      $overrides['moderation_info'] ?? $this->createMock(ModerationInformationInterface::class),
-      $overrides['transition_validation'] ?? $this->createMock(StateTransitionValidationInterface::class),
-      $overrides['current_user'] ?? $this->createMock(AccountProxyInterface::class),
-      $overrides['time'] ?? $this->createMock(TimeInterface::class),
-      $overrides['access_manager'] ?? $this->createMock(AccessManager::class),
-      $overrides['audit_logger'] ?? $this->createMock(AuditLogger::class),
+      $overrides['entity_type_manager'] ?? $this->createStub(EntityTypeManagerInterface::class),
+      $overrides['moderation_info'] ?? $this->createStub(ModerationInformationInterface::class),
+      $overrides['transition_validation'] ?? $this->createStub(StateTransitionValidationInterface::class),
+      $overrides['current_user'] ?? $this->createStub(AccountProxyInterface::class),
+      $overrides['time'] ?? $this->createStub(TimeInterface::class),
+      $overrides['access_manager'] ?? $this->createStub(AccessManager::class),
+      $overrides['audit_logger'] ?? $this->createStub(AuditLogger::class),
     );
   }
 
@@ -71,7 +71,7 @@ final class ModerationServiceTest extends UnitTestCase {
       public function getTypePlugin(): object { return new class() { public function getPluginId(): string { return 'other'; } }; }
     };
 
-    $workflowStorage = $this->createMock(EntityStorageInterface::class);
+    $workflowStorage = $this->createStub(EntityStorageInterface::class);
     $workflowStorage->method('loadMultiple')->willReturn([$moderatedWorkflow, $otherWorkflow]);
 
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
@@ -98,7 +98,7 @@ final class ModerationServiceTest extends UnitTestCase {
   }
 
   public function testGetModerationStateReturnsErrorWhenNotModerated(): void {
-    $entity = $this->createMock(ContentEntityInterface::class);
+    $entity = $this->createStub(ContentEntityInterface::class);
 
     $storage = $this->createMock(EntityStorageInterface::class);
     $storage->method('load')->with(123)->willReturn($entity);
@@ -120,7 +120,7 @@ final class ModerationServiceTest extends UnitTestCase {
   }
 
   public function testSetModerationStateRespectsWriteAccess(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(FALSE);
     $accessManager->method('getWriteAccessDenied')->willReturn(['success' => FALSE, 'code' => 'INSUFFICIENT_SCOPE']);
 
@@ -165,10 +165,10 @@ final class ModerationServiceTest extends UnitTestCase {
     $moderationInfo->method('isModeratedEntity')->with($entity)->willReturn(TRUE);
     $moderationInfo->method('getWorkflowForEntity')->with($entity)->willReturn($workflow);
 
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
-    $transitionValidation = $this->createMock(StateTransitionValidationInterface::class);
+    $transitionValidation = $this->createStub(StateTransitionValidationInterface::class);
     $transitionValidation->method('getValidTransitions')->willReturn([]);
 
     $service = $this->createService([
@@ -207,7 +207,7 @@ final class ModerationServiceTest extends UnitTestCase {
     $moderationInfo->method('isModeratedEntity')->with($entity)->willReturn(TRUE);
     $moderationInfo->method('getWorkflowForEntity')->with($entity)->willReturn($workflow);
 
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $service = $this->createService([

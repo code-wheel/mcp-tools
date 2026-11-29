@@ -18,6 +18,7 @@ use Drupal\Tests\UnitTestCase;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_layout_builder\Service\LayoutBuilderService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_layout_builder')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class LayoutBuilderServiceTest extends UnitTestCase {
 
   private function createDisplay(array $sections, bool $enabled = TRUE): object {
@@ -46,7 +47,7 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
   }
 
   private function createService(object $display, LayoutPluginManagerInterface $layoutPluginManager, BlockManagerInterface $blockManager, UuidInterface $uuid, AccessManager $accessManager, AuditLogger $auditLogger): LayoutBuilderService {
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($display);
 
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
@@ -54,7 +55,7 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
 
     return new LayoutBuilderService(
       $entityTypeManager,
-      $this->createMock(EntityDisplayRepositoryInterface::class),
+      $this->createStub(EntityDisplayRepositoryInterface::class),
       $layoutPluginManager,
       $blockManager,
       $uuid,
@@ -70,11 +71,11 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
 
     $service = $this->createService(
       $this->createDisplay([]),
-      $this->createMock(LayoutPluginManagerInterface::class),
-      $this->createMock(BlockManagerInterface::class),
-      $this->createMock(UuidInterface::class),
+      $this->createStub(LayoutPluginManagerInterface::class),
+      $this->createStub(BlockManagerInterface::class),
+      $this->createStub(UuidInterface::class),
       $accessManager,
-      $this->createMock(AuditLogger::class),
+      $this->createStub(AuditLogger::class),
     );
 
     $result = $service->enableLayoutBuilder('node', 'article');
@@ -93,9 +94,9 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
 
     $service = $this->createService(
       $display,
-      $this->createMock(LayoutPluginManagerInterface::class),
-      $this->createMock(BlockManagerInterface::class),
-      $this->createMock(UuidInterface::class),
+      $this->createStub(LayoutPluginManagerInterface::class),
+      $this->createStub(BlockManagerInterface::class),
+      $this->createStub(UuidInterface::class),
       $accessManager,
       $auditLogger,
     );
@@ -117,10 +118,10 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
     $service = $this->createService(
       $display,
       $layoutPluginManager,
-      $this->createMock(BlockManagerInterface::class),
-      $this->createMock(UuidInterface::class),
+      $this->createStub(BlockManagerInterface::class),
+      $this->createStub(UuidInterface::class),
       $accessManager,
-      $this->createMock(AuditLogger::class),
+      $this->createStub(AuditLogger::class),
     );
 
     $result = $service->addSection('node', 'article', 'layout_onecol', 0);
@@ -140,10 +141,10 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
     $service = $this->createService(
       $display,
       $layoutPluginManager,
-      $this->createMock(BlockManagerInterface::class),
-      $this->createMock(UuidInterface::class),
+      $this->createStub(BlockManagerInterface::class),
+      $this->createStub(UuidInterface::class),
       $accessManager,
-      $this->createMock(AuditLogger::class),
+      $this->createStub(AuditLogger::class),
     );
 
     $added = $service->addSection('node', 'article', 'layout_onecol', 1);
@@ -171,7 +172,7 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
     $blockManager = $this->createMock(BlockManagerInterface::class);
     $blockManager->method('hasDefinition')->with('system_powered_by_block')->willReturn(TRUE);
     // A block manager makes the plugin, as Drupal's does.
-    $plugin = $this->createMock(\Drupal\Core\Block\BlockPluginInterface::class);
+    $plugin = $this->createStub(\Drupal\Core\Block\BlockPluginInterface::class);
     $plugin->method('getConfiguration')->willReturn(['id' => 'system_powered_by_block', 'label' => 'Powered by', 'provider' => 'system']);
     $blockManager->method('createInstance')->willReturn($plugin);
 
@@ -187,7 +188,7 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
       $blockManager,
       $uuid,
       $accessManager,
-      $this->createMock(AuditLogger::class),
+      $this->createStub(AuditLogger::class),
     );
 
     $added = $service->addBlock('node', 'article', 0, 'content', 'system_powered_by_block');
@@ -221,10 +222,10 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
     $service = $this->createService(
       $display,
       $layoutPluginManager,
-      $this->createMock(BlockManagerInterface::class),
-      $this->createMock(UuidInterface::class),
-      $this->createMock(AccessManager::class),
-      $this->createMock(AuditLogger::class),
+      $this->createStub(BlockManagerInterface::class),
+      $this->createStub(UuidInterface::class),
+      $this->createStub(AccessManager::class),
+      $this->createStub(AuditLogger::class),
     );
 
     $result = $service->listLayoutPlugins();

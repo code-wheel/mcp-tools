@@ -86,7 +86,7 @@ class BatchProgressNotificationKernelTest extends KernelTestBase {
       $this->container->get('mcp_tools.client_bridge'),
     );
 
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $session->method('get')->willReturnCallback(
       static fn(string $key, mixed $default = NULL) => match ($key) {
         Protocol::SESSION_ACTIVE_REQUEST_META => ['progressToken' => 'tok-1'],

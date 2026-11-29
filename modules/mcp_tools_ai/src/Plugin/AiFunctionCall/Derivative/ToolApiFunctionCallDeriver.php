@@ -9,6 +9,7 @@ use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Discovery\ContainerDeriverInterface;
+use Drupal\mcp_tools\Service\OtherModules;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolOperation;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -65,6 +66,11 @@ final class ToolApiFunctionCallDeriver extends DeriverBase implements ContainerD
       try {
         $operation = $tool_definition->getOperation() ?? ToolOperation::Transform;
         if (!in_array($operation->value, $exposed, TRUE)) {
+          continue;
+        }
+        // The other modules the site chose on the MCP Tools settings page,
+        // as on every other way in.
+        if (!OtherModules::offered($tool_definition, TRUE)) {
           continue;
         }
 

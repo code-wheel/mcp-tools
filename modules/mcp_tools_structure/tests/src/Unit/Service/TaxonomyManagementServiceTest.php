@@ -21,6 +21,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_structure\Service\TaxonomyManagementService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class TaxonomyManagementServiceTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -31,10 +32,10 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createMock(AuditLogger::class);
 
-    $time = $this->createMock(TimeInterface::class);
+    $time = $this->createStub(TimeInterface::class);
     $time->method('getCurrentTime')->willReturn(time());
 
     $this->service = new TaxonomyManagementService(
@@ -65,21 +66,21 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
   }
 
   public function testListVocabulariesWithResults(): void {
-    $vocabulary = $this->createMock(VocabularyInterface::class);
+    $vocabulary = $this->createStub(VocabularyInterface::class);
     $vocabulary->method('id')->willReturn('tags');
     $vocabulary->method('label')->willReturn('Tags');
     $vocabulary->method('getDescription')->willReturn('Free tagging vocabulary.');
 
-    $vocabStorage = $this->createMock(EntityStorageInterface::class);
+    $vocabStorage = $this->createStub(EntityStorageInterface::class);
     $vocabStorage->method('loadMultiple')->willReturn(['tags' => $vocabulary]);
 
-    $termQuery = $this->createMock(QueryInterface::class);
+    $termQuery = $this->createStub(QueryInterface::class);
     $termQuery->method('accessCheck')->willReturnSelf();
     $termQuery->method('condition')->willReturnSelf();
     $termQuery->method('count')->willReturnSelf();
     $termQuery->method('execute')->willReturn(5);
 
-    $termStorage = $this->createMock(EntityStorageInterface::class);
+    $termStorage = $this->createStub(EntityStorageInterface::class);
     $termStorage->method('getQuery')->willReturn($termQuery);
 
     $this->entityTypeManager->method('getStorage')
@@ -87,7 +88,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
         return match ($type) {
           'taxonomy_vocabulary' => $vocabStorage,
           'taxonomy_term' => $termStorage,
-          default => $this->createMock(EntityStorageInterface::class),
+          default => $this->createStub(EntityStorageInterface::class),
         };
       });
 
@@ -115,12 +116,12 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
   }
 
   public function testGetVocabularyReturnsDetails(): void {
-    $vocabulary = $this->createMock(VocabularyInterface::class);
+    $vocabulary = $this->createStub(VocabularyInterface::class);
     $vocabulary->method('id')->willReturn('tags');
     $vocabulary->method('label')->willReturn('Tags');
     $vocabulary->method('getDescription')->willReturn('Free tagging.');
 
-    $term = $this->createMock(TermInterface::class);
+    $term = $this->createStub(TermInterface::class);
     $term->method('id')->willReturn(1);
     $term->method('getName')->willReturn('Drupal');
     $term->method('getDescription')->willReturn('');
@@ -129,7 +130,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
     $vocabStorage = $this->createMock(EntityStorageInterface::class);
     $vocabStorage->method('load')->with('tags')->willReturn($vocabulary);
 
-    $termQuery = $this->createMock(QueryInterface::class);
+    $termQuery = $this->createStub(QueryInterface::class);
     $termQuery->method('accessCheck')->willReturnSelf();
     $termQuery->method('condition')->willReturnSelf();
     $termQuery->method('sort')->willReturnSelf();
@@ -137,7 +138,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
     $termQuery->method('count')->willReturnSelf();
     $termQuery->method('execute')->willReturnOnConsecutiveCalls([1], 1);
 
-    $termStorage = $this->createMock(TermStorageInterface::class);
+    $termStorage = $this->createStub(TermStorageInterface::class);
     $termStorage->method('getQuery')->willReturn($termQuery);
     $termStorage->method('loadMultiple')->willReturn([1 => $term]);
     $termStorage->method('loadParents')->willReturn([]);
@@ -147,7 +148,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
         return match ($type) {
           'taxonomy_vocabulary' => $vocabStorage,
           'taxonomy_term' => $termStorage,
-          default => $this->createMock(EntityStorageInterface::class),
+          default => $this->createStub(EntityStorageInterface::class),
         };
       });
 
@@ -194,7 +195,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
   public function testCreateVocabularyAlreadyExists(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $existing = $this->createMock(VocabularyInterface::class);
+    $existing = $this->createStub(VocabularyInterface::class);
     $vocabStorage = $this->createMock(EntityStorageInterface::class);
     $vocabStorage->method('load')->with('tags')->willReturn($existing);
 
@@ -211,7 +212,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
   public function testCreateVocabularySuccess(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $vocabulary = $this->createMock(VocabularyInterface::class);
+    $vocabulary = $this->createStub(VocabularyInterface::class);
 
     $vocabStorage = $this->createMock(EntityStorageInterface::class);
     $vocabStorage->method('load')->with('tags')->willReturn(NULL);
@@ -267,16 +268,16 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
   public function testCreateTermDuplicate(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $vocabulary = $this->createMock(VocabularyInterface::class);
-    $vocabStorage = $this->createMock(EntityStorageInterface::class);
+    $vocabulary = $this->createStub(VocabularyInterface::class);
+    $vocabStorage = $this->createStub(EntityStorageInterface::class);
     $vocabStorage->method('load')->willReturn($vocabulary);
 
-    $termQuery = $this->createMock(QueryInterface::class);
+    $termQuery = $this->createStub(QueryInterface::class);
     $termQuery->method('accessCheck')->willReturnSelf();
     $termQuery->method('condition')->willReturnSelf();
     $termQuery->method('execute')->willReturn([5]);
 
-    $termStorage = $this->createMock(EntityStorageInterface::class);
+    $termStorage = $this->createStub(EntityStorageInterface::class);
     $termStorage->method('getQuery')->willReturn($termQuery);
 
     $this->entityTypeManager->method('getStorage')
@@ -284,7 +285,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
         return match ($type) {
           'taxonomy_vocabulary' => $vocabStorage,
           'taxonomy_term' => $termStorage,
-          default => $this->createMock(EntityStorageInterface::class),
+          default => $this->createStub(EntityStorageInterface::class),
         };
       });
 
@@ -298,19 +299,19 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
   public function testCreateTermSuccess(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $vocabulary = $this->createMock(VocabularyInterface::class);
-    $vocabStorage = $this->createMock(EntityStorageInterface::class);
+    $vocabulary = $this->createStub(VocabularyInterface::class);
+    $vocabStorage = $this->createStub(EntityStorageInterface::class);
     $vocabStorage->method('load')->willReturn($vocabulary);
 
-    $term = $this->createMock(TermInterface::class);
+    $term = $this->createStub(TermInterface::class);
     $term->method('id')->willReturn(10);
 
-    $termQuery = $this->createMock(QueryInterface::class);
+    $termQuery = $this->createStub(QueryInterface::class);
     $termQuery->method('accessCheck')->willReturnSelf();
     $termQuery->method('condition')->willReturnSelf();
     $termQuery->method('execute')->willReturn([]);
 
-    $termStorage = $this->createMock(EntityStorageInterface::class);
+    $termStorage = $this->createStub(EntityStorageInterface::class);
     $termStorage->method('getQuery')->willReturn($termQuery);
     $termStorage->method('create')->willReturn($term);
 
@@ -319,7 +320,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
         return match ($type) {
           'taxonomy_vocabulary' => $vocabStorage,
           'taxonomy_term' => $termStorage,
-          default => $this->createMock(EntityStorageInterface::class),
+          default => $this->createStub(EntityStorageInterface::class),
         };
       });
 
@@ -357,19 +358,19 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
   public function testCreateTermsBulkCreation(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $vocabulary = $this->createMock(VocabularyInterface::class);
-    $vocabStorage = $this->createMock(EntityStorageInterface::class);
+    $vocabulary = $this->createStub(VocabularyInterface::class);
+    $vocabStorage = $this->createStub(EntityStorageInterface::class);
     $vocabStorage->method('load')->willReturn($vocabulary);
 
-    $term = $this->createMock(TermInterface::class);
+    $term = $this->createStub(TermInterface::class);
     $term->method('id')->willReturn(1);
 
-    $termQuery = $this->createMock(QueryInterface::class);
+    $termQuery = $this->createStub(QueryInterface::class);
     $termQuery->method('accessCheck')->willReturnSelf();
     $termQuery->method('condition')->willReturnSelf();
     $termQuery->method('execute')->willReturn([]);
 
-    $termStorage = $this->createMock(EntityStorageInterface::class);
+    $termStorage = $this->createStub(EntityStorageInterface::class);
     $termStorage->method('getQuery')->willReturn($termQuery);
     $termStorage->method('create')->willReturn($term);
 
@@ -378,7 +379,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
         return match ($type) {
           'taxonomy_vocabulary' => $vocabStorage,
           'taxonomy_term' => $termStorage,
-          default => $this->createMock(EntityStorageInterface::class),
+          default => $this->createStub(EntityStorageInterface::class),
         };
       });
 

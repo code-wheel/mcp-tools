@@ -19,6 +19,7 @@ use Drupal\Tests\UnitTestCase;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\FileSystemService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class FileSystemServiceTest extends UnitTestCase {
 
   private FileSystemInterface $fileSystem;
@@ -29,10 +30,10 @@ final class FileSystemServiceTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->fileSystem = $this->createMock(FileSystemInterface::class);
-    $this->streamWrapperManager = $this->createMock(StreamWrapperManagerInterface::class);
+    $this->fileSystem = $this->createStub(FileSystemInterface::class);
+    $this->streamWrapperManager = $this->createStub(StreamWrapperManagerInterface::class);
     $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->database = $this->createMock(Connection::class);
+    $this->database = $this->createStub(Connection::class);
 
     $this->service = new FileSystemService(
       $this->streamWrapperManager,
@@ -43,9 +44,9 @@ final class FileSystemServiceTest extends UnitTestCase {
 
   public function testDirectorySizeAndByteFormatting(): void {
     $service = new class(
-      $this->createMock(StreamWrapperManagerInterface::class),
-      $this->createMock(EntityTypeManagerInterface::class),
-      $this->createMock(Connection::class),
+      $this->createStub(StreamWrapperManagerInterface::class),
+      $this->createStub(EntityTypeManagerInterface::class),
+      $this->createStub(Connection::class),
     ) extends FileSystemService {
 
       public function directorySize(string $path): int {
@@ -107,7 +108,7 @@ final class FileSystemServiceTest extends UnitTestCase {
   }
 
   public function testGetFileSystemStatusChecksDirectories(): void {
-    $wrapper = $this->createMock(StreamWrapperInterface::class);
+    $wrapper = $this->createStub(StreamWrapperInterface::class);
     $wrapper->method('realpath')->willReturn('/tmp/test_public');
 
     $this->streamWrapperManager->method('getViaScheme')
@@ -125,19 +126,19 @@ final class FileSystemServiceTest extends UnitTestCase {
 
   public function testGetFilesSummaryReturnsStructuredResult(): void {
     // Count query returns int.
-    $countQuery = $this->createMock(QueryInterface::class);
+    $countQuery = $this->createStub(QueryInterface::class);
     $countQuery->method('accessCheck')->willReturnSelf();
     $countQuery->method('count')->willReturnSelf();
     $countQuery->method('execute')->willReturn(0);
 
     // IDs query returns array.
-    $idsQuery = $this->createMock(QueryInterface::class);
+    $idsQuery = $this->createStub(QueryInterface::class);
     $idsQuery->method('accessCheck')->willReturnSelf();
     $idsQuery->method('sort')->willReturnSelf();
     $idsQuery->method('range')->willReturnSelf();
     $idsQuery->method('execute')->willReturn([]);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('getQuery')->willReturnOnConsecutiveCalls($countQuery, $idsQuery);
     $storage->method('loadMultiple')->willReturn([]);
 
@@ -155,7 +156,7 @@ final class FileSystemServiceTest extends UnitTestCase {
   }
 
   public function testGetFilesSummaryListsFiles(): void {
-    $file = $this->createMock(FileInterface::class);
+    $file = $this->createStub(FileInterface::class);
     $file->method('id')->willReturn(1);
     $file->method('getFilename')->willReturn('test.jpg');
     $file->method('getFileUri')->willReturn('public://test.jpg');
@@ -164,14 +165,14 @@ final class FileSystemServiceTest extends UnitTestCase {
     $file->method('isPermanent')->willReturn(TRUE);
     $file->method('getCreatedTime')->willReturn(1704067200);
 
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('count')->willReturnSelf();
     $query->method('sort')->willReturnSelf();
     $query->method('range')->willReturnSelf();
     $query->method('execute')->willReturnOnConsecutiveCalls(1, [1]);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('getQuery')->willReturn($query);
     $storage->method('loadMultiple')->willReturn([1 => $file]);
 
@@ -190,18 +191,18 @@ final class FileSystemServiceTest extends UnitTestCase {
   }
 
   public function testFindOrphanedFilesReturnsEmptyWhenNoneFound(): void {
-    $select = $this->createMock(SelectInterface::class);
+    $select = $this->createStub(SelectInterface::class);
     $select->method('leftJoin')->willReturnSelf();
     $select->method('fields')->willReturnSelf();
     $select->method('isNull')->willReturnSelf();
     $select->method('condition')->willReturnSelf();
     $select->method('range')->willReturnSelf();
 
-    $statement = $this->createMock(StatementInterface::class);
+    $statement = $this->createStub(StatementInterface::class);
     $statement->method('fetchCol')->willReturn([]);
     $select->method('execute')->willReturn($statement);
-    $count = $this->createMock(SelectInterface::class);
-    $counted = $this->createMock(StatementInterface::class);
+    $count = $this->createStub(SelectInterface::class);
+    $counted = $this->createStub(StatementInterface::class);
     $counted->method('fetchField')->willReturn('0');
     $count->method('execute')->willReturn($counted);
     $select->method('countQuery')->willReturn($count);
@@ -216,40 +217,40 @@ final class FileSystemServiceTest extends UnitTestCase {
   }
 
   public function testFindOrphanedFilesReturnsOrphanedFiles(): void {
-    $select = $this->createMock(SelectInterface::class);
+    $select = $this->createStub(SelectInterface::class);
     $select->method('leftJoin')->willReturnSelf();
     $select->method('fields')->willReturnSelf();
     $select->method('isNull')->willReturnSelf();
     $select->method('condition')->willReturnSelf();
     $select->method('range')->willReturnSelf();
 
-    $statement = $this->createMock(StatementInterface::class);
+    $statement = $this->createStub(StatementInterface::class);
     $statement->method('fetchCol')->willReturn([1, 2]);
     $select->method('execute')->willReturn($statement);
     // Five on the site, two shown: the total is all of them.
-    $count = $this->createMock(SelectInterface::class);
-    $counted = $this->createMock(StatementInterface::class);
+    $count = $this->createStub(SelectInterface::class);
+    $counted = $this->createStub(StatementInterface::class);
     $counted->method('fetchField')->willReturn('5');
     $count->method('execute')->willReturn($counted);
     $select->method('countQuery')->willReturn($count);
 
     $this->database->method('select')->willReturn($select);
 
-    $file1 = $this->createMock(FileInterface::class);
+    $file1 = $this->createStub(FileInterface::class);
     $file1->method('id')->willReturn(1);
     $file1->method('getFilename')->willReturn('orphan1.txt');
     $file1->method('getFileUri')->willReturn('public://orphan1.txt');
     $file1->method('getSize')->willReturn(100);
     $file1->method('getCreatedTime')->willReturn(1704067200);
 
-    $file2 = $this->createMock(FileInterface::class);
+    $file2 = $this->createStub(FileInterface::class);
     $file2->method('id')->willReturn(2);
     $file2->method('getFilename')->willReturn('orphan2.txt');
     $file2->method('getFileUri')->willReturn('public://orphan2.txt');
     $file2->method('getSize')->willReturn(200);
     $file2->method('getCreatedTime')->willReturn(1704067200);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('loadMultiple')->willReturn([1 => $file1, 2 => $file2]);
 
     $this->entityTypeManager->method('getStorage')

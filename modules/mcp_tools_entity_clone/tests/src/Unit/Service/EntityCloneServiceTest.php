@@ -21,6 +21,7 @@ use Drupal\Tests\UnitTestCase;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_entity_clone\Service\EntityCloneService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_entity_clone')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class EntityCloneServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -33,8 +34,8 @@ final class EntityCloneServiceTest extends UnitTestCase {
     parent::setUp();
     $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
     $this->entityFieldManager = $this->createMock(EntityFieldManagerInterface::class);
-    $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
+    $this->configFactory = $this->createStub(ConfigFactoryInterface::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createMock(AuditLogger::class);
 
     // Default: allow writes.
@@ -82,7 +83,7 @@ final class EntityCloneServiceTest extends UnitTestCase {
   }
 
   public function testCloneEntityRequiresWriteAccess(): void {
-    $this->accessManager = $this->createMock(AccessManager::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
     $this->accessManager->method('canWrite')->willReturn(FALSE);
     $this->accessManager->method('getWriteAccessDenied')->willReturn([
       'success' => FALSE,
@@ -127,7 +128,7 @@ final class EntityCloneServiceTest extends UnitTestCase {
     $sourceEntity->method('createDuplicate')->willReturn($clonedEntity);
     $clonedEntity->method('set')->willReturnSelf();
     $clonedEntity->expects($this->once())->method('save');
-    $clonedEntity->method('get')->willReturn($this->createMock(FieldItemListInterface::class));
+    $clonedEntity->method('get')->willReturn($this->createStub(FieldItemListInterface::class));
 
     $storage = $this->createMock(EntityStorageInterface::class);
     $storage->method('load')->with('1')->willReturn($sourceEntity);
@@ -163,7 +164,7 @@ final class EntityCloneServiceTest extends UnitTestCase {
       return $clonedEntity;
     });
     $clonedEntity->method('save')->willReturn(1);
-    $clonedEntity->method('get')->willReturn($this->createMock(FieldItemListInterface::class));
+    $clonedEntity->method('get')->willReturn($this->createStub(FieldItemListInterface::class));
 
     $storage = $this->createMock(EntityStorageInterface::class);
     $storage->method('load')->with('1')->willReturn($sourceEntity);
@@ -197,7 +198,7 @@ final class EntityCloneServiceTest extends UnitTestCase {
       return $clonedEntity;
     });
     $clonedEntity->method('save')->willReturn(1);
-    $clonedEntity->method('get')->willReturn($this->createMock(FieldItemListInterface::class));
+    $clonedEntity->method('get')->willReturn($this->createStub(FieldItemListInterface::class));
 
     $storage = $this->createMock(EntityStorageInterface::class);
     $storage->method('load')->with('1')->willReturn($sourceEntity);
@@ -236,7 +237,7 @@ final class EntityCloneServiceTest extends UnitTestCase {
   }
 
   public function testCloneWithReferencesRequiresWriteAccess(): void {
-    $this->accessManager = $this->createMock(AccessManager::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
     $this->accessManager->method('canWrite')->willReturn(FALSE);
     $this->accessManager->method('getWriteAccessDenied')->willReturn([
       'success' => FALSE,
@@ -258,11 +259,11 @@ final class EntityCloneServiceTest extends UnitTestCase {
   }
 
   public function testGetCloneableTypesReturnsAvailableTypes(): void {
-    $nodeType = $this->createMock(EntityTypeInterface::class);
+    $nodeType = $this->createStub(EntityTypeInterface::class);
     $nodeType->method('getLabel')->willReturn('Content');
     $nodeType->method('getBundleEntityType')->willReturn('node_type');
 
-    $mediaType = $this->createMock(EntityTypeInterface::class);
+    $mediaType = $this->createStub(EntityTypeInterface::class);
     $mediaType->method('getLabel')->willReturn('Media');
     $mediaType->method('getBundleEntityType')->willReturn('media_type');
 
@@ -276,7 +277,7 @@ final class EntityCloneServiceTest extends UnitTestCase {
       });
 
     // Mock bundle storage.
-    $bundleStorage = $this->createMock(EntityStorageInterface::class);
+    $bundleStorage = $this->createStub(EntityStorageInterface::class);
     $bundleStorage->method('loadMultiple')->willReturn([]);
 
     $this->entityTypeManager->method('getStorage')
@@ -291,12 +292,12 @@ final class EntityCloneServiceTest extends UnitTestCase {
   }
 
   public function testGetCloneSettingsReturnsFieldInfo(): void {
-    $config = $this->createMock(ImmutableConfig::class);
+    $config = $this->createStub(ImmutableConfig::class);
     $config->method('get')->willReturn(NULL);
 
     $this->configFactory->method('get')->willReturn($config);
 
-    $fieldStorage = $this->createMock(FieldStorageDefinitionInterface::class);
+    $fieldStorage = $this->createStub(FieldStorageDefinitionInterface::class);
     $fieldStorage->method('getCardinality')->willReturn(-1);
 
     $refField = $this->createMock(FieldDefinitionInterface::class);
@@ -330,11 +331,11 @@ final class EntityCloneServiceTest extends UnitTestCase {
   }
 
   public function testGetCloneSettingsFiltersNonFieldPrefix(): void {
-    $config = $this->createMock(ImmutableConfig::class);
+    $config = $this->createStub(ImmutableConfig::class);
     $config->method('get')->willReturn(NULL);
     $this->configFactory->method('get')->willReturn($config);
 
-    $baseField = $this->createMock(FieldDefinitionInterface::class);
+    $baseField = $this->createStub(FieldDefinitionInterface::class);
     $baseField->method('getType')->willReturn('entity_reference');
 
     $this->entityFieldManager->method('getFieldDefinitions')
@@ -356,7 +357,7 @@ final class EntityCloneServiceTest extends UnitTestCase {
     $expected = ['node', 'media', 'paragraph', 'taxonomy_term', 'block_content', 'menu_link_content'];
 
     // Create a storage that returns NULL for all loads (entity not found).
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
 
     // Configure entityTypeManager to return the same storage for any entity type.

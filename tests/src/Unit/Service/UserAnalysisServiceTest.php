@@ -18,7 +18,7 @@ use Drupal\user\UserInterface;
 final class UserAnalysisServiceTest extends UnitTestCase {
 
   public function testGetPermissionsGroupsByProvider(): void {
-    $permissionHandler = $this->createMock(PermissionHandlerInterface::class);
+    $permissionHandler = $this->createStub(PermissionHandlerInterface::class);
     $permissionHandler->method('getPermissions')->willReturn([
       'foo permission' => ['provider' => 'foo', 'title' => 'Foo'],
       'bar permission' => ['provider' => 'bar', 'title' => 'Bar', 'restrict access' => TRUE],
@@ -26,7 +26,7 @@ final class UserAnalysisServiceTest extends UnitTestCase {
     ]);
 
     $service = new UserAnalysisService(
-      $this->createMock(EntityTypeManagerInterface::class),
+      $this->createStub(EntityTypeManagerInterface::class),
       $permissionHandler,
     );
 
@@ -47,13 +47,13 @@ final class UserAnalysisServiceTest extends UnitTestCase {
    * neither, the whole list, as before.
    */
   public function testPermissionsArePlainAndCanBeAskedForBySlice(): void {
-    $permissionHandler = $this->createMock(PermissionHandlerInterface::class);
+    $permissionHandler = $this->createStub(PermissionHandlerInterface::class);
     $permissionHandler->method('getPermissions')->willReturn([
       'create article content' => ['provider' => 'node', 'title' => '<em class="placeholder">Article</em>: Create new content'],
       'administer nodes' => ['provider' => 'node', 'title' => 'Administer content', 'description' => 'Promote, change ownership, edit revisions, and perform other tasks across all content types.', 'restrict access' => TRUE],
       'administer blocks' => ['provider' => 'block', 'title' => 'Administer blocks'],
     ]);
-    $service = new UserAnalysisService($this->createMock(EntityTypeManagerInterface::class), $permissionHandler);
+    $service = new UserAnalysisService($this->createStub(EntityTypeManagerInterface::class), $permissionHandler);
 
     $all = $service->getPermissions();
     $this->assertSame(['name' => 'create article content', 'title' => 'Article: Create new content'], $all['by_provider']['node'][0]);
@@ -77,19 +77,19 @@ final class UserAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testAnalyzePermissionIncludesAdminRoles(): void {
-    $admin = $this->createMock(RoleInterface::class);
+    $admin = $this->createStub(RoleInterface::class);
     $admin->method('id')->willReturn('administrator');
     $admin->method('label')->willReturn('Administrator');
     $admin->method('isAdmin')->willReturn(TRUE);
     $admin->method('hasPermission')->willReturn(FALSE);
 
-    $editor = $this->createMock(RoleInterface::class);
+    $editor = $this->createStub(RoleInterface::class);
     $editor->method('id')->willReturn('editor');
     $editor->method('label')->willReturn('Editor');
     $editor->method('isAdmin')->willReturn(FALSE);
     $editor->method('hasPermission')->willReturnCallback(static fn(string $perm): bool => $perm === 'access content');
 
-    $roleStorage = $this->createMock(EntityStorageInterface::class);
+    $roleStorage = $this->createStub(EntityStorageInterface::class);
     $roleStorage->method('loadMultiple')->willReturn([$admin, $editor]);
 
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
@@ -97,7 +97,7 @@ final class UserAnalysisServiceTest extends UnitTestCase {
 
     $service = new UserAnalysisService(
       $entityTypeManager,
-      $this->createMock(PermissionHandlerInterface::class),
+      $this->createStub(PermissionHandlerInterface::class),
     );
 
     $result = $service->analyzePermission('access content');
@@ -108,19 +108,19 @@ final class UserAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testGetUsersReturnsCountsAndUserList(): void {
-    $totalQuery = $this->createMock(QueryInterface::class);
+    $totalQuery = $this->createStub(QueryInterface::class);
     $totalQuery->method('accessCheck')->willReturnSelf();
     $totalQuery->method('condition')->willReturnSelf();
     $totalQuery->method('count')->willReturnSelf();
     $totalQuery->method('execute')->willReturn(10);
 
-    $activeQuery = $this->createMock(QueryInterface::class);
+    $activeQuery = $this->createStub(QueryInterface::class);
     $activeQuery->method('accessCheck')->willReturnSelf();
     $activeQuery->method('condition')->willReturnSelf();
     $activeQuery->method('count')->willReturnSelf();
     $activeQuery->method('execute')->willReturn(7);
 
-    $listQuery = $this->createMock(QueryInterface::class);
+    $listQuery = $this->createStub(QueryInterface::class);
     $listQuery->method('accessCheck')->willReturnSelf();
     $listQuery->method('condition')->willReturnSelf();
     $listQuery->method('sort')->willReturnSelf();
@@ -130,7 +130,7 @@ final class UserAnalysisServiceTest extends UnitTestCase {
     $userStorage = $this->createMock(EntityStorageInterface::class);
     $userStorage->method('getQuery')->willReturnOnConsecutiveCalls($totalQuery, $activeQuery, $listQuery);
 
-    $user1 = $this->createMock(UserInterface::class);
+    $user1 = $this->createStub(UserInterface::class);
     $user1->method('id')->willReturn(2);
     $user1->method('getAccountName')->willReturn('alice');
     $user1->method('getEmail')->willReturn('alice@example.com');
@@ -139,7 +139,7 @@ final class UserAnalysisServiceTest extends UnitTestCase {
     $user1->method('getCreatedTime')->willReturn(1700000000);
     $user1->method('getLastAccessedTime')->willReturn(0);
 
-    $user2 = $this->createMock(UserInterface::class);
+    $user2 = $this->createStub(UserInterface::class);
     $user2->method('id')->willReturn(3);
     $user2->method('getAccountName')->willReturn('bob');
     $user2->method('getEmail')->willReturn('bob@example.com');
@@ -155,7 +155,7 @@ final class UserAnalysisServiceTest extends UnitTestCase {
 
     $service = new UserAnalysisService(
       $entityTypeManager,
-      $this->createMock(PermissionHandlerInterface::class),
+      $this->createStub(PermissionHandlerInterface::class),
     );
 
     $result = $service->getUsers(50, NULL);

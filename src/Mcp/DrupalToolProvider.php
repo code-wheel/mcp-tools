@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools\Mcp;
 
 use CodeWheel\McpToolGateway\ExecutionContext;
-use Drupal\mcp_tools\Service\AccessManager;
 use CodeWheel\McpToolGateway\ToolExecutionException;
 use CodeWheel\McpToolGateway\ToolInfo;
 use CodeWheel\McpToolGateway\ToolNotFoundException;
@@ -15,6 +14,8 @@ use Drupal\Component\Plugin\Exception\PluginException;
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_tools\Policy\ToolRefusal;
+use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\OtherModules;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\Invoker;
@@ -166,11 +167,8 @@ class DrupalToolProvider implements ToolProviderInterface {
    * Determine whether a tool definition should be exposed.
    */
   private function isToolAllowed(ToolDefinition $definition): bool {
-    if (!$this->includeAllTools) {
-      $provider = $definition->getProvider() ?? '';
-      if (!is_string($provider) || !str_starts_with($provider, $this->allowedProviderPrefix)) {
-        return FALSE;
-      }
+    if (!OtherModules::offered($definition, $this->includeAllTools, $this->allowedProviderPrefix)) {
+      return FALSE;
     }
 
     // What the session may not call is not offered for discovery either.

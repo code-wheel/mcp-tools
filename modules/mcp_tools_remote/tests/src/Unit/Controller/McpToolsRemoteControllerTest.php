@@ -31,6 +31,7 @@ use Symfony\Component\HttpFoundation\Request;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_remote\Controller\McpToolsRemoteController::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class McpToolsRemoteControllerTest extends UnitTestCase {
 
   private ConfigFactoryInterface $configFactory;
@@ -54,24 +55,24 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
 
     $this->apiKeyManager = $this->createMock(ApiKeyManager::class);
     $this->accessManager = $this->createMock(AccessManager::class);
-    $this->toolManager = $this->createMock(PluginManagerInterface::class);
+    $this->toolManager = $this->createStub(PluginManagerInterface::class);
     $this->toolManager->method('getDefinitions')->willReturn([]);
-    $this->resourceRegistry = $this->createMock(ResourceRegistry::class);
-    $this->promptRegistry = $this->createMock(PromptRegistry::class);
+    $this->resourceRegistry = $this->createStub(ResourceRegistry::class);
+    $this->promptRegistry = $this->createStub(PromptRegistry::class);
     $this->serverConfigRepository = $this->createMock(ServerConfigRepository::class);
-    $this->toolErrorHandler = $this->createMock(ToolErrorHandlerInterface::class);
+    $this->toolErrorHandler = $this->createStub(ToolErrorHandlerInterface::class);
     $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
     $this->accountSwitcher = $this->createMock(AccountSwitcherInterface::class);
-    $this->eventDispatcher = $this->createMock(EventDispatcherInterface::class);
-    $this->logger = $this->createMock(LoggerInterface::class);
+    $this->eventDispatcher = $this->createStub(EventDispatcherInterface::class);
+    $this->logger = $this->createStub(LoggerInterface::class);
 
     // Set up container with services and parameters for Drupal:: static calls.
-    $loggerFactory = $this->createMock(LoggerChannelFactoryInterface::class);
+    $loggerFactory = $this->createStub(LoggerChannelFactoryInterface::class);
     $loggerFactory->method('get')->willReturn($this->logger);
     $container = new ContainerBuilder();
     $container->set('logger.factory', $loggerFactory);
     $container->set('string_translation', $this->getStringTranslationStub());
-    $container->set('cache.default', $this->createMock(\Drupal\Core\Cache\CacheBackendInterface::class));
+    $container->set('cache.default', $this->createStub(\Drupal\Core\Cache\CacheBackendInterface::class));
     $container->setParameter('app.root', '/tmp');
     \Drupal::setContainer($container);
   }
@@ -133,7 +134,7 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
       fn(string $name) => match ($name) {
         'mcp_tools_remote.settings' => $remoteConfig,
         'mcp_tools.settings' => $mainConfig,
-        default => $this->createMock(ImmutableConfig::class),
+        default => $this->createStub(ImmutableConfig::class),
       }
     );
     return $configFactory;
@@ -488,7 +489,7 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
     $request = Request::create('/_mcp_tools', 'POST', [], [], [], [
       'HTTP_HOST' => 'example.com',
     ]);
-    // A page on another port of the host is another site (2026-11-29).
+    // A page on another port of the host is another site (2026-11-28).
     $request->headers->set('Origin', 'https://example.com:8443');
     $request->headers->set('Accept', 'application/json, text/event-stream');
 
@@ -552,7 +553,7 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
       'scopes' => ['read'],
     ]);
 
-    $user = $this->createMock(UserInterface::class);
+    $user = $this->createStub(UserInterface::class);
     $user->method('isActive')->willReturn(TRUE);
     $userStorage = $this->createMock(EntityStorageInterface::class);
     $userStorage->method('load')->with(5)->willReturn($user);
@@ -584,7 +585,7 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
       'scopes' => ['read', 'write'],
     ]);
 
-    $user = $this->createMock(UserInterface::class);
+    $user = $this->createStub(UserInterface::class);
     $user->method('isActive')->willReturn(TRUE);
     $userStorage = $this->createMock(EntityStorageInterface::class);
     $userStorage->method('load')->with(5)->willReturn($user);
@@ -614,7 +615,7 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
       'scopes' => ['read', 'write'],
     ]);
 
-    $user = $this->createMock(UserInterface::class);
+    $user = $this->createStub(UserInterface::class);
     $user->method('isActive')->willReturn(TRUE);
     $userStorage = $this->createMock(EntityStorageInterface::class);
     $userStorage->method('load')->with(5)->willReturn($user);
@@ -642,7 +643,7 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
       'scopes' => ['read'],
     ]);
 
-    $user = $this->createMock(UserInterface::class);
+    $user = $this->createStub(UserInterface::class);
     $user->method('isActive')->willReturn(TRUE);
     $userStorage = $this->createMock(EntityStorageInterface::class);
     $userStorage->method('load')->with(5)->willReturn($user);
@@ -701,7 +702,7 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
   public function testHandleReturns500WhenExecutionUserIsBlocked(): void {
     $configFactory = $this->setupConfigFactory($this->createRemoteConfig(['enabled' => TRUE, 'uid' => 5]));
     $this->apiKeyManager->method('validate')->willReturn(['key_id' => 'test', 'scopes' => ['read']]);
-    $user = $this->createMock(UserInterface::class);
+    $user = $this->createStub(UserInterface::class);
     $user->method('isActive')->willReturn(FALSE);
     $userStorage = $this->createMock(EntityStorageInterface::class);
     $userStorage->method('load')->with(5)->willReturn($user);

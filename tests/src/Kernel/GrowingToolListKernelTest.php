@@ -25,6 +25,7 @@ use Psr\Log\NullLogger;
  */
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class GrowingToolListKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

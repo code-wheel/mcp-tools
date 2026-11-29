@@ -19,6 +19,7 @@ use Drupal\Tests\UnitTestCase;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(JsonApiService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_jsonapi')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class JsonApiServiceTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -33,16 +34,16 @@ final class JsonApiServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->resourceTypeRepository = $this->createMock(ResourceTypeRepositoryInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->resourceTypeRepository = $this->createStub(ResourceTypeRepositoryInterface::class);
     $this->entityRepository = $this->createMock(EntityRepositoryInterface::class);
     $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
-    $this->currentUser = $this->createMock(AccountProxyInterface::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
+    $this->currentUser = $this->createStub(AccountProxyInterface::class);
 
     // Default config mock.
-    $config = $this->createMock(ImmutableConfig::class);
+    $config = $this->createStub(ImmutableConfig::class);
     $config->method('get')->willReturnCallback(function ($key) {
       return match ($key) {
         'allowed_entity_types' => [],
@@ -173,12 +174,12 @@ final class JsonApiServiceTest extends UnitTestCase {
    * characters, saying null and false.
    */
   public function testDiscoverTypesGivesOnlyWhatATypeHas(): void {
-    $action = $this->createMock(ResourceType::class);
+    $action = $this->createStub(ResourceType::class);
     $action->method('getEntityTypeId')->willReturn('action');
     $action->method('getBundle')->willReturn('action');
     $action->method('getTypeName')->willReturn('action--action');
     $action->method('isInternal')->willReturn(FALSE);
-    $node = $this->createMock(ResourceType::class);
+    $node = $this->createStub(ResourceType::class);
     $node->method('getEntityTypeId')->willReturn('node');
     $node->method('getBundle')->willReturn('node');
     $node->method('getTypeName')->willReturn('node--node');

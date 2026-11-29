@@ -12,6 +12,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Password\PasswordGeneratorInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\mcp_tools_remote\Form\RemoteSettingsForm;
 use Drupal\mcp_tools_remote\Service\ApiKeyManager;
 use Drupal\Tests\UnitTestCase;
@@ -22,6 +23,7 @@ use Drupal\user\PermissionHandlerInterface;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_remote\Form\RemoteSettingsForm::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class RemoteSettingsFormTest extends UnitTestCase {
 
   private ApiKeyManager $apiKeyManager;
@@ -37,20 +39,20 @@ final class RemoteSettingsFormTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->apiKeyManager = $this->createMock(ApiKeyManager::class);
+    $this->apiKeyManager = $this->createStub(ApiKeyManager::class);
     $this->apiKeyManager->method('listKeys')->willReturn([]);
 
-    $userStorage = $this->createMock(EntityStorageInterface::class);
+    $userStorage = $this->createStub(EntityStorageInterface::class);
     $userStorage->method('loadByProperties')->willReturn([]);
     $userStorage->method('load')->willReturn(NULL);
 
     $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
     $this->entityTypeManager->method('getStorage')->with('user')->willReturn($userStorage);
 
-    $this->permissionHandler = $this->createMock(PermissionHandlerInterface::class);
-    $this->passwordGenerator = $this->createMock(PasswordGeneratorInterface::class);
+    $this->permissionHandler = $this->createStub(PermissionHandlerInterface::class);
+    $this->passwordGenerator = $this->createStub(PasswordGeneratorInterface::class);
 
-    $this->config = $this->createMock(Config::class);
+    $this->config = $this->createStub(Config::class);
     $this->config->method('get')->willReturnMap([
       ['enabled', FALSE],
       ['uid', 0],
@@ -73,8 +75,13 @@ final class RemoteSettingsFormTest extends UnitTestCase {
     // Set up container for string translation and messenger.
     $container = new ContainerBuilder();
     $container->set('string_translation', $this->getStringTranslationStub());
-    $messenger = $this->createMock(MessengerInterface::class);
+    $messenger = $this->createStub(MessengerInterface::class);
     $container->set('messenger', $messenger);
+    // An administrator who may also give permissions: the one who may make
+    // a key on the page.
+    $account = $this->createStub(AccountInterface::class);
+    $account->method('hasPermission')->willReturn(TRUE);
+    $container->set('current_user', $account);
     \Drupal::setContainer($container);
   }
 
@@ -231,7 +238,7 @@ final class RemoteSettingsFormTest extends UnitTestCase {
     );
     $form->setConfigFactory($configFactory);
 
-    $formState = $this->createMock(FormStateInterface::class);
+    $formState = $this->createStub(FormStateInterface::class);
     $formState->method('getValue')->willReturnCallback(function ($key) {
       if ($key === ['execution_user_wrapper', 'use_uid1']) {
         return FALSE;
@@ -289,7 +296,7 @@ final class RemoteSettingsFormTest extends UnitTestCase {
     );
     $form->setConfigFactory($configFactory);
 
-    $formState = $this->createMock(FormStateInterface::class);
+    $formState = $this->createStub(FormStateInterface::class);
     $formState->method('getValue')->willReturnCallback(function ($key) {
       if ($key === ['execution_user_wrapper', 'use_uid1']) {
         return TRUE;
@@ -318,7 +325,7 @@ final class RemoteSettingsFormTest extends UnitTestCase {
   }
 
   public function testBuildFormContainsExpectedElements(): void {
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
     $config->method('get')->willReturnMap([
       ['enabled', TRUE],
       ['uid', 5],
@@ -339,11 +346,18 @@ final class RemoteSettingsFormTest extends UnitTestCase {
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->with('user')->willReturn($userStorage);
 
+    // The scopes a key made on the page may have: those the site allows.
+    $siteConfig = $this->createStub(Config::class);
+    $siteConfig->method('get')->willReturnMap([['access.allowed_scopes', ['read', 'write']]]);
+
     $configFactory = $this->createMock(ConfigFactoryInterface::class);
-    $configFactory->method('get')->with('mcp_tools_remote.settings')->willReturn($config);
+    $configFactory->method('get')->willReturnMap([
+      ['mcp_tools_remote.settings', $config],
+      ['mcp_tools.settings', $siteConfig],
+    ]);
     $configFactory->method('getEditable')->with('mcp_tools_remote.settings')->willReturn($config);
 
-    $apiKeyManager = $this->createMock(ApiKeyManager::class);
+    $apiKeyManager = $this->createStub(ApiKeyManager::class);
     $apiKeyManager->method('listKeys')->willReturn([
       'key123' => [
         'label' => 'Test Key',
@@ -362,7 +376,7 @@ final class RemoteSettingsFormTest extends UnitTestCase {
     );
     $form->setConfigFactory($configFactory);
 
-    $formState = $this->createMock(FormStateInterface::class);
+    $formState = $this->createStub(FormStateInterface::class);
     $formArray = [];
     $built = $form->buildForm($formArray, $formState);
 
@@ -397,9 +411,17 @@ final class RemoteSettingsFormTest extends UnitTestCase {
     $this->assertArrayHasKey('keys', $built);
     $this->assertSame('details', $built['keys']['#type']);
 
-    // Verify keys table exists and has the key.
+    // Verify keys table exists and has the key, with a button to revoke it.
     $this->assertArrayHasKey('table', $built['keys']);
-    $this->assertCount(1, $built['keys']['table']['#rows']);
+    $rows = array_filter($built['keys']['table'], static fn($key): bool => !str_starts_with((string) $key, '#'), ARRAY_FILTER_USE_KEY);
+    $this->assertSame(['key123'], array_keys($rows));
+    $this->assertSame('Test Key', $rows['key123']['c1']['#plain_text']);
+    $this->assertSame('key123', $rows['key123']['revoke']['#key_id']);
+
+    // A key can be made on the page, with only the scopes the site allows.
+    $this->assertTrue($built['keys']['new_key']['#access']);
+    $this->assertSame(['read' => 'read', 'write' => 'write'], $built['keys']['new_key']['scopes']['#options']);
+    $this->assertArrayNotHasKey('created', $built['keys'], 'A key is shown when none was made.');
   }
 
 }

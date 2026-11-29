@@ -157,7 +157,7 @@ final class LoginPerUserKernelTest extends KernelTestBase {
    * The endpoint answers 404 while it is off, and to an address outside its
    * list, so that it stays hidden. The two documents that describe it
    * answered anyone, with its address, its name and the scope names (local
-   * security review, 2026-11-29).
+   * security review, 2026-11-28).
    */
   public function testTheLoginDocumentsHideWithTheEndpoint(): void {
     $kernel = $this->container->get('http_kernel');
@@ -181,7 +181,7 @@ final class LoginPerUserKernelTest extends KernelTestBase {
    * The endpoint refuses to run an API key's calls as uid 1 unless the site
    * turned allow_uid1 on. A token's user was taken as it was: a token of
    * uid 1 ran as uid 1, and Simple OAuth keeps uid 1's all-access pass for
-   * a token uid 1 authorized (local security review, 2026-11-29).
+   * a token uid 1 authorized (local security review, 2026-11-28).
    */
   public function testATokenOfUid1IsRefused(): void {
     $scope = $this->container->get('entity_type.manager')->getStorage('oauth2_scope')->loadByProperties(['name' => 'mcp:read']);

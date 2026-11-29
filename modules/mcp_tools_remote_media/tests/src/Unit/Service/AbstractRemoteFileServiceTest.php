@@ -24,6 +24,7 @@ use GuzzleHttp\Client;
  * @group mcp_tools_remote_media
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(AbstractRemoteFileService::class)]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class AbstractRemoteFileServiceTest extends UnitTestCase {
 
   /**
@@ -33,16 +34,16 @@ class AbstractRemoteFileServiceTest extends UnitTestCase {
    *   The stub instance.
    */
   protected function buildServiceStub(): AbstractRemoteFileService {
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $fileSystem = $this->createMock(FileSystemInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $fileSystem = $this->createStub(FileSystemInterface::class);
     $httpClient = $this->getMockBuilder(Client::class)
       ->disableOriginalConstructor()
       ->onlyMethods(['get', 'request', 'send'])
       ->getMock();
-    $accessManager = $this->createMock(AccessManager::class);
-    $auditLogger = $this->createMock(AuditLogger::class);
-    $time = $this->createMock(TimeInterface::class);
-    $mediaService = $this->createMock(MediaService::class);
+    $accessManager = $this->createStub(AccessManager::class);
+    $auditLogger = $this->createStub(AuditLogger::class);
+    $time = $this->createStub(TimeInterface::class);
+    $mediaService = $this->createStub(MediaService::class);
 
     return new class(
       $entityTypeManager,

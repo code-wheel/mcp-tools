@@ -298,7 +298,7 @@ final class TranslateEntityKernelTest extends KernelTestBase {
    * Drupal's page to add a translation asks for the right to see the item.
    * The tool did not: a translator made a published French copy of an
    * unpublished term, which anyone could then read (focused review,
-   * 2026-11-29). Reading it for translation asks the same.
+   * 2026-11-28). Reading it for translation asks the same.
    */
   public function testATranslatorWhoMayNotSeeTheTermDoesNotTranslateIt(): void {
     $term = Term::create(['vid' => 'tags', 'name' => 'Project Falcon', 'status' => 0]);

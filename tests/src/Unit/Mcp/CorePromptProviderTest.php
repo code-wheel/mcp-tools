@@ -27,14 +27,14 @@ final class CorePromptProviderTest extends TestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->siteHealthService = $this->createMock(SiteHealthService::class);
-    $this->systemStatusService = $this->createMock(SystemStatusService::class);
+    $this->siteHealthService = $this->createStub(SiteHealthService::class);
+    $this->systemStatusService = $this->createStub(SystemStatusService::class);
 
     // The access rule has kernel tests of its own
     // (ResourceTemplatesKernelTest); here the user is allowed.
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canRead')->willReturn(TRUE);
-    $currentUser = $this->createMock(AccountInterface::class);
+    $currentUser = $this->createStub(AccountInterface::class);
     $currentUser->method('hasPermission')->willReturn(TRUE);
 
     $this->provider = new CorePromptProvider(

@@ -99,7 +99,7 @@ final class EditTextInALanguageKernelTest extends KernelTestBase {
    *
    * The edit went through the translate service under the content tools'
    * permission alone; the translate tools ask for their own (local security
-   * review, 2026-11-29). Drupal's translation rules were asked either way.
+   * review, 2026-11-28). Drupal's translation rules were asked either way.
    */
   public function testAnotherLanguageNeedsTheTranslatePermission(): void {
     $this->installEntitySchema('user');

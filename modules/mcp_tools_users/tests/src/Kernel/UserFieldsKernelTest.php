@@ -82,7 +82,7 @@ final class UserFieldsKernelTest extends KernelTestBase {
    * Its mail was guarded: a new address and a password reset is that
    * account. A field of its own can be the same way in (a phone for the
    * codes of a second factor), and was set (local security review,
-   * 2026-11-29).
+   * 2026-11-28).
    */
   public function testTheFieldsOfAStrongerAccountStay(): void {
     $users = $this->container->get('mcp_tools_users.user');

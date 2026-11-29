@@ -18,7 +18,7 @@ use Drupal\Tests\UnitTestCase;
 final class ImageStyleServiceTest extends UnitTestCase {
 
   public function testCreateImageStyleValidatesNameAndExisting(): void {
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturnMap([
       ['exists', (object) ['id' => 'exists']],
       ['bad-name', NULL],
@@ -27,7 +27,7 @@ final class ImageStyleServiceTest extends UnitTestCase {
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->with('image_style')->willReturn($storage);
 
-    $service = new ImageStyleService($entityTypeManager, $this->createMock(ImageEffectManager::class));
+    $service = new ImageStyleService($entityTypeManager, $this->createStub(ImageEffectManager::class));
 
     $exists = $service->createImageStyle('exists', 'Exists');
     $this->assertFalse($exists['success']);
@@ -49,7 +49,7 @@ final class ImageStyleServiceTest extends UnitTestCase {
       public function id(): string { return 'node.article.field_image'; }
       public function getSettings(): array { return ['preview_image_style' => 'test']; }
     };
-    $fieldConfigStorage = $this->createMock(EntityStorageInterface::class);
+    $fieldConfigStorage = $this->createStub(EntityStorageInterface::class);
     $fieldConfigStorage->method('loadMultiple')->willReturn([$fieldConfig]);
 
     $display = new class() {
@@ -58,17 +58,17 @@ final class ImageStyleServiceTest extends UnitTestCase {
         return ['field_image' => ['settings' => ['image_style' => 'test']]];
       }
     };
-    $displayStorage = $this->createMock(EntityStorageInterface::class);
+    $displayStorage = $this->createStub(EntityStorageInterface::class);
     $displayStorage->method('loadMultiple')->willReturn([$display]);
 
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->willReturnMap([
       ['image_style', $styleStorage],
       ['field_config', $fieldConfigStorage],
       ['entity_view_display', $displayStorage],
     ]);
 
-    $service = new ImageStyleService($entityTypeManager, $this->createMock(ImageEffectManager::class));
+    $service = new ImageStyleService($entityTypeManager, $this->createStub(ImageEffectManager::class));
 
     $result = $service->deleteImageStyle('test', FALSE);
     $this->assertFalse($result['success']);
@@ -85,11 +85,11 @@ final class ImageStyleServiceTest extends UnitTestCase {
     $style->method('addImageEffect')->willReturn('uuid-1');
     $style->expects($this->exactly(2))->method('save');
     // A style always has an effect collection; this one has no effects yet.
-    $collection = $this->createMock(ImageEffectPluginCollection::class);
+    $collection = $this->createStub(ImageEffectPluginCollection::class);
     $collection->method('getIterator')->willReturn(new \ArrayIterator([]));
     $style->method('getEffects')->willReturn($collection);
 
-    $effect = $this->createMock(ImageEffectInterface::class);
+    $effect = $this->createStub(ImageEffectInterface::class);
     $effect->method('label')->willReturn('Scale');
 
     $style->method('getEffect')->willReturn($effect);

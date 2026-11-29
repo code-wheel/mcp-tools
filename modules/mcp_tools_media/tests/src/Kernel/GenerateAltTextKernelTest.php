@@ -121,7 +121,7 @@ class GenerateAltTextKernelTest extends KernelTestBase {
   public function testSamplingWritesAltText(): void {
     $handler = $this->buildHandler();
 
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $session->method('get')->willReturnCallback(
       static fn(string $key, mixed $default = NULL) => $key === 'client_capabilities'
         ? ['sampling' => []]
@@ -167,7 +167,7 @@ class GenerateAltTextKernelTest extends KernelTestBase {
   public function testWithoutSamplingCapabilityRefuses(): void {
     $handler = $this->buildHandler();
 
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $session->method('get')->willReturnCallback(
       static fn(string $key, mixed $default = NULL) => $key === 'client_capabilities' ? [] : $default,
     );

@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 final class DrupalClockTest extends TestCase {
 
   public function testNowReturnsDateTimeImmutable(): void {
-    $time = $this->createMock(TimeInterface::class);
+    $time = $this->createStub(TimeInterface::class);
     $time->method('getCurrentTime')->willReturn(1704067200);
 
     $clock = new DrupalClock($time);
@@ -29,7 +29,7 @@ final class DrupalClockTest extends TestCase {
   public function testNowUsesCurrentTimestamp(): void {
     $expectedTimestamp = 1704067200;
 
-    $time = $this->createMock(TimeInterface::class);
+    $time = $this->createStub(TimeInterface::class);
     $time->method('getCurrentTime')->willReturn($expectedTimestamp);
 
     $clock = new DrupalClock($time);

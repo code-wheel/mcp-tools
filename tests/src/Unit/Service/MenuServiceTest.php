@@ -21,7 +21,7 @@ final class MenuServiceTest extends UnitTestCase {
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->with('menu')->willReturn($menuStorage);
 
-    $service = new MenuService($entityTypeManager, $this->createMock(MenuLinkTreeInterface::class));
+    $service = new MenuService($entityTypeManager, $this->createStub(MenuLinkTreeInterface::class));
     $result = $service->getMenuTree('main');
 
     $this->assertArrayHasKey('error', $result);
@@ -35,7 +35,7 @@ final class MenuServiceTest extends UnitTestCase {
       public function getDescription(): string { return 'Main menu'; }
     };
 
-    $menuStorage = $this->createMock(EntityStorageInterface::class);
+    $menuStorage = $this->createStub(EntityStorageInterface::class);
     $menuStorage->method('loadMultiple')->willReturn(['main' => $menu1]);
 
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
@@ -54,7 +54,7 @@ final class MenuServiceTest extends UnitTestCase {
 
     $tree = [$parent];
 
-    $menuLinkTree = $this->createMock(MenuLinkTreeInterface::class);
+    $menuLinkTree = $this->createStub(MenuLinkTreeInterface::class);
     $menuLinkTree->method('load')->willReturn($tree);
 
     $service = new MenuService($entityTypeManager, $menuLinkTree);
@@ -112,7 +112,7 @@ final class MenuServiceTest extends UnitTestCase {
     $child = (object) ['link' => $childLink, 'hasChildren' => FALSE, 'subtree' => []];
     $parent = (object) ['link' => $parentLink, 'hasChildren' => TRUE, 'subtree' => [$child]];
 
-    $menuLinkTree = $this->createMock(MenuLinkTreeInterface::class);
+    $menuLinkTree = $this->createStub(MenuLinkTreeInterface::class);
     $menuLinkTree->method('load')->willReturn([$parent]);
     $menuLinkTree->method('transform')->willReturnCallback(static fn(array $tree): array => $tree);
 

@@ -18,15 +18,15 @@ final class SchedulerServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): SchedulerService {
     return new SchedulerService(
-      $overrides['entity_type_manager'] ?? $this->createMock(EntityTypeManagerInterface::class),
-      $overrides['access_manager'] ?? $this->createMock(AccessManager::class),
-      $overrides['audit_logger'] ?? $this->createMock(AuditLogger::class),
-      $overrides['time'] ?? $this->createMock(TimeInterface::class),
+      $overrides['entity_type_manager'] ?? $this->createStub(EntityTypeManagerInterface::class),
+      $overrides['access_manager'] ?? $this->createStub(AccessManager::class),
+      $overrides['audit_logger'] ?? $this->createStub(AuditLogger::class),
+      $overrides['time'] ?? $this->createStub(TimeInterface::class),
     );
   }
 
   public function testSchedulePublishRejectsNonNodeEntityType(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $service = $this->createService(['access_manager' => $accessManager]);
@@ -37,7 +37,7 @@ final class SchedulerServiceTest extends UnitTestCase {
   }
 
   public function testSchedulePublishRequiresWriteAccess(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(FALSE);
     $accessManager->method('getWriteAccessDenied')->willReturn([
       'success' => FALSE,
@@ -51,10 +51,10 @@ final class SchedulerServiceTest extends UnitTestCase {
   }
 
   public function testSchedulePublishRejectsPastTimestamp(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
-    $time = $this->createMock(TimeInterface::class);
+    $time = $this->createStub(TimeInterface::class);
     $time->method('getCurrentTime')->willReturn(2000000000);
 
     $service = $this->createService([
@@ -76,9 +76,9 @@ final class SchedulerServiceTest extends UnitTestCase {
    * it reported "scheduled" for content Scheduler would never publish.
    */
   public function testSchedulePublishRefusesAContentTypeWithSchedulingOff(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
-    $time = $this->createMock(TimeInterface::class);
+    $time = $this->createStub(TimeInterface::class);
     $time->method('getCurrentTime')->willReturn(1000000000);
 
     $service = $this->createService([
@@ -101,7 +101,7 @@ final class SchedulerServiceTest extends UnitTestCase {
     $nodes = $this->createMock(EntityStorageInterface::class);
     $nodes->method('load')->with(1)->willReturn($node);
 
-    $type = $this->createMock(\Drupal\node\NodeTypeInterface::class);
+    $type = $this->createStub(\Drupal\node\NodeTypeInterface::class);
     // Any other module or setting name gets FALSE, so asking for the wrong
     // one fails the test that expects scheduling to be on.
     $type->method('getThirdPartySetting')->willReturnCallback(
@@ -116,7 +116,7 @@ final class SchedulerServiceTest extends UnitTestCase {
   }
 
   public function testSchedulePublishNodeNotFound(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $storage = $this->createMock(EntityStorageInterface::class);
@@ -136,7 +136,7 @@ final class SchedulerServiceTest extends UnitTestCase {
   }
 
   public function testScheduleUnpublishRejectsNonNodeEntityType(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $service = $this->createService(['access_manager' => $accessManager]);
@@ -147,7 +147,7 @@ final class SchedulerServiceTest extends UnitTestCase {
   }
 
   public function testCancelScheduleRejectsNonNodeEntityType(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $service = $this->createService(['access_manager' => $accessManager]);

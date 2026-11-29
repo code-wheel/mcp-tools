@@ -15,6 +15,7 @@ use Drupal\Tests\UnitTestCase;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(SearchApiService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_search_api')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class SearchApiServiceTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -29,7 +30,7 @@ final class SearchApiServiceTest extends UnitTestCase {
       $this->markTestSkipped('Search API module is not installed.');
     }
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $this->indexStorage = $this->createMock(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
@@ -54,7 +55,7 @@ final class SearchApiServiceTest extends UnitTestCase {
   }
 
   public function testSearchReturnsErrorWhenIndexDisabled(): void {
-    $index = $this->createMock(IndexInterface::class);
+    $index = $this->createStub(IndexInterface::class);
     $index->method('status')->willReturn(FALSE);
 
     $this->indexStorage->method('load')->with('disabled_index')->willReturn($index);
@@ -66,16 +67,16 @@ final class SearchApiServiceTest extends UnitTestCase {
   }
 
   public function testSearchReturnsResults(): void {
-    $resultSet = $this->createMock(ResultSetInterface::class);
+    $resultSet = $this->createStub(ResultSetInterface::class);
     $resultSet->method('getResultItems')->willReturn([]);
     $resultSet->method('getResultCount')->willReturn(0);
 
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('keys')->willReturnSelf();
     $query->method('range')->willReturnSelf();
     $query->method('execute')->willReturn($resultSet);
 
-    $index = $this->createMock(IndexInterface::class);
+    $index = $this->createStub(IndexInterface::class);
     $index->method('status')->willReturn(TRUE);
     $index->method('query')->willReturn($query);
     $index->method('getField')->willReturn(NULL);
@@ -93,7 +94,7 @@ final class SearchApiServiceTest extends UnitTestCase {
   }
 
   public function testSearchRespectsLimitAndOffset(): void {
-    $resultSet = $this->createMock(ResultSetInterface::class);
+    $resultSet = $this->createStub(ResultSetInterface::class);
     $resultSet->method('getResultItems')->willReturn([]);
     $resultSet->method('getResultCount')->willReturn(100);
 
@@ -105,7 +106,7 @@ final class SearchApiServiceTest extends UnitTestCase {
       ->willReturnSelf();
     $query->method('execute')->willReturn($resultSet);
 
-    $index = $this->createMock(IndexInterface::class);
+    $index = $this->createStub(IndexInterface::class);
     $index->method('status')->willReturn(TRUE);
     $index->method('query')->willReturn($query);
     $index->method('getField')->willReturn(NULL);
@@ -121,7 +122,7 @@ final class SearchApiServiceTest extends UnitTestCase {
   }
 
   public function testSearchEnforcesMaxLimit(): void {
-    $resultSet = $this->createMock(ResultSetInterface::class);
+    $resultSet = $this->createStub(ResultSetInterface::class);
     $resultSet->method('getResultItems')->willReturn([]);
     $resultSet->method('getResultCount')->willReturn(0);
 
@@ -134,7 +135,7 @@ final class SearchApiServiceTest extends UnitTestCase {
       ->willReturnSelf();
     $query->method('execute')->willReturn($resultSet);
 
-    $index = $this->createMock(IndexInterface::class);
+    $index = $this->createStub(IndexInterface::class);
     $index->method('status')->willReturn(TRUE);
     $index->method('query')->willReturn($query);
     $index->method('getField')->willReturn(NULL);
@@ -166,7 +167,7 @@ final class SearchApiServiceTest extends UnitTestCase {
   }
 
   public function testReindexReturnsErrorForDisabledIndex(): void {
-    $index = $this->createMock(IndexInterface::class);
+    $index = $this->createStub(IndexInterface::class);
     $index->method('status')->willReturn(FALSE);
 
     $this->indexStorage->method('load')->with('disabled')->willReturn($index);
@@ -178,7 +179,7 @@ final class SearchApiServiceTest extends UnitTestCase {
   }
 
   public function testClearIndexReturnsErrorForReadOnlyIndex(): void {
-    $index = $this->createMock(IndexInterface::class);
+    $index = $this->createStub(IndexInterface::class);
     $index->method('status')->willReturn(TRUE);
     $index->method('isReadOnly')->willReturn(TRUE);
 
@@ -198,12 +199,12 @@ final class SearchApiServiceTest extends UnitTestCase {
    */
   public function testAResultTheUserMayNotSeeIsLeftOut(): void {
     $item = function (string $label, bool $mayView) {
-      $entity = $this->createMock(\Drupal\Core\Entity\ContentEntityInterface::class);
+      $entity = $this->createStub(\Drupal\Core\Entity\ContentEntityInterface::class);
       $entity->method('label')->willReturn($label);
       $entity->method('access')->willReturn($mayView);
       $entity->method('getEntityTypeId')->willReturn('node');
       $entity->method('hasLinkTemplate')->willReturn(FALSE);
-      $object = $this->createMock(\Drupal\Core\TypedData\ComplexDataInterface::class);
+      $object = $this->createStub(\Drupal\Core\TypedData\ComplexDataInterface::class);
       $object->method('getValue')->willReturn($entity);
       $result = $this->createMock(\Drupal\search_api\Item\ItemInterface::class);
       $result->method('getOriginalObject')->willReturn($object);
@@ -211,14 +212,14 @@ final class SearchApiServiceTest extends UnitTestCase {
       $result->method('getExcerpt')->willReturn('Excerpt of ' . $label);
       return $result;
     };
-    $resultSet = $this->createMock(ResultSetInterface::class);
+    $resultSet = $this->createStub(ResultSetInterface::class);
     $resultSet->method('getResultItems')->willReturn([$item('Public', TRUE), $item('Secret draft', FALSE)]);
     $resultSet->method('getResultCount')->willReturn(2);
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('keys')->willReturnSelf();
     $query->method('range')->willReturnSelf();
     $query->method('execute')->willReturn($resultSet);
-    $index = $this->createMock(IndexInterface::class);
+    $index = $this->createStub(IndexInterface::class);
     $index->method('status')->willReturn(TRUE);
     $index->method('query')->willReturn($query);
     $index->method('getField')->willReturn(NULL);
@@ -240,12 +241,12 @@ final class SearchApiServiceTest extends UnitTestCase {
    * the backend failed, and ran a limit of 100000 in one request.
    */
   public function testIndexingIsBoundedAndHonest(): void {
-    $server = $this->createMock(\Drupal\search_api\ServerInterface::class);
+    $server = $this->createStub(\Drupal\search_api\ServerInterface::class);
     $server->method('isAvailable')->willReturn(TRUE);
-    $tracker = $this->createMock(TrackerInterface::class);
+    $tracker = $this->createStub(TrackerInterface::class);
     $tracker->method('getTotalItemsCount')->willReturn(500);
     $tracker->method('getIndexedItemsCount')->willReturn(0);
-    $index = $this->createMock(IndexInterface::class);
+    $index = $this->createStub(IndexInterface::class);
     $index->method('status')->willReturn(TRUE);
     $index->method('isReadOnly')->willReturn(FALSE);
     $index->method('hasValidServer')->willReturn(TRUE);

@@ -31,7 +31,7 @@ final class WriteAccessTraitTest extends UnitTestCase {
   }
 
   public function testCheckWriteAccessReturnsDeniedPayload(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(FALSE);
     $accessManager->method('getWriteAccessDenied')->willReturn([
       'success' => FALSE,

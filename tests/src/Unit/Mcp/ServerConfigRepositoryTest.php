@@ -16,6 +16,7 @@ use Symfony\Component\HttpFoundation\Request;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\ServerConfigRepository::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class ServerConfigRepositoryTest extends UnitTestCase {
 
   protected ConfigFactoryInterface $configFactory;
@@ -31,7 +32,7 @@ final class ServerConfigRepositoryTest extends UnitTestCase {
     $this->container = $this->createMock(ContainerInterface::class);
     $this->logger = $this->createMock(LoggerInterface::class);
 
-    $this->config = $this->createMock(ImmutableConfig::class);
+    $this->config = $this->createStub(ImmutableConfig::class);
     $this->configFactory->method('get')
       ->with('mcp_tools.servers')
       ->willReturn($this->config);

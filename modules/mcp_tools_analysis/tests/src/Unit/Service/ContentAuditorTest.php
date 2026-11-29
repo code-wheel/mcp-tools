@@ -26,18 +26,18 @@ final class ContentAuditorTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->database = $this->createMock(Connection::class);
+    $this->database = $this->createStub(Connection::class);
     $this->auditor = new ContentAuditor($this->entityTypeManager, $this->database);
   }
 
   public function testContentAuditReturnsStructuredResult(): void {
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('condition')->willReturnSelf();
     $query->method('accessCheck')->willReturnSelf();
     $query->method('range')->willReturnSelf();
     $query->method('execute')->willReturn([]);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('getQuery')->willReturn($query);
     $storage->method('loadMultiple')->willReturn([]);
 
@@ -53,7 +53,7 @@ final class ContentAuditorTest extends UnitTestCase {
   }
 
   public function testContentAuditFindsOrphanedContent(): void {
-    $unpublishedNode = $this->createMock(NodeInterface::class);
+    $unpublishedNode = $this->createStub(NodeInterface::class);
     // The caller of these tests may see the node.
     $unpublishedNode->method('access')->willReturn(TRUE);
     $unpublishedNode->method('id')->willReturn(1);
@@ -62,13 +62,13 @@ final class ContentAuditorTest extends UnitTestCase {
     $unpublishedNode->method('getCreatedTime')->willReturn(time() - 86400 * 30);
     $unpublishedNode->method('getChangedTime')->willReturn(time() - 86400 * 30);
 
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('condition')->willReturnSelf();
     $query->method('accessCheck')->willReturnSelf();
     $query->method('range')->willReturnSelf();
     $query->method('execute')->willReturn([1]);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('getQuery')->willReturn($query);
     $storage->method('loadMultiple')->willReturn([1 => $unpublishedNode]);
 
@@ -82,13 +82,13 @@ final class ContentAuditorTest extends UnitTestCase {
   }
 
   public function testContentAuditByType(): void {
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('condition')->willReturnSelf();
     $query->method('accessCheck')->willReturnSelf();
     $query->method('range')->willReturnSelf();
     $query->method('execute')->willReturn([]);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('getQuery')->willReturn($query);
     $storage->method('loadMultiple')->willReturn([]);
 

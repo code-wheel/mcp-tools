@@ -152,7 +152,7 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
   private function ended(string $tool, int|string $id, bool $isError): void {
     $request = (new CallToolRequest($this->wireName($tool), []))->withId($id);
     $result = new CallToolResult([new TextContent('x')], $isError);
-    $this->container->get('event_dispatcher')->dispatch(new ResponseEvent(new Response($id, $result), $request, $this->createMock(SessionInterface::class)));
+    $this->container->get('event_dispatcher')->dispatch(new ResponseEvent(new Response($id, $result), $request, $this->createStub(SessionInterface::class)));
   }
 
   /**
@@ -246,7 +246,7 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
 
     $this->assertTrue($this->post($this->call('foreign_test_write', 1))['reached']);
     $request = (new CallToolRequest($this->wireName('foreign_test_write'), []))->withId(1);
-    $this->container->get('event_dispatcher')->dispatch(new ErrorEvent(Error::forInternalError('boom', 1), $request, $this->createMock(SessionInterface::class), NULL));
+    $this->container->get('event_dispatcher')->dispatch(new ErrorEvent(Error::forInternalError('boom', 1), $request, $this->createStub(SessionInterface::class), NULL));
 
     $this->assertTrue($this->post($this->call('foreign_test_write', 2))['reached'], 'There is room for one write again.');
     $this->assertFalse($this->post($this->call('foreign_test_write', 3))['reached']);
@@ -287,7 +287,7 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
     $this->assertTrue($this->post($list, 'POST', ['Origin' => 'http://localhost'])['reached']);
     // The same host on another port is another site, and a browser sends
     // this site's cookies to it too: a page there is not this one (local
-    // security review, 2026-11-29). The scheme is not compared: behind a
+    // security review, 2026-11-28). The scheme is not compared: behind a
     // TLS proxy Drupal may see http where the browser sent https.
     $this->assertFalse($this->post($list, 'POST', ['Origin' => 'http://localhost:9999'])['reached'], 'Another port of this host was taken for this site.');
     $this->assertTrue($this->post($list, 'POST', ['Origin' => 'HTTP://LocalHost:80'])['reached'], 'This site, written another way, was refused.');

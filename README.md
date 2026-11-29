@@ -24,6 +24,23 @@ AI:  Creates the content type, fields, vocabularies, role, and permissions
 - **Rules around every call:** scopes, read-only mode, write limits, an
   audit log. You decide what a connection may do.
 
+## Pick your path
+
+You do not need all of it. Enable only what you use: no other submodule
+turns on with it. (`mcp_tools` itself needs Tool API, Database Logging
+and Update Manager.)
+
+| You want | Enable | Then |
+|----------|--------|------|
+| An MCP server with tools | `mcp_tools`, `mcp_tools_stdio` (or `mcp_tools_remote` for HTTP), and the tool submodules you need | [Install](#install) |
+| Our rules on MCP Server 2.x | `mcp_tools`, `mcp_tools_policy` | Pick the tools in the bridge's settings. [More](#other-ways-to-run-the-tools) |
+| Tools for Drupal AI agents | `mcp_tools`, `mcp_tools_ai` | `modules/mcp_tools_ai/README.md` |
+| The tools in ECA or your own code | `mcp_tools` and the tool submodules | No server needed |
+
+`mcp_tools_policy` and `mcp_tools_ai` are experimental. On Drupal 12,
+`mcp_tools_policy` waits for Drupal 12 releases of MCP Server 2.x and its
+bridge.
+
 ## Where to use it
 
 MCP Tools is made for local development and prototyping.
@@ -110,7 +127,7 @@ Pathauto, Migrate Plus, Search API and Trash with their Drupal 12
 releases. Not yet: every tool on Drupal 12.
 
 Some submodules build on a module that does not allow Drupal 12 yet
-(checked 2026-11-29), so they cannot be enabled there until it does:
+(checked 2026-11-28), so they cannot be enabled there until it does:
 `mcp_tools_paragraphs` (Paragraphs), `mcp_tools_metatag` (Metatag),
 `mcp_tools_webform` (Webform), `mcp_tools_redirect` (Redirect),
 `mcp_tools_scheduler` (Scheduler), `mcp_tools_sitemap` (Simple XML
@@ -118,6 +135,11 @@ Sitemap), `mcp_tools_ultimate_cron` (Ultimate Cron),
 `mcp_tools_entity_clone` (Entity Clone), `mcp_tools_oauth` (Simple
 OAuth), `mcp_tools_mcp_server` and `mcp_tools_policy` (MCP Server). The
 base module and the other submodules work without them.
+
+To run the tools on Drupal 12, use MCP Tools' own server: STDIO
+(`drush mcp-tools:serve`) or the HTTP endpoint (`mcp_tools_remote`). It
+needs neither MCP Server nor its bridge. It can also offer the tools of
+other modules: see [Tools of other modules](#tools-of-other-modules).
 
 ### Local: STDIO (recommended)
 
@@ -143,6 +165,14 @@ ready examples.
 drush en mcp_tools_remote
 drush mcp-tools:remote-key-create --label="My Key" --scopes=read --ttl=86400
 ```
+
+Or make the key at `/admin/config/services/mcp-tools/remote`, under
+"Make a key": a label, its scopes (those the site allows) and when it
+ends. The page shows the key once, with the command for Claude Code and
+an `.mcp.json` entry to copy. It keeps the key only hashed. Revoke a key
+in the list below. Making a key there needs "Administer permissions" as
+well as "Administer MCP Tools": a key runs tools as the user chosen on
+that page, which can be user 1.
 
 Point your client at `/_mcp_tools` and send the key as
 `Authorization: Bearer …` or `X-MCP-Api-Key: …`.
@@ -210,6 +240,8 @@ Every tool is a plain Tool API plugin, so you do not need our server:
   other modules, the optional `mcp_tools_policy` submodule adds the same
   rules on MCP Server's HTTP endpoint. Tested before each release and by
   a weekly CI job. See [docs/CLIENT_INTEGRATIONS.md](docs/CLIENT_INTEGRATIONS.md).
+  On Drupal 12 this waits for Drupal 12 releases of MCP Server 2.x and the
+  bridge; MCP Tools' own server needs neither.
 - **MCP Server 1.x:** `mcp_tools_mcp_server` writes its tool configs
   (`drush mcp-tools:mcp-server-sync --enable-read`). It needs
   `drupal/mcp_server < 2.0` and is not being ported to 2.x.
@@ -442,11 +474,22 @@ with all its translations, and exporting configuration.
 
 ### Tools of other modules
 
-With `--all-tools` (or `include_all_tools` in a server profile) the
-server also runs the Tool API tools of other modules. They are held to
-the same rules as MCP Tools' own: the scope their operation needs,
-read-only and config-only mode, the write limits when rate limiting is
-on, and a line in the audit log for each write that ran.
+With `--all-tools` (or `include_all_tools` in a server profile, or
+"Expose all Tool API tools" for the HTTP endpoint) the server also runs
+the Tool API tools of other modules. They are held to the same rules as
+MCP Tools' own: the scope their operation needs, read-only and
+config-only mode, the write limits when rate limiting is on, and a line
+in the audit log for each write that ran.
+
+Which modules: under "Tools of other modules" on the MCP Tools settings
+page, a box for each module that has tools, with how many. A site that
+never saved that choice offers every module's tools. Once it is saved,
+a module left unticked, and one enabled later, is offered nowhere until
+it is ticked: not listed, and refused when called by name. With drush:
+
+```bash
+drush config:set mcp_tools.settings access.other_modules --input-format=yaml '[tool_belt_content, tool_belt_entity]'
+```
 
 Some of them pass an entity from call to call (Tool Belt's do: one tool
 loads an entity, the next reads its fields). Here an entity goes out as

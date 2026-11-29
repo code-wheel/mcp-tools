@@ -16,6 +16,7 @@ use Drupal\Tests\UnitTestCase;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_config\Service\ConfigManagementService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class ConfigManagementServiceTest extends UnitTestCase {
 
   private MemoryStorage $active;
@@ -32,7 +33,7 @@ final class ConfigManagementServiceTest extends UnitTestCase {
     $this->sync = new MemoryStorage();
 
     $this->stateStorage = [];
-    $this->state = $this->createMock(StateInterface::class);
+    $this->state = $this->createStub(StateInterface::class);
     $this->state->method('get')->willReturnCallback(function (string $key, mixed $default = NULL): mixed {
       return $this->stateStorage[$key] ?? $default;
     });
@@ -43,7 +44,7 @@ final class ConfigManagementServiceTest extends UnitTestCase {
       unset($this->stateStorage[$key]);
     });
 
-    $this->accessManager = $this->createMock(AccessManager::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createMock(AuditLogger::class);
   }
 

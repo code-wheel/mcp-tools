@@ -16,6 +16,7 @@ use Drupal\tool\Tool\ToolManager;
  */
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class ToolRegistrationKernelTest extends KernelTestBase {
 
   /**

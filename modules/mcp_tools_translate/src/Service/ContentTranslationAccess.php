@@ -107,7 +107,7 @@ class ContentTranslationAccess {
     // To read an item for translating, or to make a translation of it, the
     // user has to be able to see it: Drupal's page to add a translation asks
     // for that too. Without it a translator read an unpublished page, and
-    // made a published copy of an unpublished term (found 2026-11-29).
+    // made a published copy of an unpublished term (found 2026-11-28).
     // Updating a translation does not ask it, there as here.
     if ($operation !== 'update' && EntityAccess::denied($entity, 'view') !== NULL) {
       $error = sprintf("Access denied: this user may not see this '%s' %s, and Drupal asks for that to read or translate it.", $entity->bundle(), $entityTypeId);

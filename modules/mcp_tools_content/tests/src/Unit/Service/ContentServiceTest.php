@@ -24,6 +24,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_content\Service\ContentService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class ContentServiceTest extends UnitTestCase {
 
   /**
@@ -67,13 +68,13 @@ class ContentServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->entityFieldManager = $this->createMock(EntityFieldManagerInterface::class);
-    $this->currentUser = $this->createMock(AccountProxyInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->entityFieldManager = $this->createStub(EntityFieldManagerInterface::class);
+    $this->currentUser = $this->createStub(AccountProxyInterface::class);
     $this->currentUser->method('id')->willReturn(1);
 
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
 
     $this->nodeStorage = $this->createMock(EntityStorageInterface::class);
     $this->nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
@@ -111,7 +112,7 @@ class ContentServiceTest extends UnitTestCase {
       $this->accessManager,
       $this->auditLogger,
       $this->mockTime(),
-      $this->createMock(ModuleHandlerInterface::class),
+      $this->createStub(ModuleHandlerInterface::class),
     );
   }
 
@@ -247,7 +248,7 @@ class ContentServiceTest extends UnitTestCase {
    */
   #[\PHPUnit\Framework\Attributes\DataProvider('normalizeFieldValueProvider')]
   public function testNormalizeFieldValueBehavior(string $fieldType, mixed $input, mixed $expected): void {
-    $fieldDef = $this->createMock(FieldDefinitionInterface::class);
+    $fieldDef = $this->createStub(FieldDefinitionInterface::class);
     $fieldDef->method('getType')->willReturn($fieldType);
     $service = $this->createContentService();
 

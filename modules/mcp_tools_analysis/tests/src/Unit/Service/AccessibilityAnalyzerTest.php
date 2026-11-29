@@ -17,6 +17,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\AccessibilityAnalyzer::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class AccessibilityAnalyzerTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -42,7 +43,7 @@ final class AccessibilityAnalyzerTest extends UnitTestCase {
   public function testCheckAccessibilityImageMissingAlt(): void {
     $entity = $this->createMockEntity('<p>Text</p><img src="test.jpg"><p>More text</p>');
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($entity);
     $this->entityTypeManager->method('getStorage')->willReturn($storage);
 
@@ -58,7 +59,7 @@ final class AccessibilityAnalyzerTest extends UnitTestCase {
   public function testCheckAccessibilityEmptyAltWithoutRole(): void {
     $entity = $this->createMockEntity('<img src="test.jpg" alt="">');
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($entity);
     $this->entityTypeManager->method('getStorage')->willReturn($storage);
 
@@ -71,7 +72,7 @@ final class AccessibilityAnalyzerTest extends UnitTestCase {
   public function testCheckAccessibilityDecorativeImageIsOk(): void {
     $entity = $this->createMockEntity('<img src="test.jpg" alt="" role="presentation">');
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($entity);
     $this->entityTypeManager->method('getStorage')->willReturn($storage);
 
@@ -84,7 +85,7 @@ final class AccessibilityAnalyzerTest extends UnitTestCase {
   public function testCheckAccessibilityValidImageWithAlt(): void {
     $entity = $this->createMockEntity('<img src="test.jpg" alt="Description of image">');
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($entity);
     $this->entityTypeManager->method('getStorage')->willReturn($storage);
 
@@ -97,7 +98,7 @@ final class AccessibilityAnalyzerTest extends UnitTestCase {
   public function testCheckAccessibilityNoContent(): void {
     $entity = $this->createMockEntity('');
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($entity);
     $this->entityTypeManager->method('getStorage')->willReturn($storage);
 

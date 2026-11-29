@@ -86,7 +86,7 @@ final class NestedArgumentsKernelTest extends KernelTestBase {
       'mcp_tools',
       new ToolInputValidator(new ToolApiSchemaConverter(), new NullLogger()),
     );
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $session->method('get')->willReturnArgument(1);
 
     // The shape mcp/sdk 0.10 hands over: nested JSON objects as \stdClass.

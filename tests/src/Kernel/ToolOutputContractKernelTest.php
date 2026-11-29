@@ -151,7 +151,7 @@ final class ToolOutputContractKernelTest extends KernelTestBase {
       'mcp_tools',
       new ToolInputValidator(new ToolApiSchemaConverter(), new NullLogger()),
     );
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $session->method('get')->willReturnArgument(1);
     $session->method('getId')->willReturn(Uuid::v4());
 
@@ -179,7 +179,7 @@ final class ToolOutputContractKernelTest extends KernelTestBase {
       'mcp_tools',
       new ToolInputValidator(new ToolApiSchemaConverter(), new NullLogger()),
     );
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $session->method('get')->willReturnArgument(1);
     $session->method('getId')->willReturn(Uuid::v4());
 

@@ -419,7 +419,7 @@ class JsonApiService {
       // A paragraph's revisions belong to the page that holds it. With a
       // draft of the page waiting, a paragraph revision made here is one no
       // revision of the page points to, and the change was lost (found
-      // 2026-11-29).
+      // 2026-11-28).
       if ($entity->getEntityType()->get('entity_revision_parent_type_field') && $this->waits($entity)) {
         return [
           'success' => FALSE,
@@ -508,7 +508,7 @@ class JsonApiService {
    *
    * That is the site's to say: the tool stamps the user and the time of the
    * call. Given as fields they came after the stamp, so a caller credited a
-   * revision to another user and dated it back (found 2026-11-29). A node
+   * revision to another user and dated it back (found 2026-11-28). A node
    * keeps them from everyone by field access; a term, a media item or a
    * block does not.
    */

@@ -34,6 +34,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_cache\Service\CacheService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_cache')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class CacheServiceTest extends UnitTestCase {
 
   private CacheFactoryInterface $cacheFactory;
@@ -53,8 +54,8 @@ final class CacheServiceTest extends UnitTestCase {
     $this->themeRegistry = $this->createMock(Registry::class);
     $this->cssOptimizer = $this->createMock(AssetCollectionOptimizerInterface::class);
     $this->jsOptimizer = $this->createMock(AssetCollectionOptimizerInterface::class);
-    $this->kernel = $this->createMock(DrupalKernelInterface::class);
-    $this->menuLinkManager = $this->createMock(MenuLinkManagerInterface::class);
+    $this->kernel = $this->createStub(DrupalKernelInterface::class);
+    $this->menuLinkManager = $this->createStub(MenuLinkManagerInterface::class);
     // A container stand-in. Core lists the cache bin services in the
     // "cache_bins" parameter (service name => bin name).
     $this->container = new class implements ContainerInterface {
@@ -96,7 +97,7 @@ final class CacheServiceTest extends UnitTestCase {
 
   private function createService(Connection $database): CacheService {
     return new CacheService(
-      $this->createMock(CacheTagsInvalidatorInterface::class),
+      $this->createStub(CacheTagsInvalidatorInterface::class),
       $database,
       $this->cacheFactory,
       $this->routerBuilder,
@@ -112,7 +113,7 @@ final class CacheServiceTest extends UnitTestCase {
   public function testClearAllCachesUsesFlushFunction(): void {
     unset($GLOBALS['mcp_tools_cache_test_flushed']);
 
-    $database = $this->createMock(Connection::class);
+    $database = $this->createStub(Connection::class);
     $service = $this->createService($database);
 
     $result = $service->clearAllCaches();
@@ -121,10 +122,10 @@ final class CacheServiceTest extends UnitTestCase {
   }
 
   public function testClearCacheBinValidatesKnownBins(): void {
-    $schema = $this->createMock(Schema::class);
+    $schema = $this->createStub(Schema::class);
     $schema->method('tableExists')->willReturn(FALSE);
 
-    $database = $this->createMock(Connection::class);
+    $database = $this->createStub(Connection::class);
     $database->method('schema')->willReturn($schema);
 
     // Configure container to return core bin service IDs.
@@ -150,12 +151,12 @@ final class CacheServiceTest extends UnitTestCase {
   }
 
   public function testGetCacheStatusIncludesCustomBinsAndSizes(): void {
-    $schema = $this->createMock(Schema::class);
+    $schema = $this->createStub(Schema::class);
     $schema->method('tableExists')->willReturnCallback(static function (string $table): bool {
       return in_array($table, ['cache_default', 'cachetags'], TRUE);
     });
 
-    $database = $this->createMock(Connection::class);
+    $database = $this->createStub(Connection::class);
     $database->method('schema')->willReturn($schema);
     $database->method('select')->willReturnCallback(static function (string $table): object {
       $count = $table === 'cachetags' ? 7 : 12;
@@ -185,7 +186,7 @@ final class CacheServiceTest extends UnitTestCase {
     ];
 
     // Configure cache factory.
-    $cacheBackend = $this->createMock(CacheBackendInterface::class);
+    $cacheBackend = $this->createStub(CacheBackendInterface::class);
     $this->cacheFactory->method('get')->willReturn($cacheBackend);
 
     $service = $this->createService($database);
@@ -203,10 +204,10 @@ final class CacheServiceTest extends UnitTestCase {
   public function testRebuildValidatesTypeAndInvokesServices(): void {
     unset($GLOBALS['mcp_tools_cache_test_css_js_flushed']);
 
-    $schema = $this->createMock(Schema::class);
+    $schema = $this->createStub(Schema::class);
     $schema->method('tableExists')->willReturn(FALSE);
 
-    $database = $this->createMock(Connection::class);
+    $database = $this->createStub(Connection::class);
     $database->method('schema')->willReturn($schema);
 
     // Expect router builder to be called.
@@ -236,7 +237,7 @@ final class CacheServiceTest extends UnitTestCase {
   }
 
   public function testInvalidateTagsRequiresAtLeastOneTag(): void {
-    $database = $this->createMock(Connection::class);
+    $database = $this->createStub(Connection::class);
     $service = $this->createService($database);
 
     $result = $service->invalidateTags([]);
@@ -252,7 +253,7 @@ final class CacheServiceTest extends UnitTestCase {
 
     $service = new CacheService(
       $cacheTagsInvalidator,
-      $this->createMock(Connection::class),
+      $this->createStub(Connection::class),
       $this->cacheFactory,
       $this->routerBuilder,
       $this->themeRegistry,

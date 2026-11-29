@@ -51,7 +51,7 @@ final class ListAvailableToolsKernelTest extends KernelTestBase {
       'mcp_tools',
       new ToolInputValidator(new ToolApiSchemaConverter(), new NullLogger()),
     );
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $session->method('get')->willReturnArgument(1);
     $session->method('getId')->willReturn(Uuid::v4());
     $call = fn(array $arguments): array => $handler->handle((new CallToolRequest('mcp_tools_list_available', $arguments))->withId(1), $session)->result->structuredContent['data'];
@@ -67,6 +67,35 @@ final class ListAvailableToolsKernelTest extends KernelTestBase {
     // The label said what the id says ("Get Status", mcp_cache_get_status),
     // for every tool: 42,000 characters with all of them.
     $this->assertArrayNotHasKey('label', $cache['tools'][0]);
+  }
+
+  /**
+   * Another module's tool is not listed as ours for an ID that starts mcp_.
+   *
+   * The list took every tool whose ID starts with mcp_, so the tool of
+   * another module named so was listed whether or not the site offers it
+   * (review of beta34, 2026-11-28).
+   */
+  public function testALookalikeIdIsNotOurs(): void {
+    $this->enableModules(['lookalike_tool_test']);
+    $this->installEntitySchema('user');
+    $this->installConfig(['system', 'mcp_tools']);
+    $this->setUpCurrentUser([], [], TRUE);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read']);
+    $this->assertTrue($this->container->get('plugin.manager.tool')->hasDefinition('mcp_lookalike_read'));
+    $handler = new ToolApiCallToolHandler(
+      $this->container->get('plugin.manager.tool'),
+      new NullLogger(),
+      FALSE,
+      'mcp_tools',
+      new ToolInputValidator(new ToolApiSchemaConverter(), new NullLogger()),
+    );
+    $session = $this->createStub(SessionInterface::class);
+    $session->method('get')->willReturnArgument(1);
+    $session->method('getId')->willReturn(Uuid::v4());
+    $ids = array_column($handler->handle((new CallToolRequest('mcp_tools_list_available', []))->withId(1), $session)->result->structuredContent['data']['tools'], 'id');
+    $this->assertContains('mcp_tools_list_available', $ids);
+    $this->assertNotContains('mcp_lookalike_read', $ids, 'Another module\'s tool is listed as one of MCP Tools\'.');
   }
 
 }

@@ -20,6 +20,7 @@ use Drupal\user\UserInterface;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\ContentAnalysisService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class ContentAnalysisServiceTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -31,7 +32,7 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
     parent::setUp();
     $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
     $this->entityFieldManager = $this->createMock(EntityFieldManagerInterface::class);
-    $this->database = $this->createMock(Connection::class);
+    $this->database = $this->createStub(Connection::class);
 
     $this->service = new ContentAnalysisService(
       $this->entityTypeManager,
@@ -41,8 +42,8 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
 
   private function createService(): ContentAnalysisService {
     return new ContentAnalysisService(
-      $this->createMock(EntityTypeManagerInterface::class),
-      $this->createMock(EntityFieldManagerInterface::class),
+      $this->createStub(EntityTypeManagerInterface::class),
+      $this->createStub(EntityFieldManagerInterface::class),
     );
   }
 
@@ -66,7 +67,7 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testGetContentTypesReturnsEmptyWhenNone(): void {
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('loadMultiple')->willReturn([]);
 
     $this->entityTypeManager->method('getStorage')
@@ -80,12 +81,12 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testGetContentTypesReturnsTypesWithFields(): void {
-    $nodeType = $this->createMock(NodeTypeInterface::class);
+    $nodeType = $this->createStub(NodeTypeInterface::class);
     $nodeType->method('id')->willReturn('article');
     $nodeType->method('label')->willReturn('Article');
     $nodeType->method('getDescription')->willReturn('Use for blog posts.');
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('loadMultiple')->willReturn(['article' => $nodeType]);
 
     // The content the user may see, counted with access checked.
@@ -94,7 +95,7 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
     $query->method('condition')->with('type', 'article')->willReturnSelf();
     $query->method('count')->willReturnSelf();
     $query->method('execute')->willReturn(7);
-    $nodeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeStorage->method('getQuery')->willReturn($query);
 
     $this->entityTypeManager->method('getStorage')->willReturnMap([
@@ -102,10 +103,10 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
       ['node', $nodeStorage],
     ]);
 
-    $fieldStorageDef = $this->createMock(FieldStorageDefinitionInterface::class);
+    $fieldStorageDef = $this->createStub(FieldStorageDefinitionInterface::class);
     $fieldStorageDef->method('isBaseField')->willReturn(FALSE);
 
-    $fieldDef = $this->createMock(FieldDefinitionInterface::class);
+    $fieldDef = $this->createStub(FieldDefinitionInterface::class);
     $fieldDef->method('getFieldStorageDefinition')->willReturn($fieldStorageDef);
     $fieldDef->method('getLabel')->willReturn('Body');
     $fieldDef->method('getType')->willReturn('text_with_summary');
@@ -125,7 +126,7 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testGetRecentContentReturnsEmptyWhenNone(): void {
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('sort')->willReturnSelf();
     $query->method('range')->willReturnSelf();
@@ -134,7 +135,7 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
     $query->method('condition')->willReturnSelf();
     $query->method('execute')->willReturn([]);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('getQuery')->willReturn($query);
 
     $this->entityTypeManager->method('getStorage')
@@ -148,13 +149,13 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testGetRecentContentReturnsNodes(): void {
-    $url = $this->createMock(Url::class);
+    $url = $this->createStub(Url::class);
     $url->method('toString')->willReturn('/node/1');
 
-    $owner = $this->createMock(UserInterface::class);
+    $owner = $this->createStub(UserInterface::class);
     $owner->method('getDisplayName')->willReturn('admin');
 
-    $node = $this->createMock(NodeInterface::class);
+    $node = $this->createStub(NodeInterface::class);
     $node->method('id')->willReturn(1);
     $node->method('uuid')->willReturn('uuid-123');
     $node->method('getTitle')->willReturn('Test Article');
@@ -165,7 +166,7 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
     $node->method('getOwner')->willReturn($owner);
     $node->method('toUrl')->willReturn($url);
 
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('sort')->willReturnSelf();
     $query->method('range')->willReturnSelf();
@@ -174,7 +175,7 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
     $query->method('condition')->willReturnSelf();
     $query->method('execute')->willReturn([1]);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('getQuery')->willReturn($query);
     $storage->method('loadMultiple')->willReturn([1 => $node]);
 
@@ -206,10 +207,10 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testGetContentByIdReturnsNodeData(): void {
-    $url = $this->createMock(Url::class);
+    $url = $this->createStub(Url::class);
     $url->method('toString')->willReturn('/node/1');
 
-    $owner = $this->createMock(UserInterface::class);
+    $owner = $this->createStub(UserInterface::class);
     $owner->method('getDisplayName')->willReturn('editor');
 
     $fieldItem = new class {
@@ -218,7 +219,7 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
       }
     };
 
-    $node = $this->createMock(NodeInterface::class);
+    $node = $this->createStub(NodeInterface::class);
     $node->method('id')->willReturn(1);
     $node->method('uuid')->willReturn('uuid-456');
     $node->method('getTitle')->willReturn('My Article');
@@ -237,10 +238,10 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
       ->with('node')
       ->willReturn($storage);
 
-    $fieldStorageDef = $this->createMock(FieldStorageDefinitionInterface::class);
+    $fieldStorageDef = $this->createStub(FieldStorageDefinitionInterface::class);
     $fieldStorageDef->method('isBaseField')->willReturn(FALSE);
 
-    $fieldDef = $this->createMock(FieldDefinitionInterface::class);
+    $fieldDef = $this->createStub(FieldDefinitionInterface::class);
     $fieldDef->method('getFieldStorageDefinition')->willReturn($fieldStorageDef);
     $fieldDef->method('getLabel')->willReturn('Summary');
     $fieldDef->method('getType')->willReturn('string');
@@ -260,10 +261,10 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testSearchContentWithValidQuery(): void {
-    $url = $this->createMock(Url::class);
+    $url = $this->createStub(Url::class);
     $url->method('toString')->willReturn('/node/1');
 
-    $node = $this->createMock(NodeInterface::class);
+    $node = $this->createStub(NodeInterface::class);
     $node->method('id')->willReturn(1);
     $node->method('uuid')->willReturn('uuid-789');
     $node->method('getTitle')->willReturn('Matching Title');
@@ -272,7 +273,7 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
     $node->method('getChangedTime')->willReturn(1704153600);
     $node->method('toUrl')->willReturn($url);
 
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('condition')->willReturnSelf();
     $query->method('sort')->willReturnSelf();
@@ -281,7 +282,7 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
     $query->method('count')->willReturnSelf();
     $query->method('execute')->willReturn([1]);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('getQuery')->willReturn($query);
     $storage->method('loadMultiple')->willReturn([1 => $node]);
 
@@ -297,7 +298,7 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
   }
 
   public function testSearchContentReturnsEmptyResults(): void {
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('condition')->willReturnSelf();
     $query->method('sort')->willReturnSelf();
@@ -306,7 +307,7 @@ final class ContentAnalysisServiceTest extends UnitTestCase {
     $query->method('count')->willReturnSelf();
     $query->method('execute')->willReturn([]);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('getQuery')->willReturn($query);
 
     $this->entityTypeManager->method('getStorage')

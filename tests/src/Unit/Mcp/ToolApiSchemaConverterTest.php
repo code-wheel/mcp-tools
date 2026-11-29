@@ -18,6 +18,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\ToolApiSchemaConverter::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class ToolApiSchemaConverterTest extends UnitTestCase {
 
   public function testToolDefinitionToAnnotationsReadOnlyHintIsDerived(): void {

@@ -115,7 +115,7 @@ final class ContentListingKernelTest extends KernelTestBase {
       'mcp_tools',
       new ToolInputValidator(new ToolApiSchemaConverter(), new NullLogger()),
     );
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     foreach ([[1, 20], ['1', 20], [TRUE, 20], [0, 10], [FALSE, 10], ['unpublished', 10]] as $n => [$status, $matching]) {
       $response = $handler->handle((new CallToolRequest('mcp_tools_get_recent_content', ['content_type' => 'article', 'status' => $status]))->withId($n), $session);
       $this->assertInstanceOf(Response::class, $response);

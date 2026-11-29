@@ -32,6 +32,14 @@ function mcp_tools_entity_presave(EntityInterface $entity): void {
 }
 
 /**
+ * Implements hook_modules_uninstalled().
+ */
+#[LegacyHook]
+function mcp_tools_modules_uninstalled(array $modules): void {
+  (new McpToolsHooks())->modulesUninstalled($modules);
+}
+
+/**
  * Implements hook_help().
  */
 #[LegacyHook]

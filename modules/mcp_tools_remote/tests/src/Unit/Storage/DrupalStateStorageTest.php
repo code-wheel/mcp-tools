@@ -13,6 +13,7 @@ use PHPUnit\Framework\TestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_remote\Storage\DrupalStateStorage::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class DrupalStateStorageTest extends TestCase {
 
   private StateInterface $state;
@@ -180,7 +181,7 @@ final class DrupalStateStorageTest extends TestCase {
     // What is stored, and this request's older copy of it.
     $stored = ['a' => ['hash' => 'x'], 'b' => ['hash' => 'y']];
     $copy = $stored;
-    $state = $this->createMock(StateInterface::class);
+    $state = $this->createStub(StateInterface::class);
     $state->method('get')->willReturnCallback(function () use (&$copy) {
       return $copy;
     });

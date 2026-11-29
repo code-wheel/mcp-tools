@@ -14,6 +14,7 @@ use Psr\Log\LoggerInterface;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\Error\DefaultToolErrorHandler::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class DefaultToolErrorHandlerTest extends TestCase {
 
   private LoggerInterface $logger;
@@ -103,7 +104,7 @@ final class DefaultToolErrorHandlerTest extends TestCase {
    * output schema", so the model never saw what was wrong.
    */
   public function testErrorResultsCarryTheKeysTheOutputSchemaRequires(): void {
-    $handler = new DefaultToolErrorHandler($this->createMock(LoggerInterface::class));
+    $handler = new DefaultToolErrorHandler($this->createStub(LoggerInterface::class));
     $results = [
       'validation' => $handler->validationFailed('t', [['message' => 'The data (string) must match the type: integer', 'path' => '/nid', 'keyword' => 'type']]),
       'access' => $handler->accessDenied('t'),

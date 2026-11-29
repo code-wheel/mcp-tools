@@ -25,6 +25,7 @@ use Psr\Log\LogLevel;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\McpToolsServerFactory::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class McpToolsServerFactoryTest extends TestCase {
 
   private PluginManagerInterface $toolManager;
@@ -37,16 +38,16 @@ final class McpToolsServerFactoryTest extends TestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->toolManager = $this->createMock(PluginManagerInterface::class);
-    $this->schemaConverter = $this->createMock(ToolApiSchemaConverter::class);
+    $this->toolManager = $this->createStub(PluginManagerInterface::class);
+    $this->schemaConverter = $this->createStub(ToolApiSchemaConverter::class);
     $this->logger = $this->createMock(LoggerInterface::class);
-    $this->eventDispatcher = $this->createMock(EventDispatcherInterface::class);
+    $this->eventDispatcher = $this->createStub(EventDispatcherInterface::class);
     // PSR-14: dispatch() returns the event it was given. mcp/sdk 0.9 reads
     // the returned event, so a mock that returns something else breaks it.
     $this->eventDispatcher->method('dispatch')->willReturnArgument(0);
-    $this->resourceRegistry = $this->createMock(ResourceRegistry::class);
-    $this->promptRegistry = $this->createMock(PromptRegistry::class);
-    $this->toolErrorHandler = $this->createMock(ToolErrorHandlerInterface::class);
+    $this->resourceRegistry = $this->createStub(ResourceRegistry::class);
+    $this->promptRegistry = $this->createStub(PromptRegistry::class);
+    $this->toolErrorHandler = $this->createStub(ToolErrorHandlerInterface::class);
   }
 
   public function testPluginIdToMcpNameConvertsColons(): void {
@@ -107,15 +108,15 @@ final class McpToolsServerFactoryTest extends TestCase {
   }
 
   public function testCreateFiltersToolsByProvider(): void {
-    $mcpToolDescription = $this->createMock(TranslatableMarkup::class);
+    $mcpToolDescription = $this->createStub(TranslatableMarkup::class);
     $mcpToolDescription->method('__toString')->willReturn('An MCP tool');
-    $mcpToolDefinition = $this->createMock(ToolDefinition::class);
+    $mcpToolDefinition = $this->createStub(ToolDefinition::class);
     $mcpToolDefinition->method('getProvider')->willReturn('mcp_tools');
     $mcpToolDefinition->method('getDescription')->willReturn($mcpToolDescription);
 
-    $otherToolDescription = $this->createMock(TranslatableMarkup::class);
+    $otherToolDescription = $this->createStub(TranslatableMarkup::class);
     $otherToolDescription->method('__toString')->willReturn('Another tool');
-    $otherToolDefinition = $this->createMock(ToolDefinition::class);
+    $otherToolDefinition = $this->createStub(ToolDefinition::class);
     $otherToolDefinition->method('getProvider')->willReturn('other_module');
     $otherToolDefinition->method('getDescription')->willReturn($otherToolDescription);
 

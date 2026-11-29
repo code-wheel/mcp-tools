@@ -19,6 +19,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_webform\Service\WebformService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_webform')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class WebformServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -33,11 +34,11 @@ class WebformServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
-    $this->webformStorage = $this->createMock(EntityStorageInterface::class);
-    $this->submissionStorage = $this->createMock(EntityStorageInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
+    $this->webformStorage = $this->createStub(EntityStorageInterface::class);
+    $this->submissionStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->willReturnMap([
@@ -121,7 +122,7 @@ class WebformServiceTest extends UnitTestCase {
       };
     }
     $this->webformStorage->method('loadMultiple')->willReturn($forms);
-    $query = $this->createMock(\Drupal\Core\Entity\Query\QueryInterface::class);
+    $query = $this->createStub(\Drupal\Core\Entity\Query\QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('condition')->willReturnSelf();
     $query->method('count')->willReturnSelf();

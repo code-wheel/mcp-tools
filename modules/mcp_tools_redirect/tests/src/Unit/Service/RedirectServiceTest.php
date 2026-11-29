@@ -33,9 +33,9 @@ class RedirectServiceTest extends UnitTestCase {
     parent::setUp();
 
     $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
-    $this->redirectStorage = $this->createMock(EntityStorageInterface::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
+    $this->redirectStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->with('redirect')
@@ -61,9 +61,9 @@ class RedirectServiceTest extends UnitTestCase {
    */
   public function testNormalizeDestinationProducesInternalUris(): void {
     $service = new class(
-      $this->createMock(EntityTypeManagerInterface::class),
-      $this->createMock(AccessManager::class),
-      $this->createMock(AuditLogger::class),
+      $this->createStub(EntityTypeManagerInterface::class),
+      $this->createStub(AccessManager::class),
+      $this->createStub(AuditLogger::class),
     ) extends RedirectService {
 
       public function normalize(string $destination): string {
@@ -79,12 +79,12 @@ class RedirectServiceTest extends UnitTestCase {
   }
 
   public function testListRedirectsEmpty(): void {
-    $countQuery = $this->createMock(QueryInterface::class);
+    $countQuery = $this->createStub(QueryInterface::class);
     $countQuery->method('accessCheck')->willReturnSelf();
     $countQuery->method('count')->willReturnSelf();
     $countQuery->method('execute')->willReturn(0);
 
-    $listQuery = $this->createMock(QueryInterface::class);
+    $listQuery = $this->createStub(QueryInterface::class);
     $listQuery->method('accessCheck')->willReturnSelf();
     $listQuery->method('sort')->willReturnSelf();
     $listQuery->method('range')->willReturnSelf();
@@ -183,7 +183,7 @@ class RedirectServiceTest extends UnitTestCase {
   }
 
   public function testFindBySourceNotFound(): void {
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('condition')->willReturnSelf();
     $query->method('range')->willReturnSelf();
@@ -201,12 +201,12 @@ class RedirectServiceTest extends UnitTestCase {
   }
 
   public function testListRedirectsWithPagination(): void {
-    $countQuery = $this->createMock(QueryInterface::class);
+    $countQuery = $this->createStub(QueryInterface::class);
     $countQuery->method('accessCheck')->willReturnSelf();
     $countQuery->method('count')->willReturnSelf();
     $countQuery->method('execute')->willReturn(50);
 
-    $listQuery = $this->createMock(QueryInterface::class);
+    $listQuery = $this->createStub(QueryInterface::class);
     $listQuery->method('accessCheck')->willReturnSelf();
     $listQuery->method('sort')->willReturnSelf();
     $listQuery->method('range')->willReturnSelf();

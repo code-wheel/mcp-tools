@@ -20,15 +20,15 @@ final class PathautoServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): PathautoService {
     return new PathautoService(
-      $overrides['entity_type_manager'] ?? $this->createMock(EntityTypeManagerInterface::class),
-      $overrides['pathauto_generator'] ?? $this->createMock(PathautoGeneratorInterface::class),
-      $overrides['access_manager'] ?? $this->createMock(AccessManager::class),
-      $overrides['audit_logger'] ?? $this->createMock(AuditLogger::class),
+      $overrides['entity_type_manager'] ?? $this->createStub(EntityTypeManagerInterface::class),
+      $overrides['pathauto_generator'] ?? $this->createStub(PathautoGeneratorInterface::class),
+      $overrides['access_manager'] ?? $this->createStub(AccessManager::class),
+      $overrides['audit_logger'] ?? $this->createStub(AuditLogger::class),
     );
   }
 
   public function testListPatternsReturnsAll(): void {
-    $pattern1 = $this->createMock(\Drupal\pathauto\PathautoPatternInterface::class);
+    $pattern1 = $this->createStub(\Drupal\pathauto\PathautoPatternInterface::class);
     $pattern1->method('id')->willReturn('article_pattern');
     $pattern1->method('label')->willReturn('Article');
     $pattern1->method('get')->willReturnMap([
@@ -39,12 +39,12 @@ final class PathautoServiceTest extends UnitTestCase {
       ['selection_criteria', []],
     ]);
 
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('condition')->willReturnSelf();
     $query->method('execute')->willReturn(['article_pattern']);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('getQuery')->willReturn($query);
     $storage->method('loadMultiple')->willReturn(['article_pattern' => $pattern1]);
 
@@ -73,7 +73,7 @@ final class PathautoServiceTest extends UnitTestCase {
   }
 
   public function testCreatePatternRequiresWriteAccess(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(FALSE);
     $accessManager->method('getWriteAccessDenied')->willReturn([
       'success' => FALSE,
@@ -87,10 +87,10 @@ final class PathautoServiceTest extends UnitTestCase {
   }
 
   public function testCreatePatternRejectsExistingId(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
-    $existing = $this->createMock(\Drupal\Core\Entity\EntityInterface::class);
+    $existing = $this->createStub(\Drupal\Core\Entity\EntityInterface::class);
 
     $storage = $this->createMock(EntityStorageInterface::class);
     $storage->method('load')->with('existing_id')->willReturn($existing);
@@ -109,7 +109,7 @@ final class PathautoServiceTest extends UnitTestCase {
   }
 
   public function testDeletePatternRequiresWriteAccess(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(FALSE);
     $accessManager->method('getWriteAccessDenied')->willReturn([
       'success' => FALSE,
@@ -123,7 +123,7 @@ final class PathautoServiceTest extends UnitTestCase {
   }
 
   public function testGenerateAliasesRejectsInvalidEntityType(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
@@ -140,14 +140,14 @@ final class PathautoServiceTest extends UnitTestCase {
   }
 
   public function testGenerateAliasesNoEntitiesFound(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
-    $entityTypeDef = $this->createMock(EntityTypeInterface::class);
+    $entityTypeDef = $this->createStub(EntityTypeInterface::class);
     $entityTypeDef->method('getKey')->willReturnMap([['bundle', 'type'], ['id', 'nid']]);
 
     // A query as Drupal's is: sorted, ranged and counted.
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('condition')->willReturnSelf();
     $query->method('sort')->willReturnSelf();
@@ -155,7 +155,7 @@ final class PathautoServiceTest extends UnitTestCase {
     $query->method('count')->willReturnSelf();
     $query->method('execute')->willReturn([]);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('getQuery')->willReturn($query);
 
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);

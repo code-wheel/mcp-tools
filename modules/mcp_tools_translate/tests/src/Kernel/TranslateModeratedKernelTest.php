@@ -128,7 +128,7 @@ final class TranslateModeratedKernelTest extends KernelTestBase {
    * than the source's draft. After the translation is published the draft
    * is older than what is live, and still waits: Drupal asks whether the
    * newest revision of a language was ever live, not whether it is newer
-   * (a guard, written 2026-11-29, with the English draft published last).
+   * (a guard, written 2026-11-28, with the English draft published last).
    */
   public function testASourceDraftOutlivesANewTranslation(): void {
     $this->installEntitySchema('user');

@@ -217,7 +217,7 @@ class UserService {
     }
     // As for the mail: a field of its own can be a way into an account (a
     // phone for the codes of a second factor), so not for one with
-    // permissions this connection's own user lacks (found 2026-11-29).
+    // permissions this connection's own user lacks (found 2026-11-28).
     if ($fields !== [] && ($above = $this->rolesAbove($user)) !== []) {
       return [
         'success' => FALSE,

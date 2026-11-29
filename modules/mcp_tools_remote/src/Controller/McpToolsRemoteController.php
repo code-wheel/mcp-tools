@@ -163,7 +163,7 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
     }
     // Nothing runs as uid 1 here unless the site said so, also for a token
     // of uid 1: Simple OAuth keeps uid 1's all-access pass for a token uid 1
-    // authorized, whatever the scopes (found 2026-11-29).
+    // authorized, whatever the scopes (found 2026-11-28).
     if ($grant && (int) $grant->account->id() === 1 && !$remoteConfig->get('allow_uid1')) {
       return new JsonResponse(['error' => 'This site does not run MCP calls as uid 1, the site admin. Log in as another user, or enable "Use site admin (uid 1)" in the remote settings.'], 403);
     }
@@ -572,7 +572,7 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
         }
       }
       // This site: host and port, as the browser sent them. A page on
-      // another port of the host is another site (found 2026-11-29).
+      // another port of the host is another site (found 2026-11-28).
       elseif (!SameOrigin::is($originHeader, (string) $request->headers->get('host', ''))) {
         return new Response('Not found.', 404);
       }

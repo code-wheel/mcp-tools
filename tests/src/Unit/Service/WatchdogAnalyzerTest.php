@@ -13,7 +13,7 @@ use Drupal\Tests\UnitTestCase;
 final class WatchdogAnalyzerTest extends UnitTestCase {
 
   public function testFormatMessageSubstitutesVariables(): void {
-    $service = new class($this->createMock(Connection::class)) extends WatchdogAnalyzer {
+    $service = new class($this->createStub(Connection::class)) extends WatchdogAnalyzer {
 
       public function format(string $message, ?string $variables): string {
         return $this->formatMessage($message, $variables);
@@ -28,7 +28,7 @@ final class WatchdogAnalyzerTest extends UnitTestCase {
   }
 
   public function testFormatMessageReturnsRawOnBadVariables(): void {
-    $service = new class($this->createMock(Connection::class)) extends WatchdogAnalyzer {
+    $service = new class($this->createStub(Connection::class)) extends WatchdogAnalyzer {
 
       public function format(string $message, ?string $variables): string {
         return $this->formatMessage($message, $variables);
@@ -40,7 +40,7 @@ final class WatchdogAnalyzerTest extends UnitTestCase {
   }
 
   public function testFormatMessageSkipsOversizedSerializedVariables(): void {
-    $service = new class($this->createMock(Connection::class)) extends WatchdogAnalyzer {
+    $service = new class($this->createStub(Connection::class)) extends WatchdogAnalyzer {
 
       public function format(string $message, ?string $variables): string {
         return $this->formatMessage($message, $variables);
@@ -56,7 +56,7 @@ final class WatchdogAnalyzerTest extends UnitTestCase {
    * No backtrace, absolute path or secret goes to the model.
    */
   public function testFormatMessageLeavesOutBacktracesPathsAndSecrets(): void {
-    $analyzer = new class($this->createMock(Connection::class)) extends WatchdogAnalyzer {
+    $analyzer = new class($this->createStub(Connection::class)) extends WatchdogAnalyzer {
 
       public function format(string $message, ?string $variables): string {
         return $this->formatMessage($message, $variables);

@@ -19,6 +19,7 @@ use Drupal\views\ViewsData;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_views\Service\ViewsService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_views')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class ViewsServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -33,8 +34,8 @@ class ViewsServiceTest extends UnitTestCase {
     parent::setUp();
 
     $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
 
     $this->viewStorage = $this->createMock(EntityStorageInterface::class);
 
@@ -53,7 +54,7 @@ class ViewsServiceTest extends UnitTestCase {
       $this->auditLogger,
       // What Views knows about tables. These tests stop at the refusals
       // that come first; ViewCreationKernelTest runs the real thing.
-      $this->createMock(ViewsData::class),
+      $this->createStub(ViewsData::class),
     );
   }
 
@@ -101,7 +102,7 @@ class ViewsServiceTest extends UnitTestCase {
   public function testCreateViewAlreadyExists(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $existingView = $this->createMock(View::class);
+    $existingView = $this->createStub(View::class);
     $this->viewStorage->method('load')->with('existing_view')->willReturn($existingView);
 
     $service = $this->createViewsService();
@@ -168,7 +169,7 @@ class ViewsServiceTest extends UnitTestCase {
   public function testDeleteViewProtectsCoreViews(string $coreViewId): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $coreView = $this->createMock(View::class);
+    $coreView = $this->createStub(View::class);
     $this->viewStorage->method('load')->with($coreViewId)->willReturn($coreView);
 
     $service = $this->createViewsService();
@@ -219,7 +220,7 @@ class ViewsServiceTest extends UnitTestCase {
   public function testAddDisplayInvalidType(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $view = $this->createMock(View::class);
+    $view = $this->createStub(View::class);
     $this->viewStorage->method('load')->with('my_view')->willReturn($view);
 
     $service = $this->createViewsService();

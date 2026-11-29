@@ -17,6 +17,7 @@ use Drupal\Tests\UnitTestCase;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_batch\Service\BatchService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_batch')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class BatchServiceTest extends UnitTestCase {
 
   private function mockTime(): TimeInterface {
@@ -27,12 +28,12 @@ final class BatchServiceTest extends UnitTestCase {
 
   private function createService(): BatchService {
     return new class(
-      $this->createMock(EntityTypeManagerInterface::class),
-      $this->createMock(EntityFieldManagerInterface::class),
-      $this->createMock(AccountProxyInterface::class),
-      $this->createMock(AccessManager::class),
-      $this->createMock(AuditLogger::class),
-      $this->createMock(TimeInterface::class),
+      $this->createStub(EntityTypeManagerInterface::class),
+      $this->createStub(EntityFieldManagerInterface::class),
+      $this->createStub(AccountProxyInterface::class),
+      $this->createStub(AccessManager::class),
+      $this->createStub(AuditLogger::class),
+      $this->createStub(TimeInterface::class),
     ) extends BatchService {
 
       public function normalizeField(string $fieldName, mixed $value, array $definitions): mixed {
@@ -44,11 +45,11 @@ final class BatchServiceTest extends UnitTestCase {
 
   private function createBatchService(array $overrides = []): BatchService {
     return new BatchService(
-      $overrides['entity_type_manager'] ?? $this->createMock(EntityTypeManagerInterface::class),
-      $overrides['entity_field_manager'] ?? $this->createMock(EntityFieldManagerInterface::class),
-      $overrides['current_user'] ?? $this->createMock(AccountProxyInterface::class),
-      $overrides['access_manager'] ?? $this->createMock(AccessManager::class),
-      $overrides['audit_logger'] ?? $this->createMock(AuditLogger::class),
+      $overrides['entity_type_manager'] ?? $this->createStub(EntityTypeManagerInterface::class),
+      $overrides['entity_field_manager'] ?? $this->createStub(EntityFieldManagerInterface::class),
+      $overrides['current_user'] ?? $this->createStub(AccountProxyInterface::class),
+      $overrides['access_manager'] ?? $this->createStub(AccessManager::class),
+      $overrides['audit_logger'] ?? $this->createStub(AuditLogger::class),
       $overrides['time'] ?? $this->mockTime(),
     );
   }
@@ -56,16 +57,16 @@ final class BatchServiceTest extends UnitTestCase {
   public function testNormalizeFieldValueMapsKnownTypes(): void {
     $service = $this->createService();
 
-    $text = $this->createMock(FieldDefinitionInterface::class);
+    $text = $this->createStub(FieldDefinitionInterface::class);
     $text->method('getType')->willReturn('text_with_summary');
 
-    $entityRef = $this->createMock(FieldDefinitionInterface::class);
+    $entityRef = $this->createStub(FieldDefinitionInterface::class);
     $entityRef->method('getType')->willReturn('entity_reference');
 
-    $link = $this->createMock(FieldDefinitionInterface::class);
+    $link = $this->createStub(FieldDefinitionInterface::class);
     $link->method('getType')->willReturn('link');
 
-    $datetime = $this->createMock(FieldDefinitionInterface::class);
+    $datetime = $this->createStub(FieldDefinitionInterface::class);
     $datetime->method('getType')->willReturn('datetime');
 
     $definitions = [
@@ -100,10 +101,10 @@ final class BatchServiceTest extends UnitTestCase {
   }
 
   public function testCreateMultipleContentCreatesItemsViaStorage(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
-    $currentUser = $this->createMock(AccountProxyInterface::class);
+    $currentUser = $this->createStub(AccountProxyInterface::class);
     $currentUser->method('id')->willReturn(99);
 
     $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
@@ -133,17 +134,17 @@ final class BatchServiceTest extends UnitTestCase {
       }))
       ->willReturn($node);
 
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->willReturnMap([
       ['node_type', $nodeTypeStorage],
       ['node', $nodeStorage],
     ]);
 
-    $text = $this->createMock(FieldDefinitionInterface::class);
+    $text = $this->createStub(FieldDefinitionInterface::class);
     $text->method('getType')->willReturn('text_with_summary');
-    $entityRef = $this->createMock(FieldDefinitionInterface::class);
+    $entityRef = $this->createStub(FieldDefinitionInterface::class);
     $entityRef->method('getType')->willReturn('entity_reference');
-    $link = $this->createMock(FieldDefinitionInterface::class);
+    $link = $this->createStub(FieldDefinitionInterface::class);
     $link->method('getType')->willReturn('link');
 
     $entityFieldManager = $this->createMock(EntityFieldManagerInterface::class);

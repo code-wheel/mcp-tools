@@ -108,7 +108,7 @@ final class ToolSmokeKernelTest extends KernelTestBase {
     // with mcp_moderation_set_workflow_types (beta33).
     $this->assertCount(173, $mcpDefinitions);
 
-    $account = $this->createMock(AccountInterface::class);
+    $account = $this->createStub(AccountInterface::class);
     $account->method('hasPermission')->willReturn(FALSE);
 
     foreach (array_keys($mcpDefinitions) as $toolId) {

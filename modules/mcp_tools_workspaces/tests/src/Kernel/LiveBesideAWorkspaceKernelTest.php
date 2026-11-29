@@ -18,7 +18,7 @@ use Drupal\workspaces\Entity\Workspace;
  * so the newest revision of a page staged in workspace B is B's. The tools
  * took it as the version to edit there; with a workflow the edit made B's
  * staged content live without B being published (local security review,
- * 2026-11-29). Core's own entity repository gives the live revision in
+ * 2026-11-28). Core's own entity repository gives the live revision in
  * Live when Workspaces is on, and refuses an edit in Live of what a
  * workspace changes.
  */

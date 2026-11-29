@@ -18,6 +18,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\AccessManager::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class AccessManagerTest extends UnitTestCase {
 
   protected ConfigFactoryInterface $configFactory;
@@ -37,8 +38,8 @@ class AccessManagerTest extends UnitTestCase {
       ->with('mcp_tools.settings')
       ->willReturn($this->config);
 
-    $this->currentUser = $this->createMock(AccountProxyInterface::class);
-    $this->requestStack = $this->createMock(RequestStack::class);
+    $this->currentUser = $this->createStub(AccountProxyInterface::class);
+    $this->requestStack = $this->createStub(RequestStack::class);
   }
 
   /**

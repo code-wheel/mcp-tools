@@ -4,13 +4,40 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools\Form;
 
+use Drupal\Component\Plugin\PluginManagerInterface;
+use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\mcp_tools\Service\OtherModules;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Configure MCP Tools settings.
  */
 class SettingsForm extends ConfigFormBase {
+
+  /**
+   * The Tool API plugin manager: which other modules have tools.
+   *
+   * Protected, not private readonly: a cached form is serialized, and
+   * Drupal puts back only what it can reach.
+   */
+  protected ?PluginManagerInterface $toolManager = NULL;
+
+  /**
+   * The module list, for the names of those modules.
+   */
+  protected ?ModuleExtensionList $moduleList = NULL;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container): static {
+    $form = parent::create($container);
+    $form->toolManager = $container->get('plugin.manager.tool');
+    $form->moduleList = $container->get('extension.list.module');
+    return $form;
+  }
 
   /**
    * {@inheritdoc}
@@ -186,6 +213,27 @@ class SettingsForm extends ConfigFormBase {
       '#description' => $this->t('By default a connection is shown the tools it may call, going by its scopes, the modes above and the permissions of its user. Tick this to list every tool. A tool a connection may not call is refused either way.'),
       '#default_value' => $config->get('access.list_all_tools') ?? FALSE,
     ];
+
+    // Which other modules' tools a connection that offers all tools offers.
+    $providers = $this->toolManager !== NULL ? OtherModules::providers($this->toolManager) : [];
+    if ($providers !== []) {
+      $options = [];
+      foreach ($providers as $module => $count) {
+        $name = $this->moduleList?->exists($module) ? $this->moduleList->getName($module) : $module;
+        $options[$module] = $this->formatPlural($count, '@name (@module): 1 tool', '@name (@module): @count tools', [
+          '@name' => $name,
+          '@module' => $module,
+        ]);
+      }
+      $chosen = OtherModules::chosen() ?? array_keys($providers);
+      $form['access']['other_modules'] = [
+        '#type' => 'checkboxes',
+        '#title' => $this->t('Tools of other modules'),
+        '#description' => $this->t('Where a connection offers all Tool API tools (the HTTP endpoint\'s "Expose all Tool API tools", a server profile\'s include_all_tools, --all-tools on STDIO), the tools of the modules ticked here are offered with MCP Tools\' own, under the same rules. A module left unticked, and one enabled after this is saved, is not offered until it is ticked.'),
+        '#options' => $options,
+        '#default_value' => array_values(array_intersect($chosen, array_keys($options))),
+      ];
+    }
   }
 
   /**
@@ -422,6 +470,11 @@ class SettingsForm extends ConfigFormBase {
 
     $config->set('access.audit_logging', (bool) $form_state->getValue('audit_logging'));
     $config->set('access.list_all_tools', (bool) $form_state->getValue('list_all_tools'));
+    // Saved only where the choice was shown: a site with no other module's
+    // tools has not chosen yet.
+    if (isset($form['access']['other_modules'])) {
+      $config->set('access.other_modules', array_values(array_map('strval', array_keys(array_filter((array) $form_state->getValue('other_modules'))))));
+    }
     $config->set('access.confirm_destructive_tools', (bool) $form_state->getValue('confirm_destructive_tools'));
     $config->set('access.entity_access', (bool) $form_state->getValue('entity_access'));
 
@@ -446,6 +499,8 @@ class SettingsForm extends ConfigFormBase {
     $hosts = array_filter(array_map('trim', explode("\n", $form_state->getValue('allowed_hosts'))));
     $config->set('allowed_hosts', $hosts);
 
+    // OtherModulesSubscriber clears the cached tool lists when the choice
+    // of other modules changed.
     $config->save();
 
     parent::submitForm($form, $form_state);

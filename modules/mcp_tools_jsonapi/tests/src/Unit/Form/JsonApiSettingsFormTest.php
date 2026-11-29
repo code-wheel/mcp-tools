@@ -21,6 +21,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_jsonapi\Form\JsonApiSettingsForm::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_jsonapi')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class JsonApiSettingsFormTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -34,11 +35,11 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->resourceTypeRepository = $this->createMock(ResourceTypeRepositoryInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->resourceTypeRepository = $this->createStub(ResourceTypeRepositoryInterface::class);
     $this->resourceTypeRepository->method('all')->willReturn([]);
 
-    $this->config = $this->createMock(Config::class);
+    $this->config = $this->createStub(Config::class);
     $this->config->method('get')->willReturnMap([
       ['allowed_entity_types', []],
       ['blocked_entity_types', []],
@@ -56,7 +57,7 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
     // Set up container for string translation and messenger.
     $container = new ContainerBuilder();
     $container->set('string_translation', $this->getStringTranslationStub());
-    $messenger = $this->createMock(MessengerInterface::class);
+    $messenger = $this->createStub(MessengerInterface::class);
     $container->set('messenger', $messenger);
     \Drupal::setContainer($container);
   }
@@ -88,32 +89,32 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
 
   public function testBuildFormContainsExpectedElements(): void {
     // Set up mock resource types.
-    $nodeResourceType = $this->createMock(ResourceType::class);
+    $nodeResourceType = $this->createStub(ResourceType::class);
     $nodeResourceType->method('getEntityTypeId')->willReturn('node');
     $nodeResourceType->method('isInternal')->willReturn(FALSE);
 
-    $mediaResourceType = $this->createMock(ResourceType::class);
+    $mediaResourceType = $this->createStub(ResourceType::class);
     $mediaResourceType->method('getEntityTypeId')->willReturn('media');
     $mediaResourceType->method('isInternal')->willReturn(FALSE);
 
-    $internalResourceType = $this->createMock(ResourceType::class);
+    $internalResourceType = $this->createStub(ResourceType::class);
     $internalResourceType->method('getEntityTypeId')->willReturn('internal_entity');
     $internalResourceType->method('isInternal')->willReturn(TRUE);
 
-    $resourceTypeRepository = $this->createMock(ResourceTypeRepositoryInterface::class);
+    $resourceTypeRepository = $this->createStub(ResourceTypeRepositoryInterface::class);
     $resourceTypeRepository->method('all')->willReturn([
       $nodeResourceType,
       $mediaResourceType,
       $internalResourceType,
     ]);
 
-    $nodeEntityType = $this->createMock(EntityTypeInterface::class);
+    $nodeEntityType = $this->createStub(EntityTypeInterface::class);
     $nodeEntityType->method('getLabel')->willReturn('Content');
 
-    $mediaEntityType = $this->createMock(EntityTypeInterface::class);
+    $mediaEntityType = $this->createStub(EntityTypeInterface::class);
     $mediaEntityType->method('getLabel')->willReturn('Media');
 
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getDefinition')->willReturnMap([
       ['node', TRUE, $nodeEntityType],
       ['media', TRUE, $mediaEntityType],
@@ -125,7 +126,7 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
     );
     $form->setConfigFactory($this->configFactory);
 
-    $formState = $this->createMock(FormStateInterface::class);
+    $formState = $this->createStub(FormStateInterface::class);
     $formArray = [];
     $built = $form->buildForm($formArray, $formState);
 
@@ -180,7 +181,7 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
     $form = $this->createForm();
     $form->setConfigFactory($configFactory);
 
-    $formState = $this->createMock(FormStateInterface::class);
+    $formState = $this->createStub(FormStateInterface::class);
     $formState->method('getValue')->willReturnCallback(function ($key) {
       return match ($key) {
         'allowed_entity_types' => ['node' => 'node', 'media' => 0, 'taxonomy_term' => 'taxonomy_term'],
@@ -223,7 +224,7 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
     $form = $this->createForm();
     $form->setConfigFactory($configFactory);
 
-    $formState = $this->createMock(FormStateInterface::class);
+    $formState = $this->createStub(FormStateInterface::class);
     $formState->method('getValue')->willReturnCallback(function ($key) {
       return match ($key) {
         'allowed_entity_types' => NULL,
@@ -245,24 +246,24 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
   }
 
   public function testGetEntityTypeOptionsFiltersInternalTypes(): void {
-    $nodeResourceType = $this->createMock(ResourceType::class);
+    $nodeResourceType = $this->createStub(ResourceType::class);
     $nodeResourceType->method('getEntityTypeId')->willReturn('node');
     $nodeResourceType->method('isInternal')->willReturn(FALSE);
 
-    $internalResourceType = $this->createMock(ResourceType::class);
+    $internalResourceType = $this->createStub(ResourceType::class);
     $internalResourceType->method('getEntityTypeId')->willReturn('internal_entity');
     $internalResourceType->method('isInternal')->willReturn(TRUE);
 
-    $resourceTypeRepository = $this->createMock(ResourceTypeRepositoryInterface::class);
+    $resourceTypeRepository = $this->createStub(ResourceTypeRepositoryInterface::class);
     $resourceTypeRepository->method('all')->willReturn([
       $nodeResourceType,
       $internalResourceType,
     ]);
 
-    $nodeEntityType = $this->createMock(EntityTypeInterface::class);
+    $nodeEntityType = $this->createStub(EntityTypeInterface::class);
     $nodeEntityType->method('getLabel')->willReturn('Content');
 
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getDefinition')->willReturnMap([
       ['node', TRUE, $nodeEntityType],
     ]);
@@ -285,21 +286,21 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
 
   public function testGetEntityTypeOptionsSkipsDuplicates(): void {
     // Create two resource types for the same entity (different bundles).
-    $articleResourceType = $this->createMock(ResourceType::class);
+    $articleResourceType = $this->createStub(ResourceType::class);
     $articleResourceType->method('getEntityTypeId')->willReturn('node');
     $articleResourceType->method('isInternal')->willReturn(FALSE);
 
-    $pageResourceType = $this->createMock(ResourceType::class);
+    $pageResourceType = $this->createStub(ResourceType::class);
     $pageResourceType->method('getEntityTypeId')->willReturn('node');
     $pageResourceType->method('isInternal')->willReturn(FALSE);
 
-    $resourceTypeRepository = $this->createMock(ResourceTypeRepositoryInterface::class);
+    $resourceTypeRepository = $this->createStub(ResourceTypeRepositoryInterface::class);
     $resourceTypeRepository->method('all')->willReturn([
       $articleResourceType,
       $pageResourceType,
     ]);
 
-    $nodeEntityType = $this->createMock(EntityTypeInterface::class);
+    $nodeEntityType = $this->createStub(EntityTypeInterface::class);
     $nodeEntityType->method('getLabel')->willReturn('Content');
 
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
@@ -322,11 +323,11 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
   }
 
   public function testGetEntityTypeOptionsHandlesEntityTypeException(): void {
-    $nodeResourceType = $this->createMock(ResourceType::class);
+    $nodeResourceType = $this->createStub(ResourceType::class);
     $nodeResourceType->method('getEntityTypeId')->willReturn('missing_entity');
     $nodeResourceType->method('isInternal')->willReturn(FALSE);
 
-    $resourceTypeRepository = $this->createMock(ResourceTypeRepositoryInterface::class);
+    $resourceTypeRepository = $this->createStub(ResourceTypeRepositoryInterface::class);
     $resourceTypeRepository->method('all')->willReturn([$nodeResourceType]);
 
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);

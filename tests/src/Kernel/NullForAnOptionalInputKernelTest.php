@@ -64,7 +64,7 @@ final class NullForAnOptionalInputKernelTest extends KernelTestBase {
       $this->container->get('mcp_tools.access_manager'),
       $this->container->get('mcp_tools.tool_call_context'),
     );
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $session->method('get')->willReturnArgument(1);
     $response = $handler->handle((new CallToolRequest($tool, $arguments))->withId(7), $session);
     $this->assertInstanceOf(Response::class, $response);

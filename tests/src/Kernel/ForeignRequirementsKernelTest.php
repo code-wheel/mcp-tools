@@ -79,7 +79,7 @@ final class ForeignRequirementsKernelTest extends KernelTestBase {
    * What a tool says it lacks is its set-up: a key, a service, a setting.
    * The door said it before Tool API asked for the tool's declared
    * permission, so any caller with the read scope learned it (local
-   * security review, 2026-11-29).
+   * security review, 2026-11-28).
    */
   public function testTheRequirementIsNotToldToAnyone(): void {
     $this->installEntitySchema('user');

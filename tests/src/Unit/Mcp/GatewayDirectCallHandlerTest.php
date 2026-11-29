@@ -44,7 +44,7 @@ final class GatewayDirectCallHandlerTest extends UnitTestCase {
    * A handler whose door records what it is given.
    */
   private function handler(): GatewayDirectCallHandler {
-    $door = $this->createMock(RequestHandlerInterface::class);
+    $door = $this->createStub(RequestHandlerInterface::class);
     $door->method('handle')->willReturnCallback(function (Request $request): Response {
       $this->seen[] = $request;
       return new Response($request->getId(), new CallToolResult([]));
@@ -71,7 +71,7 @@ final class GatewayDirectCallHandlerTest extends UnitTestCase {
    */
   public function testADirectCallGoesThroughTheDoor(): void {
     $request = (new CallToolRequest('mcp_tools_get_config', ['name' => 'system.site']))->withId('a');
-    $this->handler()->handle($request, $this->createMock(SessionInterface::class));
+    $this->handler()->handle($request, $this->createStub(SessionInterface::class));
 
     $this->assertCount(1, $this->seen);
     $this->assertSame($request, $this->seen[0]);
@@ -84,7 +84,7 @@ final class GatewayDirectCallHandlerTest extends UnitTestCase {
    * the run tool takes them.
    */
   public function testArgumentsInTheRunToolsShapeAreUnwrapped(): void {
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $handler = $this->handler();
 
     $handler->handle((new CallToolRequest('mcp_tools_get_config', [
@@ -111,11 +111,11 @@ final class GatewayDirectCallHandlerTest extends UnitTestCase {
    * A name that does not exist is answered with where to look.
    */
   public function testAnUnknownNameIsAnsweredWithWhereToLook(): void {
-    $door = $this->createMock(RequestHandlerInterface::class);
+    $door = $this->createStub(RequestHandlerInterface::class);
     $door->method('handle')->willReturnCallback(static fn(Request $request): Error => Error::forMethodNotFound('Unknown tool: mcp_content_types_list. Did you mean mcp_tools_list_content_types?', $request->getId()));
     $handler = new GatewayDirectCallHandler($door, self::GATEWAY_TOOLS);
 
-    $response = $handler->handle((new CallToolRequest('mcp_content_types_list', []))->withId('q'), $this->createMock(SessionInterface::class));
+    $response = $handler->handle((new CallToolRequest('mcp_content_types_list', []))->withId('q'), $this->createStub(SessionInterface::class));
 
     $this->assertInstanceOf(Error::class, $response);
     $this->assertSame(Error::METHOD_NOT_FOUND, $response->code);
@@ -130,7 +130,7 @@ final class GatewayDirectCallHandlerTest extends UnitTestCase {
    * told the name it had meant.
    */
   public function testTheRunToolWithoutToolsInItsNameRunsTheToolItNames(): void {
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $handler = $this->handler();
 
     $handler->handle((new CallToolRequest('mcp_execute_tool', [
@@ -169,10 +169,10 @@ final class GatewayDirectCallHandlerTest extends UnitTestCase {
    * answer had no suggestion at all.
    */
   public function testANameCloseToAGatewayToolIsAnsweredWithThatTool(): void {
-    $door = $this->createMock(RequestHandlerInterface::class);
+    $door = $this->createStub(RequestHandlerInterface::class);
     $door->method('handle')->willReturnCallback(static fn(Request $request): Error => Error::forMethodNotFound('Unknown tool: ' . $request->name . '.', $request->getId()));
     $handler = new GatewayDirectCallHandler($door, self::GATEWAY_TOOLS);
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
 
     $response = $handler->handle((new CallToolRequest('mcp_execute_tool', []))->withId('q'), $session);
     $this->assertInstanceOf(Error::class, $response);
@@ -192,7 +192,7 @@ final class GatewayDirectCallHandlerTest extends UnitTestCase {
    * What only looks like the run tool's shape is left alone.
    */
   public function testOtherArgumentsAreLeftAlone(): void {
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $handler = $this->handler();
 
     // Another tool's name: this tool has an input called "tool_name".

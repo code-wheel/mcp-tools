@@ -67,7 +67,8 @@ final class RemoteSettingsFormTest extends BrowserTestBase {
     // The button makes a dedicated account. Its role may use the tools of
     // some categories and may not administer MCP Tools.
     $this->submitForm([], 'Create MCP Executor Account');
-    $account = user_load_by_name('mcp_executor');
+    $found = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'mcp_executor']);
+    $account = $found ? reset($found) : FALSE;
     $this->assertNotFalse($account);
     $uid = (int) $account->id();
     $this->assertSame($uid, (int) $this->settings()->get('uid'));
@@ -118,4 +119,98 @@ final class RemoteSettingsFormTest extends BrowserTestBase {
     $this->assertTrue($this->settings()->get('allow_uid1'));
   }
 
+  /**
+   * A key is made on the page, shown once, kept nowhere, and revoked there.
+   *
+   * Keys were made with drush only, so a site builder without a shell had
+   * no way to connect a client over HTTP (2026-11-28). The key is the
+   * password of a connection: it must not stay in the form cache or in the
+   * session, where messages wait.
+   */
+  public function testAKeyIsMadeShownOnceAndRevoked(): void {
+    // A key runs as the execution user: making one here needs the right to
+    // give any permission too (review of beta34, 2026-11-28).
+    $this->drupalLogin($this->drupalCreateUser(['access administration pages', 'mcp_tools administer', 'administer permissions']));
+    $this->drupalGet('/admin/config/services/mcp-tools/remote');
+    // The site allows read and write as it comes: admin is not offered.
+    $this->assertSession()->fieldExists('new_key[scopes][write]');
+    $this->assertSession()->fieldNotExists('new_key[scopes][admin]');
+
+    $this->submitForm(['new_key[label]' => '', 'new_key[scopes][read]' => FALSE], 'Make the key');
+    $this->assertSession()->pageTextContains('Give the key a label.');
+    $this->assertSession()->pageTextContains('Tick at least one scope.');
+    // Keys are in State, written by the site: this process reads it anew.
+    $this->container->get('state')->resetCache();
+    $managed = $this->container->get('mcp_tools_remote.api_key_manager');
+    $this->assertSame([], $managed->listKeys());
+
+    // The page kept the unticked read from the try above.
+    $this->submitForm(['new_key[label]' => 'Laptop', 'new_key[scopes][read]' => TRUE, 'new_key[scopes][write]' => TRUE], 'Make the key');
+    $this->assertSession()->pageTextContains('The key Laptop is made. Copy it now: it is not shown again.');
+    $this->assertSame(1, preg_match('/mcp_tools\\.[0-9a-f]{12}\\.[A-Za-z0-9_-]{20,}/', $this->getSession()->getPage()->getContent(), $found));
+    $key = $found[0];
+    $url = $this->buildUrl('/_mcp_tools');
+    $this->assertSession()->responseContains(htmlspecialchars('claude mcp add --transport http drupal ' . $url . ' --header "Authorization: Bearer ' . $key . '"', ENT_QUOTES));
+
+    $this->container->get('state')->resetCache();
+    $valid = $managed->validate($key);
+    $this->assertNotNull($valid, 'The key shown does not work.');
+    $this->assertEqualsCanonicalizing(['read', 'write'], $valid['scopes']);
+
+    // Kept nowhere: not in the form cache, not in a session. Read in PHP:
+    // the values are serialized blobs, and LIKE over them missed a key that
+    // was there (SQLite).
+    $database = $this->container->get('database');
+    $this->assertTrue($database->schema()->tableExists('sessions'));
+    foreach (['key_value_expire' => 'value', 'sessions' => 'session'] as $table => $column) {
+      // Drupal makes the form cache's table when it first writes there.
+      if (!$database->schema()->tableExists($table)) {
+        continue;
+      }
+      foreach ($database->select($table, 't')->fields('t', [$column])->execute()->fetchCol() as $value) {
+        $this->assertStringNotContainsString($key, (string) $value, "The key is stored in $table.");
+      }
+    }
+    $this->drupalGet('/admin/config/services/mcp-tools/remote');
+    $this->assertSession()->responseNotContains($key);
+    $this->assertSession()->pageTextContains('Laptop');
+
+    // The page sent again (a reload, a second click) makes no second key.
+    $this->submitForm(['new_key[label]' => 'laptop'], 'Make the key');
+    $this->assertSession()->pageTextContains('A key named laptop is there already.');
+    $this->container->get('state')->resetCache();
+    $this->assertCount(1, $managed->listKeys());
+
+    // A Revoke of a key that is gone does nothing else. Drupal takes the
+    // first button then: "Create MCP Executor Account" made an account.
+    $managed->revokeKey($valid['key_id']);
+    $this->submitForm([], 'Revoke');
+    $this->assertSession()->pageTextContains('That key is gone already. Nothing was done.');
+    $this->assertSame([], $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'mcp_executor']), 'A Revoke of a key that was gone made the executor account.');
+
+    $this->drupalGet('/admin/config/services/mcp-tools/remote');
+    $this->submitForm(['new_key[label]' => 'Desk'], 'Make the key');
+    $this->assertSame(1, preg_match('/mcp_tools\\.[0-9a-f]{12}\\.[A-Za-z0-9_-]{20,}/', $this->getSession()->getPage()->getContent(), $found));
+    $this->drupalGet('/admin/config/services/mcp-tools/remote');
+    $this->submitForm([], 'Revoke');
+    $this->assertSession()->pageTextContains('is revoked');
+    $this->container->get('state')->resetCache();
+    $this->assertNull($managed->validate($found[0]), 'A revoked key still works.');
+    $this->assertSession()->pageTextContains('No keys found.');
+  }
+
+  /**
+   * An administrator of MCP Tools alone cannot make a key here.
+   *
+   * The page lets them run tools as uid 1; a key from it would have given
+   * them uid 1 over HTTP without a shell (review of beta34, 2026-11-28).
+   */
+  public function testMakingAKeyNeedsTheRightToGivePermissions(): void {
+    $this->drupalLogin($this->drupalCreateUser(['access administration pages', 'mcp_tools administer']));
+    $this->drupalGet('/admin/config/services/mcp-tools/remote');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->fieldNotExists('new_key[label]');
+    $this->assertSession()->buttonNotExists('Make the key');
+    $this->assertSession()->pageTextContains('Making a key here also needs the permission "Administer permissions"');
+  }
 }

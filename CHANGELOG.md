@@ -4,6 +4,42 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta34] - 2026-11-28
+
+### Added
+
+- **Choose which other modules' tools are offered.** "Expose all Tool
+  API tools" offered every module's tools at once, and a module enabled
+  later was offered without a word. The MCP Tools settings page lists
+  each module that has tools, with how many. The HTTP endpoint, server
+  profiles, `--all-tools` on STDIO and the Drupal AI function calls offer
+  the ticked ones. A site that never saved the choice keeps every
+  module's, as before. A module that is uninstalled leaves the list. Only
+  modules inside MCP Tools' own folder count as ours: another project's
+  module named `mcp_tools_something` is one of the other modules now.
+- **Make an API key on the HTTP endpoint's page.** Keys were made with
+  drush only. Under "Make a key" at
+  `/admin/config/services/mcp-tools/remote`: a label, the scopes the site
+  allows, and when it ends. The key is shown once, with the Claude Code
+  command and an `.mcp.json` entry to copy, and is kept only hashed (not
+  in the form cache, not in the session). Each key in the list has a
+  Revoke button. Making a key there needs "Administer permissions" too: a
+  key runs tools as the execution user, which can be uid 1. A label in use
+  is refused, so a page sent twice makes no second key.
+
+### Changed
+
+- **The README starts with "Pick your path":** which modules to enable
+  for a server with tools, for MCP Server 2.x with `mcp_tools_policy`,
+  for Drupal AI, or for your own code.
+- **The tests run clean on PHPUnit 12 (Drupal 12).** Core's PHPUnit
+  config on Drupal 12 fails a run on a PHPUnit notice, and ours gave one
+  for each mock that no test checks. Those are stubs now; no assertion
+  changed.
+- **Plain words for client ID metadata documents:** a hosted AI app that
+  no admin added first. The OAuth README says it is not yet tried with a
+  real hosted app.
+
 ## [1.0.0-beta33] - 2026-11-28
 
 ### Security
@@ -316,10 +352,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
-- **Clients nobody registered can log in (experimental, off by
-  default):** `mcp_tools_oauth` takes a client by its client ID metadata
-  document, the way MCP 2026-07-28 names in place of dynamic client
-  registration. Simple OAuth has neither, so every client was made by
+- **A hosted AI app can connect without an admin adding it first
+  (experimental, off by default):** `mcp_tools_oauth` takes a client by
+  its client ID metadata document, the way MCP 2026-07-28 names in place
+  of dynamic client registration. Simple OAuth has neither, so every client was made by
   hand. The site names the hosts it takes documents from and the scopes
   such a client may ask for; with neither, nothing is taken. The fetch
   goes only to a public address, follows no redirect and reads 5

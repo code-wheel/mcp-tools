@@ -18,6 +18,7 @@ use Psr\Log\LoggerInterface;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_observability\EventSubscriber\ToolExecutionLogSubscriber::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_observability')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class ToolExecutionLogSubscriberTest extends TestCase {
 
   private LoggerInterface $logger;

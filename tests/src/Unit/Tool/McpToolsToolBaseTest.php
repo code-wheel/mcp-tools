@@ -29,7 +29,7 @@ final class McpToolsToolBaseTest extends UnitTestCase {
     $this->previousContainer = \Drupal::hasContainer() ? \Drupal::getContainer() : NULL;
 
     $container = new ContainerBuilder();
-    $cacheContextsManager = $this->createMock(CacheContextsManager::class);
+    $cacheContextsManager = $this->createStub(CacheContextsManager::class);
     $cacheContextsManager->method('assertValidTokens')->willReturn(TRUE);
     $container->set('cache_contexts_manager', $cacheContextsManager);
     $container->set('string_translation', $this->getStringTranslationStub());
@@ -62,9 +62,9 @@ final class McpToolsToolBaseTest extends UnitTestCase {
 
   public function testDoExecuteWrapsLegacySuccessWithData(): void {
     $definition = $this->definition('mcp_tools:test_success', ToolOperation::Read);
-    $currentUser = $this->createMock(AccountInterface::class);
+    $currentUser = $this->createStub(AccountInterface::class);
 
-    $tool = new class([], 'mcp_tools:test_success', $definition, $currentUser, $this->createMock(EventDispatcherInterface::class), $this->createMock(LoggerChannelInterface::class)) extends McpToolsToolBase {
+    $tool = new class([], 'mcp_tools:test_success', $definition, $currentUser, $this->createStub(EventDispatcherInterface::class), $this->createStub(LoggerChannelInterface::class)) extends McpToolsToolBase {
       public function setAccessManager(AccessManager $accessManager): void {
         $this->accessManager = $accessManager;
       }
@@ -78,7 +78,7 @@ final class McpToolsToolBaseTest extends UnitTestCase {
       }
     };
 
-    $tool->setAccessManager($this->createMock(AccessManager::class));
+    $tool->setAccessManager($this->createStub(AccessManager::class));
 
     $tool->execute();
     $result = $tool->getResult();
@@ -97,7 +97,7 @@ final class McpToolsToolBaseTest extends UnitTestCase {
   public function testAMessageInDataIsTheAnswersMessage(): void {
     $definition = $this->definition('mcp_tools:test_data_message', ToolOperation::Read);
     foreach ([[['data' => ['message' => 'No metatag field.']], 'No metatag field.'], [['message' => 'Top', 'data' => ['message' => 'Inner']], 'Top'], [['data' => ['message' => ['not', 'text']]], 'Success.']] as [$answer, $said]) {
-      $tool = new class([], 'mcp_tools:test_data_message', $definition, $this->createMock(AccountInterface::class), $this->createMock(EventDispatcherInterface::class), $this->createMock(LoggerChannelInterface::class)) extends McpToolsToolBase {
+      $tool = new class([], 'mcp_tools:test_data_message', $definition, $this->createStub(AccountInterface::class), $this->createStub(EventDispatcherInterface::class), $this->createStub(LoggerChannelInterface::class)) extends McpToolsToolBase {
         public array $answer = [];
 
         public function setAccessManager(AccessManager $accessManager): void {
@@ -109,7 +109,7 @@ final class McpToolsToolBaseTest extends UnitTestCase {
         }
       };
       $tool->answer = $answer;
-      $tool->setAccessManager($this->createMock(AccessManager::class));
+      $tool->setAccessManager($this->createStub(AccessManager::class));
       $tool->execute();
       $this->assertSame($said, (string) $tool->getResult()->getMessage(), json_encode($answer));
     }
@@ -144,9 +144,9 @@ final class McpToolsToolBaseTest extends UnitTestCase {
         'two' => new OutputDefinition('boolean', new TranslatableMarkup('Two'), new TranslatableMarkup('Two.')),
       ],
     ]);
-    $currentUser = $this->createMock(AccountInterface::class);
+    $currentUser = $this->createStub(AccountInterface::class);
 
-    $tool = new class([], 'mcp_tools:test_types', $definition, $currentUser, $this->createMock(EventDispatcherInterface::class), $this->createMock(LoggerChannelInterface::class)) extends McpToolsToolBase {
+    $tool = new class([], 'mcp_tools:test_types', $definition, $currentUser, $this->createStub(EventDispatcherInterface::class), $this->createStub(LoggerChannelInterface::class)) extends McpToolsToolBase {
 
       /**
        * {@inheritdoc}
@@ -205,9 +205,9 @@ final class McpToolsToolBaseTest extends UnitTestCase {
 
   public function testDoExecuteUsesLegacyPayloadAsContextWhenNoDataKey(): void {
     $definition = $this->definition('mcp_tools:test_context', ToolOperation::Read);
-    $currentUser = $this->createMock(AccountInterface::class);
+    $currentUser = $this->createStub(AccountInterface::class);
 
-    $tool = new class([], 'mcp_tools:test_context', $definition, $currentUser, $this->createMock(EventDispatcherInterface::class), $this->createMock(LoggerChannelInterface::class)) extends McpToolsToolBase {
+    $tool = new class([], 'mcp_tools:test_context', $definition, $currentUser, $this->createStub(EventDispatcherInterface::class), $this->createStub(LoggerChannelInterface::class)) extends McpToolsToolBase {
       public function setAccessManager(AccessManager $accessManager): void {
         $this->accessManager = $accessManager;
       }
@@ -221,7 +221,7 @@ final class McpToolsToolBaseTest extends UnitTestCase {
       }
     };
 
-    $tool->setAccessManager($this->createMock(AccessManager::class));
+    $tool->setAccessManager($this->createStub(AccessManager::class));
 
     $tool->execute();
     $result = $tool->getResult();
@@ -233,9 +233,9 @@ final class McpToolsToolBaseTest extends UnitTestCase {
 
   public function testDoExecuteWrapsLegacyFailure(): void {
     $definition = $this->definition('mcp_tools:test_failure', ToolOperation::Read);
-    $currentUser = $this->createMock(AccountInterface::class);
+    $currentUser = $this->createStub(AccountInterface::class);
 
-    $tool = new class([], 'mcp_tools:test_failure', $definition, $currentUser, $this->createMock(EventDispatcherInterface::class), $this->createMock(LoggerChannelInterface::class)) extends McpToolsToolBase {
+    $tool = new class([], 'mcp_tools:test_failure', $definition, $currentUser, $this->createStub(EventDispatcherInterface::class), $this->createStub(LoggerChannelInterface::class)) extends McpToolsToolBase {
       public function setAccessManager(AccessManager $accessManager): void {
         $this->accessManager = $accessManager;
       }
@@ -248,7 +248,7 @@ final class McpToolsToolBaseTest extends UnitTestCase {
       }
     };
 
-    $tool->setAccessManager($this->createMock(AccessManager::class));
+    $tool->setAccessManager($this->createStub(AccessManager::class));
 
     $tool->execute();
     $result = $tool->getResult();
@@ -259,9 +259,9 @@ final class McpToolsToolBaseTest extends UnitTestCase {
 
   public function testDoExecuteKeepsRuntimeMessagesOutOfTheSourceString(): void {
     $definition = $this->definition('mcp_tools:test_runtime_message', ToolOperation::Read);
-    $currentUser = $this->createMock(AccountInterface::class);
+    $currentUser = $this->createStub(AccountInterface::class);
 
-    $tool = new class([], 'mcp_tools:test_runtime_message', $definition, $currentUser, $this->createMock(EventDispatcherInterface::class), $this->createMock(LoggerChannelInterface::class)) extends McpToolsToolBase {
+    $tool = new class([], 'mcp_tools:test_runtime_message', $definition, $currentUser, $this->createStub(EventDispatcherInterface::class), $this->createStub(LoggerChannelInterface::class)) extends McpToolsToolBase {
       public function setAccessManager(AccessManager $accessManager): void {
         $this->accessManager = $accessManager;
       }
@@ -274,7 +274,7 @@ final class McpToolsToolBaseTest extends UnitTestCase {
       }
     };
 
-    $tool->setAccessManager($this->createMock(AccessManager::class));
+    $tool->setAccessManager($this->createStub(AccessManager::class));
 
     $tool->execute();
     $message = $tool->getResult()->getMessage();
@@ -294,9 +294,9 @@ final class McpToolsToolBaseTest extends UnitTestCase {
    */
   public function testExceptionMessagesAreNotEscaped(): void {
     $definition = $this->definition('mcp_tools:test_exception', ToolOperation::Read);
-    $currentUser = $this->createMock(AccountInterface::class);
+    $currentUser = $this->createStub(AccountInterface::class);
 
-    $tool = new class([], 'mcp_tools:test_exception', $definition, $currentUser, $this->createMock(EventDispatcherInterface::class), $this->createMock(LoggerChannelInterface::class)) extends McpToolsToolBase {
+    $tool = new class([], 'mcp_tools:test_exception', $definition, $currentUser, $this->createStub(EventDispatcherInterface::class), $this->createStub(LoggerChannelInterface::class)) extends McpToolsToolBase {
       public function setAccessManager(AccessManager $accessManager): void {
         $this->accessManager = $accessManager;
       }
@@ -306,7 +306,7 @@ final class McpToolsToolBaseTest extends UnitTestCase {
       }
     };
 
-    $tool->setAccessManager($this->createMock(AccessManager::class));
+    $tool->setAccessManager($this->createStub(AccessManager::class));
 
     $tool->execute();
     $result = $tool->getResult();
@@ -320,8 +320,8 @@ final class McpToolsToolBaseTest extends UnitTestCase {
   public function testAccessGatesReadToolsByPermissionAndScope(): void {
     $definition = $this->definition('mcp_tools:get_site_status', ToolOperation::Read);
 
-    $currentUser = $this->createMock(AccountInterface::class);
-    $tool = new class([], 'mcp_tools:get_site_status', $definition, $currentUser, $this->createMock(EventDispatcherInterface::class), $this->createMock(LoggerChannelInterface::class)) extends McpToolsToolBase {
+    $currentUser = $this->createStub(AccountInterface::class);
+    $tool = new class([], 'mcp_tools:get_site_status', $definition, $currentUser, $this->createStub(EventDispatcherInterface::class), $this->createStub(LoggerChannelInterface::class)) extends McpToolsToolBase {
       protected const MCP_CATEGORY = 'site_health';
 
       public function setAccessManager(AccessManager $accessManager): void {
@@ -337,7 +337,7 @@ final class McpToolsToolBaseTest extends UnitTestCase {
     $accessManager->method('hasScope')->with(AccessManager::SCOPE_READ)->willReturn(TRUE);
     $tool->setAccessManager($accessManager);
 
-    $account = $this->createMock(AccountInterface::class);
+    $account = $this->createStub(AccountInterface::class);
     $account->method('hasPermission')
       ->willReturnCallback(static fn(string $permission): bool => $permission === 'mcp_tools use site_health');
 
@@ -352,8 +352,8 @@ final class McpToolsToolBaseTest extends UnitTestCase {
   public function testAccessGatesWriteToolsByScopeAndConfigOnlyPolicy(): void {
     $definition = $this->definition('mcp_cache:clear_all', ToolOperation::Write);
 
-    $currentUser = $this->createMock(AccountInterface::class);
-    $tool = new class([], 'mcp_cache:clear_all', $definition, $currentUser, $this->createMock(EventDispatcherInterface::class), $this->createMock(LoggerChannelInterface::class)) extends McpToolsToolBase {
+    $currentUser = $this->createStub(AccountInterface::class);
+    $tool = new class([], 'mcp_cache:clear_all', $definition, $currentUser, $this->createStub(EventDispatcherInterface::class), $this->createStub(LoggerChannelInterface::class)) extends McpToolsToolBase {
       protected const MCP_CATEGORY = 'cache';
 
       public function setAccessManager(AccessManager $accessManager): void {
@@ -365,7 +365,7 @@ final class McpToolsToolBaseTest extends UnitTestCase {
       }
     };
 
-    $account = $this->createMock(AccountInterface::class);
+    $account = $this->createStub(AccountInterface::class);
     $account->method('hasPermission')
       ->willReturnCallback(static fn(string $permission): bool => $permission === 'mcp_tools use cache');
 
@@ -400,8 +400,8 @@ final class McpToolsToolBaseTest extends UnitTestCase {
   public function testAccessGatesTriggerToolsByAdminScope(): void {
     $definition = $this->definition('mcp_recipes:apply', ToolOperation::Trigger);
 
-    $currentUser = $this->createMock(AccountInterface::class);
-    $tool = new class([], 'mcp_recipes:apply', $definition, $currentUser, $this->createMock(EventDispatcherInterface::class), $this->createMock(LoggerChannelInterface::class)) extends McpToolsToolBase {
+    $currentUser = $this->createStub(AccountInterface::class);
+    $tool = new class([], 'mcp_recipes:apply', $definition, $currentUser, $this->createStub(EventDispatcherInterface::class), $this->createStub(LoggerChannelInterface::class)) extends McpToolsToolBase {
       protected const MCP_CATEGORY = 'recipes';
 
       public function setAccessManager(AccessManager $accessManager): void {
@@ -413,7 +413,7 @@ final class McpToolsToolBaseTest extends UnitTestCase {
       }
     };
 
-    $account = $this->createMock(AccountInterface::class);
+    $account = $this->createStub(AccountInterface::class);
     $account->method('hasPermission')
       ->willReturnCallback(static fn(string $permission): bool => $permission === 'mcp_tools use recipes');
 

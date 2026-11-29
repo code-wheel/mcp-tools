@@ -50,4 +50,6 @@ limits off. For a local site only.
 ## Tools of your own
 
 Write a Tool API plugin. The server lists the plugins of modules whose
-name starts with `mcp_tools`, and every module's with `--all-tools`.
+name starts with `mcp_tools`, and with `--all-tools` those of the other
+modules ticked under "Tools of other modules" on the settings page (every
+module's until that is saved).

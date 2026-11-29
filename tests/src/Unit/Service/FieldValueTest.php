@@ -22,15 +22,16 @@ use Drupal\Tests\UnitTestCase;
  * "false" into TRUE and "abc" into 0.
  */
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class FieldValueTest extends UnitTestCase {
 
   /**
    * The value for a field of the type.
    */
   private function normalize(string $type, mixed $value): mixed {
-    $definition = $this->createMock(FieldDefinitionInterface::class);
+    $definition = $this->createStub(FieldDefinitionInterface::class);
     $definition->method('getType')->willReturn($type);
-    return FieldValue::normalize($this->createMock(EntityTypeManagerInterface::class), $definition, $value);
+    return FieldValue::normalize($this->createStub(EntityTypeManagerInterface::class), $definition, $value);
   }
 
   /**
@@ -123,10 +124,10 @@ final class FieldValueTest extends UnitTestCase {
    */
   public function testAnItemWithATypeIsMade(): void {
     [$field, $entityTypeManager, $entityFieldManager] = $this->paragraphsField();
-    $text = $this->createMock(FieldDefinitionInterface::class);
+    $text = $this->createStub(FieldDefinitionInterface::class);
     $text->method('getType')->willReturn('string');
     $entityFieldManager->method('getFieldDefinitions')->with('paragraph', 'text_block')->willReturn(['field_body' => $text]);
-    $made = $this->createMock(EntityInterface::class);
+    $made = $this->createStub(EntityInterface::class);
     $storage = $this->createMock(EntityStorageInterface::class);
     $storage->expects($this->once())->method('create')->with(['type' => 'text_block', 'field_body' => 'Hello'])->willReturn($made);
     $entityTypeManager->method('getStorage')->with('paragraph')->willReturn($storage);
@@ -142,9 +143,9 @@ final class FieldValueTest extends UnitTestCase {
    */
   public function testAnUnknownFieldInAnItemIsRefused(): void {
     [$field, $entityTypeManager, $entityFieldManager] = $this->paragraphsField();
-    $storageDefinition = $this->createMock(FieldStorageDefinitionInterface::class);
+    $storageDefinition = $this->createStub(FieldStorageDefinitionInterface::class);
     $storageDefinition->method('isBaseField')->willReturn(FALSE);
-    $text = $this->createMock(FieldDefinitionInterface::class);
+    $text = $this->createStub(FieldDefinitionInterface::class);
     $text->method('getFieldStorageDefinition')->willReturn($storageDefinition);
     $entityFieldManager->method('getFieldDefinitions')->willReturn(['field_body' => $text]);
 

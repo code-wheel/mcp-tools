@@ -1,4 +1,11 @@
 services:
+  mcp_tools.other_modules_subscriber:
+    class: Drupal\mcp_tools\EventSubscriber\OtherModulesSubscriber
+    arguments:
+      - !service_closure '@plugin.cache_clearer'
+    tags:
+      - { name: event_subscriber }
+
   logger.channel.mcp_tools:
     class: Drupal\Core\Logger\LoggerChannel
     factory: logger.factory:get

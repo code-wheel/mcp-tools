@@ -27,9 +27,9 @@ final class ToolApiGatewayTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->toolManager = $this->createMock(PluginManagerInterface::class);
+    $this->toolManager = $this->createStub(PluginManagerInterface::class);
     $this->schemaConverter = new ToolApiSchemaConverter();
-    $this->logger = $this->createMock(LoggerInterface::class);
+    $this->logger = $this->createStub(LoggerInterface::class);
   }
 
   protected function createGateway(
@@ -119,7 +119,7 @@ final class ToolApiGatewayTest extends UnitTestCase {
   public function testExecuteToolHintFollowsWhatTheSessionMayDo(): void {
     $this->toolManager->method('getDefinitions')->willReturn([]);
     $hint = function (array $scopes, bool $readOnlyMode = FALSE): array {
-      $access = $this->createMock(AccessManager::class);
+      $access = $this->createStub(AccessManager::class);
       $access->method('hasScope')->willReturnCallback(static fn(string $scope): bool => in_array($scope, $scopes, TRUE));
       $access->method('isReadOnlyMode')->willReturn($readOnlyMode);
       $gateway = new ToolApiGateway($this->toolManager, $this->schemaConverter, $this->logger, FALSE, 'mcp_tools', NULL, NULL, $access);

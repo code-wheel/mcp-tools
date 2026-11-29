@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools\Mcp;
 
 use Drupal\Component\Plugin\PluginManagerInterface;
-use Drupal\mcp_tools\Mcp\Resource\ResourceRegistry;
-use Drupal\mcp_tools\Mcp\Prompt\PromptRegistry;
 use Drupal\mcp_tools\Mcp\Error\ToolErrorHandlerInterface;
+use Drupal\mcp_tools\Mcp\Prompt\PromptRegistry;
+use Drupal\mcp_tools\Mcp\Resource\ResourceRegistry;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\McpClientBridge;
 use Drupal\mcp_tools\Service\McpToolCallContext;
+use Drupal\mcp_tools\Service\OtherModules;
 use Drupal\tool\Tool\ToolDefinition;
 use Mcp\Schema\Annotations;
 use Mcp\Schema\ServerCapabilities;
@@ -291,8 +292,7 @@ class McpToolsServerFactory {
       if (!$definition instanceof ToolDefinition) {
         continue;
       }
-      $provider = $definition->getProvider() ?? '';
-      if (!$includeAllTools && (!is_string($provider) || !str_starts_with($provider, 'mcp_tools'))) {
+      if (!OtherModules::offered($definition, $includeAllTools)) {
         continue;
       }
       // A tool that says it cannot work on this site is nobody's to call:

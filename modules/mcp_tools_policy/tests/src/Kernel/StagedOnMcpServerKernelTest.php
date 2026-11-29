@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * from any way in. On MCP Server's endpoint the middleware only let a call
  * in, and MCP Server's bridge then ran the tool itself, in Live: a site
  * that relied on the workspace for a person's review had writes go live
- * there with no word (local security review, 2026-11-29).
+ * there with no word (local security review, 2026-11-28).
  */
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]

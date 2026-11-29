@@ -32,7 +32,7 @@ use Psr\Log\NullLogger;
 final class ToolApiCallToolHandlerTest extends UnitTestCase {
 
   public function testUnknownToolReturnsMethodNotFoundError(): void {
-    $toolManager = $this->createMock(PluginManagerInterface::class);
+    $toolManager = $this->createStub(PluginManagerInterface::class);
     $toolManager->method('getDefinitions')->willReturn([]);
 
     $handler = new ToolApiCallToolHandler(
@@ -44,7 +44,7 @@ final class ToolApiCallToolHandlerTest extends UnitTestCase {
     );
 
     $request = (new CallToolRequest('mcp_tools___missing', []))->withId(1);
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
 
     $result = $handler->handle($request, $session);
 
@@ -62,7 +62,7 @@ final class ToolApiCallToolHandlerTest extends UnitTestCase {
    * not offered, and not reached by a name without "tools_" either.
    */
   public function testUnknownToolIsAnsweredWithTheClosestNames(): void {
-    $toolManager = $this->createMock(PluginManagerInterface::class);
+    $toolManager = $this->createStub(PluginManagerInterface::class);
     $toolManager->method('getDefinitions')->willReturn([
       'mcp_tools_list_content_types' => new ToolDefinition([
         'id' => 'mcp_tools_list_content_types',
@@ -95,7 +95,7 @@ final class ToolApiCallToolHandlerTest extends UnitTestCase {
       new ToolInputValidator(new ToolApiSchemaConverter(), new NullLogger()),
     );
 
-    $result = $handler->handle((new CallToolRequest('mcp_content_types_list', []))->withId(7), $this->createMock(SessionInterface::class));
+    $result = $handler->handle((new CallToolRequest('mcp_content_types_list', []))->withId(7), $this->createStub(SessionInterface::class));
 
     $this->assertInstanceOf(Error::class, $result);
     $this->assertSame(Error::METHOD_NOT_FOUND, $result->code);
@@ -105,18 +105,18 @@ final class ToolApiCallToolHandlerTest extends UnitTestCase {
 
     // "tools_" left out of the name of a tool this server does not serve:
     // unknown under the name that was used, and the tool is not named.
-    $elsewhere = $handler->handle((new CallToolRequest('mcp_elsewhere', []))->withId(9), $this->createMock(SessionInterface::class));
+    $elsewhere = $handler->handle((new CallToolRequest('mcp_elsewhere', []))->withId(9), $this->createStub(SessionInterface::class));
     $this->assertInstanceOf(Error::class, $elsewhere);
     $this->assertSame(Error::METHOD_NOT_FOUND, $elsewhere->code);
     $this->assertSame('Unknown tool: mcp_elsewhere', $elsewhere->message);
 
     // Nothing close: the plain answer, as before.
-    $none = $handler->handle((new CallToolRequest('zebra_crossing', []))->withId(8), $this->createMock(SessionInterface::class));
+    $none = $handler->handle((new CallToolRequest('zebra_crossing', []))->withId(8), $this->createStub(SessionInterface::class));
     $this->assertSame('Unknown tool: zebra_crossing', $none->message);
   }
 
   public function testProviderIsFilteredWhenIncludeAllToolsFalse(): void {
-    $toolManager = $this->createMock(PluginManagerInterface::class);
+    $toolManager = $this->createStub(PluginManagerInterface::class);
 
     $otherDefinition = new ToolDefinition([
       'id' => 'other:test',
@@ -140,7 +140,7 @@ final class ToolApiCallToolHandlerTest extends UnitTestCase {
     );
 
     $request = (new CallToolRequest('other___test', []))->withId('req-1');
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
 
     $result = $handler->handle($request, $session);
 
@@ -178,9 +178,9 @@ final class ToolApiCallToolHandlerTest extends UnitTestCase {
   }
 
   public function testInvalidArgumentsReturnErrorResult(): void {
-    $toolManager = $this->createMock(PluginManagerInterface::class);
+    $toolManager = $this->createStub(PluginManagerInterface::class);
 
-    $countDefinition = $this->createMock(InputDefinitionInterface::class);
+    $countDefinition = $this->createStub(InputDefinitionInterface::class);
     $countDefinition->method('getDataType')->willReturn('integer');
     $countDefinition->method('isRequired')->willReturn(TRUE);
     $countDefinition->method('getDescription')->willReturn(NULL);
@@ -212,7 +212,7 @@ final class ToolApiCallToolHandlerTest extends UnitTestCase {
     );
 
     $request = (new CallToolRequest('mcp_tools___validate', ['count' => 'not-a-number']))->withId('invalid-1');
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
 
     $result = $handler->handle($request, $session);
 
@@ -231,7 +231,7 @@ final class ToolApiCallToolHandlerTest extends UnitTestCase {
    * class does not have.
    */
   public function testListInputArgumentsAreValidated(): void {
-    $toolManager = $this->createMock(PluginManagerInterface::class);
+    $toolManager = $this->createStub(PluginManagerInterface::class);
 
     // The schema converter prints descriptions, which needs a translation
     // service the unit test does not have: give the markup a stub.
@@ -243,7 +243,7 @@ final class ToolApiCallToolHandlerTest extends UnitTestCase {
       constraints: [],
       item_definition: new InputDefinition('string', $t('Tag'), $t('A tag name.')),
     );
-    $countDefinition = $this->createMock(InputDefinitionInterface::class);
+    $countDefinition = $this->createStub(InputDefinitionInterface::class);
     $countDefinition->method('getDataType')->willReturn('integer');
     $countDefinition->method('isRequired')->willReturn(TRUE);
     $countDefinition->method('getDescription')->willReturn(NULL);
@@ -277,7 +277,7 @@ final class ToolApiCallToolHandlerTest extends UnitTestCase {
     // The list is fine; the bad count stops the call at the input check, so
     // no tool has to run.
     $request = (new CallToolRequest('other_module___tagged', ['tags' => ['a', 'b'], 'count' => 'many']))->withId('list-1');
-    $result = $handler->handle($request, $this->createMock(SessionInterface::class));
+    $result = $handler->handle($request, $this->createStub(SessionInterface::class));
 
     $this->assertInstanceOf(Response::class, $result);
     $this->assertTrue($result->result->isError);

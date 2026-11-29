@@ -17,15 +17,15 @@ use Drupal\Tests\UnitTestCase;
 final class SiteHealthServiceTest extends UnitTestCase {
 
   public function testGetCronStatusReturnsUnknownWhenNeverRun(): void {
-    $modules = $this->createMock(ModuleExtensionList::class);
+    $modules = $this->createStub(ModuleExtensionList::class);
     $modules->method('getAllInstalledInfo')->willReturn([]);
 
-    $state = $this->createMock(StateInterface::class);
+    $state = $this->createStub(StateInterface::class);
     $state->method('get')->willReturnMap([
       ['system.cron_last', 0, 0],
     ]);
 
-    $database = $this->createMock(Connection::class);
+    $database = $this->createStub(Connection::class);
 
     $cronConfig = $this->createMock(ImmutableConfig::class);
     $cronConfig->method('get')->with('threshold.autorun')->willReturn(10800);
@@ -47,7 +47,7 @@ final class SiteHealthServiceTest extends UnitTestCase {
   }
 
   public function testGetInstalledModulesFiltersCoreByDefault(): void {
-    $modules = $this->createMock(ModuleExtensionList::class);
+    $modules = $this->createStub(ModuleExtensionList::class);
     $modules->method('getAllInstalledInfo')->willReturn([
       'system' => ['status' => TRUE, 'package' => 'Core', 'name' => 'System'],
       'mcp_tools' => ['status' => TRUE, 'package' => 'Custom', 'name' => 'MCP Tools'],
@@ -57,9 +57,9 @@ final class SiteHealthServiceTest extends UnitTestCase {
 
     $service = new SiteHealthService(
       $modules,
-      $this->createMock(StateInterface::class),
-      $this->createMock(Connection::class),
-      $this->createMock(ConfigFactoryInterface::class),
+      $this->createStub(StateInterface::class),
+      $this->createStub(Connection::class),
+      $this->createStub(ConfigFactoryInterface::class),
     );
 
     $withoutCore = $service->getInstalledModules(FALSE);
@@ -76,7 +76,7 @@ final class SiteHealthServiceTest extends UnitTestCase {
   }
 
   public function testGetSiteStatusIncludesModuleSummary(): void {
-    $modules = $this->createMock(ModuleExtensionList::class);
+    $modules = $this->createStub(ModuleExtensionList::class);
     // The shape core really returns: the info of installed modules only,
     // with no "status" key. The old fixture invented that key plus a
     // disabled module, which hid that the service counted 0 on real sites
@@ -88,17 +88,17 @@ final class SiteHealthServiceTest extends UnitTestCase {
       'contrib_example' => ['package' => 'Contrib'],
     ]);
 
-    $state = $this->createMock(StateInterface::class);
+    $state = $this->createStub(StateInterface::class);
     $state->method('get')->willReturnMap([
       ['system.cron_last', 0, 0],
       ['system.maintenance_mode', FALSE, FALSE],
     ]);
 
-    $database = $this->createMock(Connection::class);
+    $database = $this->createStub(Connection::class);
     $database->method('driver')->willReturn('sqlite');
     $database->method('version')->willReturn('3');
 
-    $siteConfig = $this->createMock(ImmutableConfig::class);
+    $siteConfig = $this->createStub(ImmutableConfig::class);
     $siteConfig->method('get')->willReturnMap([
       ['name', 'Test site'],
       ['uuid', 'test-uuid'],
@@ -110,7 +110,7 @@ final class SiteHealthServiceTest extends UnitTestCase {
     $cronConfig = $this->createMock(ImmutableConfig::class);
     $cronConfig->method('get')->with('threshold.autorun')->willReturn(10800);
 
-    $configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
     $configFactory->method('get')->willReturnMap([
       ['system.site', $siteConfig],
       ['core.extension', $extensionConfig],

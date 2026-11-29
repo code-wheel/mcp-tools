@@ -81,7 +81,7 @@ final class SaveGuard {
     // this save and this user, not the values. The unchanged content fails
     // the same way, so the difference dropped it: an author who may only
     // make drafts kept "published", and the edit went live with no review
-    // (found 2026-11-29). These are never dropped.
+    // (found 2026-11-28). These are never dropped.
     $new = array_values(array_unique(array_merge($always, $new)));
     if ($new === []) {
       return;

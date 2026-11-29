@@ -149,7 +149,7 @@ final class TermParentsKernelTest extends KernelTestBase {
       'mcp_tools',
       new ToolInputValidator(new ToolApiSchemaConverter(), new NullLogger()),
     );
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     foreach (['Fruit' => 'Food', 'Bread' => (int) $food->id()] as $n => $parent) {
       $response = $handler->handle((new CallToolRequest('mcp_structure_create_term', ['vocabulary' => 'tags', 'name' => $n, 'parent' => $parent]))->withId($n), $session);
       $this->assertInstanceOf(Response::class, $response);

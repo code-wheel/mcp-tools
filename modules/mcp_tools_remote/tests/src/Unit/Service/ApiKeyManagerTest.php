@@ -24,7 +24,7 @@ final class ApiKeyManagerTest extends UnitTestCase {
 
     $this->stateStorage = [];
 
-    $this->state = $this->createMock(StateInterface::class);
+    $this->state = $this->createStub(StateInterface::class);
     $this->state->method('get')
       ->willReturnCallback(function (string $key, mixed $default = NULL) {
         return $this->stateStorage[$key] ?? $default;
@@ -34,10 +34,10 @@ final class ApiKeyManagerTest extends UnitTestCase {
         $this->stateStorage[$key] = $value;
       });
 
-    $this->privateKey = $this->createMock(PrivateKey::class);
+    $this->privateKey = $this->createStub(PrivateKey::class);
     $this->privateKey->method('get')->willReturn('test-pepper');
 
-    $this->time = $this->createMock(TimeInterface::class);
+    $this->time = $this->createStub(TimeInterface::class);
     $this->time->method('getRequestTime')->willReturn(1700000000);
     $this->time->method('getCurrentTime')->willReturn(1700000000);
   }
@@ -66,7 +66,7 @@ final class ApiKeyManagerTest extends UnitTestCase {
 
   public function testValidateRejectsExpiredKeys(): void {
     $now = 1700000000;
-    $time = $this->createMock(TimeInterface::class);
+    $time = $this->createStub(TimeInterface::class);
     $time->method('getRequestTime')->willReturnCallback(static function () use (&$now): int {
       return $now;
     });

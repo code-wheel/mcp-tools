@@ -17,16 +17,16 @@ use Drupal\Tests\UnitTestCase;
 final class UltimateCronServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): UltimateCronService {
-    $jobStorage = $overrides['job_storage'] ?? $this->createMock(EntityStorageInterface::class);
+    $jobStorage = $overrides['job_storage'] ?? $this->createStub(EntityStorageInterface::class);
 
-    $entityTypeManager = $overrides['entity_type_manager'] ?? $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $overrides['entity_type_manager'] ?? $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')
       ->with('ultimate_cron_job')
       ->willReturn($jobStorage);
 
     return new UltimateCronService(
       $entityTypeManager,
-      $overrides['database'] ?? $this->createMock(Connection::class),
+      $overrides['database'] ?? $this->createStub(Connection::class),
     );
   }
 
@@ -201,7 +201,7 @@ final class UltimateCronServiceTest extends UnitTestCase {
   }
 
   private function createEmptySelectMock(): SelectInterface {
-    $statement = $this->createMock(StatementInterface::class);
+    $statement = $this->createStub(StatementInterface::class);
     $statement->method('fetchObject')->willReturn(FALSE);
 
     $select = $this->createMock(SelectInterface::class);

@@ -18,6 +18,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\PerformanceAnalyzer::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class PerformanceAnalyzerTest extends UnitTestCase {
 
   private Connection $database;
@@ -27,7 +28,7 @@ final class PerformanceAnalyzerTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->database = $this->createMock(Connection::class);
+    $this->database = $this->createStub(Connection::class);
     // The table size query is MySQL's and only runs there.
     $this->database->method('databaseType')->willReturn('mysql');
     $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
@@ -44,7 +45,7 @@ final class PerformanceAnalyzerTest extends UnitTestCase {
    * On other databases the MySQL table size query is not sent.
    */
   public function testTableSizesAreOnlyReadOnMysql(): void {
-    $performanceConfig = $this->createMock(ImmutableConfig::class);
+    $performanceConfig = $this->createStub(ImmutableConfig::class);
     $performanceConfig->method('get')->willReturn(NULL);
     $this->configFactory->method('get')->with('system.performance')->willReturn($performanceConfig);
     $this->moduleHandler->method('moduleExists')->willReturn(FALSE);
@@ -62,7 +63,7 @@ final class PerformanceAnalyzerTest extends UnitTestCase {
   }
 
   public function testAnalyzePerformanceReturnsCacheSettings(): void {
-    $performanceConfig = $this->createMock(ImmutableConfig::class);
+    $performanceConfig = $this->createStub(ImmutableConfig::class);
     $performanceConfig->method('get')->willReturnMap([
       ['cache.page.max_age', 3600],
       ['css.preprocess', TRUE],
@@ -72,7 +73,7 @@ final class PerformanceAnalyzerTest extends UnitTestCase {
     $this->moduleHandler->method('moduleExists')->willReturn(FALSE);
 
     // Mock database query for table sizes.
-    $statement = $this->createMock(StatementInterface::class);
+    $statement = $this->createStub(StatementInterface::class);
     $statement->method('fetchAll')->willReturn([]);
     $this->database->method('query')->willReturn($statement);
 
@@ -85,26 +86,26 @@ final class PerformanceAnalyzerTest extends UnitTestCase {
   }
 
   public function testAnalyzePerformanceWithDblog(): void {
-    $performanceConfig = $this->createMock(ImmutableConfig::class);
+    $performanceConfig = $this->createStub(ImmutableConfig::class);
     $performanceConfig->method('get')->willReturn(NULL);
     $this->configFactory->method('get')->willReturn($performanceConfig);
     $this->moduleHandler->method('moduleExists')->with('dblog')->willReturn(TRUE);
 
     // Mock select query for watchdog errors.
-    $selectQuery = $this->createMock(SelectInterface::class);
+    $selectQuery = $this->createStub(SelectInterface::class);
     $selectQuery->method('fields')->willReturnSelf();
     $selectQuery->method('condition')->willReturnSelf();
     $selectQuery->method('orderBy')->willReturnSelf();
     $selectQuery->method('range')->willReturnSelf();
 
-    $statement = $this->createMock(StatementInterface::class);
+    $statement = $this->createStub(StatementInterface::class);
     $statement->method('fetchAll')->willReturn([]);
     $selectQuery->method('execute')->willReturn($statement);
 
     $this->database->method('select')->willReturn($selectQuery);
 
     // Mock database query for table sizes.
-    $sizeStatement = $this->createMock(StatementInterface::class);
+    $sizeStatement = $this->createStub(StatementInterface::class);
     $sizeStatement->method('fetchAll')->willReturn([
       (object) ['table_name' => 'node', 'size_mb' => 10.5],
       (object) ['table_name' => 'watchdog', 'size_mb' => 5.2],
@@ -121,7 +122,7 @@ final class PerformanceAnalyzerTest extends UnitTestCase {
 
   public function testAnalyzePerformanceGeneratesSuggestions(): void {
     // Cache disabled config.
-    $performanceConfig = $this->createMock(ImmutableConfig::class);
+    $performanceConfig = $this->createStub(ImmutableConfig::class);
     $performanceConfig->method('get')->willReturnMap([
       ['cache.page.max_age', 0],
       ['css.preprocess', FALSE],
@@ -130,7 +131,7 @@ final class PerformanceAnalyzerTest extends UnitTestCase {
     $this->configFactory->method('get')->willReturn($performanceConfig);
     $this->moduleHandler->method('moduleExists')->willReturn(FALSE);
 
-    $statement = $this->createMock(StatementInterface::class);
+    $statement = $this->createStub(StatementInterface::class);
     $statement->method('fetchAll')->willReturn([]);
     $this->database->method('query')->willReturn($statement);
 

@@ -13,6 +13,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_config\Service\ConfigComparisonService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class ConfigComparisonServiceTest extends UnitTestCase {
 
   private StorageInterface $activeStorage;

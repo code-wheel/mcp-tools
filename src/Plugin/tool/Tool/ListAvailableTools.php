@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools\Plugin\tool\Tool;
 
-use Symfony\Component\DependencyInjection\ContainerInterface;
-use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mcp_tools\Service\OtherModules;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Tool plugin implementation.
@@ -105,8 +106,9 @@ class ListAvailableTools extends McpToolsToolBase {
         continue;
       }
 
-      // Only include MCP tools.
-      if (!str_starts_with($id, 'mcp_')) {
+      // MCP Tools' own tools, by module: a tool ID of another module can
+      // start with mcp_ too (review of beta34, 2026-11-28).
+      if (!OtherModules::isOwn((string) ($definition->getProvider() ?? ''))) {
         continue;
       }
 

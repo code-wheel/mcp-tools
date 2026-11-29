@@ -28,6 +28,7 @@ use Symfony\Component\Uid\Uuid;
  */
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class ElicitationConfirmationKernelTest extends KernelTestBase {
 
   use SdkSuspensionTrait;

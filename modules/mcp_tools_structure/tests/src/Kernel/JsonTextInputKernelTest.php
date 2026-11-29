@@ -59,14 +59,14 @@ final class JsonTextInputKernelTest extends KernelTestBase {
       new ToolInputValidator(new ToolApiSchemaConverter(), new NullLogger()),
     );
     $request = (new CallToolRequest('mcp_structure_create_role', ['id' => 'reviewer', 'label' => 'Reviewer', 'permissions' => '["access content"]']))->withId(1);
-    $response = $handler->handle($request, $this->createMock(SessionInterface::class));
+    $response = $handler->handle($request, $this->createStub(SessionInterface::class));
     $this->assertInstanceOf(Response::class, $response);
     $this->assertFalse($response->result->isError, (string) $response->result->content[0]->text);
     $this->assertTrue(Role::load('reviewer')->hasPermission('access content'));
 
     // A plain string that is not JSON stays what it was: one item.
     $request = (new CallToolRequest('mcp_structure_create_role', ['id' => 'reader', 'label' => 'Reader', 'permissions' => 'access content']))->withId(2);
-    $response = $handler->handle($request, $this->createMock(SessionInterface::class));
+    $response = $handler->handle($request, $this->createStub(SessionInterface::class));
     $this->assertFalse($response->result->isError, (string) $response->result->content[0]->text);
     $this->assertTrue(Role::load('reader')->hasPermission('access content'));
   }

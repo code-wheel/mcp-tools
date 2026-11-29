@@ -20,7 +20,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * A paragraph's revisions belong to the page that holds it. With a draft
  * of the page waiting, the tool made a new paragraph revision of its own,
  * which no revision of the page points to: the change was lost, and the
- * answer said to publish it (local security review, 2026-11-29).
+ * answer said to publish it (local security review, 2026-11-28).
  */
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_jsonapi')]

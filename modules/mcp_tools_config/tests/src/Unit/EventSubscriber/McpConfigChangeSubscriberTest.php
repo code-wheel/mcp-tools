@@ -18,6 +18,7 @@ use PHPUnit\Framework\TestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_config\EventSubscriber\McpConfigChangeSubscriber::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class McpConfigChangeSubscriberTest extends TestCase {
 
   private ConfigManagementService $configManagement;
@@ -27,7 +28,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
   protected function setUp(): void {
     parent::setUp();
     $this->configManagement = $this->createMock(ConfigManagementService::class);
-    $this->toolCallContext = $this->createMock(McpToolCallContext::class);
+    $this->toolCallContext = $this->createStub(McpToolCallContext::class);
 
     $this->subscriber = new McpConfigChangeSubscriber(
       $this->configManagement,
@@ -51,7 +52,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
 
     $this->configManagement->expects($this->never())->method('trackChange');
 
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
     $event = new ConfigCrudEvent($config);
 
     $this->subscriber->onConfigSave($event);
@@ -60,7 +61,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
   public function testOnConfigSaveIgnoresEmptyConfigName(): void {
     $this->toolCallContext->method('isActive')->willReturn(TRUE);
 
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
     $config->method('getName')->willReturn('');
 
     $this->configManagement->expects($this->never())->method('trackChange');
@@ -72,7 +73,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
   public function testOnConfigSaveTracksCreateForNewConfig(): void {
     $this->toolCallContext->method('isActive')->willReturn(TRUE);
 
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
     $config->method('getName')->willReturn('system.site');
     $config->method('getOriginal')->willReturn([]);
 
@@ -87,7 +88,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
   public function testOnConfigSaveTracksUpdateForExistingConfig(): void {
     $this->toolCallContext->method('isActive')->willReturn(TRUE);
 
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
     $config->method('getName')->willReturn('system.site');
     $config->method('getOriginal')->willReturn(['name' => 'Old Site']);
 
@@ -104,7 +105,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
 
     $this->configManagement->expects($this->never())->method('trackChange');
 
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
     $event = new ConfigCrudEvent($config);
 
     $this->subscriber->onConfigDelete($event);
@@ -113,7 +114,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
   public function testOnConfigDeleteIgnoresEmptyConfigName(): void {
     $this->toolCallContext->method('isActive')->willReturn(TRUE);
 
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
     $config->method('getName')->willReturn('');
 
     $this->configManagement->expects($this->never())->method('trackChange');
@@ -125,7 +126,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
   public function testOnConfigDeleteTracksDelete(): void {
     $this->toolCallContext->method('isActive')->willReturn(TRUE);
 
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
     $config->method('getName')->willReturn('views.view.content');
 
     $this->configManagement->expects($this->once())
@@ -141,7 +142,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
 
     $this->configManagement->expects($this->never())->method('trackChange');
 
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
     $event = new ConfigRenameEvent($config, 'old.config');
 
     $this->subscriber->onConfigRename($event);
@@ -150,7 +151,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
   public function testOnConfigRenameTracksRenameForBothNames(): void {
     $this->toolCallContext->method('isActive')->willReturn(TRUE);
 
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
     $config->method('getName')->willReturn('new.config');
 
     $this->configManagement->expects($this->exactly(2))
@@ -167,7 +168,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
   public function testOnConfigRenameIgnoresEmptyOldName(): void {
     $this->toolCallContext->method('isActive')->willReturn(TRUE);
 
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
     $config->method('getName')->willReturn('new.config');
 
     $this->configManagement->expects($this->once())
@@ -181,7 +182,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
   public function testOnConfigRenameIgnoresEmptyNewName(): void {
     $this->toolCallContext->method('isActive')->willReturn(TRUE);
 
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
     $config->method('getName')->willReturn('');
 
     $this->configManagement->expects($this->once())

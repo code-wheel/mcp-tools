@@ -20,6 +20,7 @@ use Drupal\user\RoleInterface;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_structure\Service\RoleService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class RoleServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -35,13 +36,13 @@ class RoleServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->permissionHandler = $this->createMock(PermissionHandlerInterface::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->permissionHandler = $this->createStub(PermissionHandlerInterface::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
 
     $this->roleStorage = $this->createMock(EntityStorageInterface::class);
-    $this->userStorage = $this->createMock(EntityStorageInterface::class);
+    $this->userStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->willReturnMap([
@@ -140,7 +141,7 @@ class RoleServiceTest extends UnitTestCase {
   public function testCreateRoleAlreadyExists(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $existingRole = $this->createMock(RoleInterface::class);
+    $existingRole = $this->createStub(RoleInterface::class);
     $this->roleStorage->method('load')->with('editor')->willReturn($existingRole);
 
     $service = $this->createRoleService();
@@ -295,7 +296,7 @@ class RoleServiceTest extends UnitTestCase {
   public function testGrantPermissionsBlocksDangerousPermissions(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $role = $this->createMock(RoleInterface::class);
+    $role = $this->createStub(RoleInterface::class);
     $this->roleStorage->method('load')->with('editor')->willReturn($role);
 
     $this->permissionHandler->method('getPermissions')->willReturn([
@@ -318,7 +319,7 @@ class RoleServiceTest extends UnitTestCase {
   public function testGrantPermissionsBlocksAllDangerousPermissions(string $dangerousPermission): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $role = $this->createMock(RoleInterface::class);
+    $role = $this->createStub(RoleInterface::class);
     $this->roleStorage->method('load')->with('editor')->willReturn($role);
 
     $this->permissionHandler->method('getPermissions')->willReturn([
@@ -377,7 +378,7 @@ class RoleServiceTest extends UnitTestCase {
   public function testRevokePermissionsTracksDidntHave(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $role = $this->createMock(RoleInterface::class);
+    $role = $this->createStub(RoleInterface::class);
     $role->method('label')->willReturn('Editor');
     $role->method('hasPermission')
       ->willReturnCallback(function ($permission) {

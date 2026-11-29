@@ -20,6 +20,7 @@ use Psr\Log\LoggerInterface;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_templates\Service\ComponentFactory::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_templates')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class ComponentFactoryTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -38,7 +39,7 @@ final class ComponentFactoryTest extends UnitTestCase {
   }
 
   public function testCreateVocabulariesEmpty(): void {
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $this->entityTypeManager->method('getStorage')
       ->with('taxonomy_vocabulary')
       ->willReturn($storage);
@@ -51,9 +52,9 @@ final class ComponentFactoryTest extends UnitTestCase {
   }
 
   public function testCreateVocabulariesCreatesNew(): void {
-    $vocabulary = $this->createMock(VocabularyInterface::class);
+    $vocabulary = $this->createStub(VocabularyInterface::class);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
     $storage->method('create')->willReturn($vocabulary);
 
@@ -71,9 +72,9 @@ final class ComponentFactoryTest extends UnitTestCase {
   }
 
   public function testCreateVocabulariesSkipsExisting(): void {
-    $existing = $this->createMock(VocabularyInterface::class);
+    $existing = $this->createStub(VocabularyInterface::class);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($existing);
 
     $this->entityTypeManager->method('getStorage')
@@ -90,7 +91,7 @@ final class ComponentFactoryTest extends UnitTestCase {
   }
 
   public function testCreateVocabulariesHandlesException(): void {
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
     $storage->method('create')->willThrowException(new \Exception('Database error'));
 
@@ -108,9 +109,9 @@ final class ComponentFactoryTest extends UnitTestCase {
   }
 
   public function testCreateRolesCreatesNew(): void {
-    $role = $this->createMock(RoleInterface::class);
+    $role = $this->createStub(RoleInterface::class);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
     $storage->method('create')->willReturn($role);
 
@@ -131,9 +132,9 @@ final class ComponentFactoryTest extends UnitTestCase {
   }
 
   public function testCreateRolesSkipsExisting(): void {
-    $existing = $this->createMock(RoleInterface::class);
+    $existing = $this->createStub(RoleInterface::class);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($existing);
 
     $this->entityTypeManager->method('getStorage')
@@ -150,7 +151,7 @@ final class ComponentFactoryTest extends UnitTestCase {
 
   public function testCreateContentTypesCreatesNew(): void {
     // Use EntityInterface instead of NodeType to avoid constant dependency.
-    $nodeType = $this->createMock(EntityInterface::class);
+    $nodeType = $this->createStub(EntityInterface::class);
 
     $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
     $nodeTypeStorage->method('load')->willReturn(NULL);
@@ -175,9 +176,9 @@ final class ComponentFactoryTest extends UnitTestCase {
 
   public function testCreateContentTypesSkipsExisting(): void {
     // Use EntityInterface instead of NodeType to avoid constant dependency.
-    $existing = $this->createMock(EntityInterface::class);
+    $existing = $this->createStub(EntityInterface::class);
 
-    $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeTypeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeTypeStorage->method('load')->willReturn($existing);
 
     $this->entityTypeManager->method('getStorage')
@@ -208,11 +209,11 @@ final class ComponentFactoryTest extends UnitTestCase {
 
   public function testCreateMediaTypesCreatesNew(): void {
     // A media type as Drupal's is: its source makes the source field.
-    $fieldStorage = $this->createMock(\Drupal\Core\Field\FieldStorageDefinitionInterface::class);
+    $fieldStorage = $this->createStub(\Drupal\Core\Field\FieldStorageDefinitionInterface::class);
     $field = $this->getMockBuilder('\\Drupal\\field\\Entity\\FieldConfig')->disableOriginalConstructor()->getMock();
     $field->method('getName')->willReturn('field_media_document');
     $field->method('getFieldStorageDefinition')->willReturn($this->getMockBuilder('\\Drupal\\field\\Entity\\FieldStorageConfig')->disableOriginalConstructor()->getMock());
-    $source = $this->createMock(\Drupal\media\MediaSourceInterface::class);
+    $source = $this->createStub(\Drupal\media\MediaSourceInterface::class);
     $source->method('createSourceField')->willReturn($field);
     $mediaType = $this->getMockBuilder('\\Drupal\\media\\Entity\\MediaType')
       ->disableOriginalConstructor()
@@ -224,7 +225,7 @@ final class ComponentFactoryTest extends UnitTestCase {
       return $mediaType;
     });
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
     $storage->method('create')->willReturn($mediaType);
 
@@ -261,7 +262,7 @@ final class ComponentFactoryTest extends UnitTestCase {
       ->disableOriginalConstructor()
       ->getMock();
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
     $storage->method('create')->willReturn($view);
 
@@ -288,7 +289,7 @@ final class ComponentFactoryTest extends UnitTestCase {
       ->disableOriginalConstructor()
       ->getMock();
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
     $storage->method('create')->willReturn($view);
 
@@ -311,7 +312,7 @@ final class ComponentFactoryTest extends UnitTestCase {
       ->disableOriginalConstructor()
       ->getMock();
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
     $storage->method('create')->willReturn($view);
 
@@ -337,7 +338,7 @@ final class ComponentFactoryTest extends UnitTestCase {
       ->disableOriginalConstructor()
       ->getMock();
     $given = NULL;
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
     $storage->method('create')->willReturnCallback(function (array $values) use (&$given, $view) {
       $given = $values;
@@ -356,7 +357,7 @@ final class ComponentFactoryTest extends UnitTestCase {
       ->disableOriginalConstructor()
       ->getMock();
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($existing);
 
     $this->entityTypeManager->method('getStorage')
@@ -372,7 +373,7 @@ final class ComponentFactoryTest extends UnitTestCase {
   }
 
   public function testConfigureFieldDisplayLogsWarningOnException(): void {
-    $formDisplayStorage = $this->createMock(EntityStorageInterface::class);
+    $formDisplayStorage = $this->createStub(EntityStorageInterface::class);
     $formDisplayStorage->method('load')->willReturn(NULL);
     $formDisplayStorage->method('create')
       ->willThrowException(new \Exception('Display configuration error'));

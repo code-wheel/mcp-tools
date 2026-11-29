@@ -23,6 +23,7 @@ use Drupal\tool\Attribute\Tool;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(ParagraphsService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_paragraphs')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class ParagraphsServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -57,18 +58,18 @@ final class ParagraphsServiceTest extends UnitTestCase {
       $this->markTestSkipped('Paragraphs module is not installed.');
     }
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->entityFieldManager = $this->createMock(EntityFieldManagerInterface::class);
-    $this->fieldTypeManager = $this->createMock(FieldTypePluginManagerInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->entityFieldManager = $this->createStub(EntityFieldManagerInterface::class);
+    $this->fieldTypeManager = $this->createStub(FieldTypePluginManagerInterface::class);
     // Every field type is there, but the ones a test says are off.
     $this->fieldTypeManager->method('hasDefinition')
       ->willReturnCallback(fn (string $type): bool => !in_array($type, $this->missingFieldTypes, TRUE));
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
     $this->paragraphsTypeStorage = $this->createMock(EntityStorageInterface::class);
-    $this->paragraphStorage = $this->createMock(EntityStorageInterface::class);
+    $this->paragraphStorage = $this->createStub(EntityStorageInterface::class);
     $this->fieldConfigStorage = $this->createMock(EntityStorageInterface::class);
-    $this->fieldStorageConfigStorage = $this->createMock(EntityStorageInterface::class);
+    $this->fieldStorageConfigStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->willReturnMap([
@@ -92,7 +93,7 @@ final class ParagraphsServiceTest extends UnitTestCase {
       $this->accessManager,
       $this->auditLogger,
       $this->fieldTypeManager,
-      $this->createMock(EntityDisplayRepositoryInterface::class),
+      $this->createStub(EntityDisplayRepositoryInterface::class),
     );
   }
 
@@ -389,7 +390,7 @@ final class ParagraphsServiceTest extends UnitTestCase {
       ->with('text')
       ->willReturn($type);
 
-    $existingField = $this->createMock(FieldDefinitionInterface::class);
+    $existingField = $this->createStub(FieldDefinitionInterface::class);
     $this->fieldDefinitions = ['field_title' => $existingField];
 
     $service = $this->createService();
@@ -474,17 +475,17 @@ final class ParagraphsServiceTest extends UnitTestCase {
     // Create fresh entityFieldManager mock for this specific test.
     $entityFieldManager = $this->createMock(EntityFieldManagerInterface::class);
 
-    $fieldStorage = $this->createMock(FieldStorageDefinitionInterface::class);
+    $fieldStorage = $this->createStub(FieldStorageDefinitionInterface::class);
     $fieldStorage->method('getCardinality')->willReturn(1);
 
-    $customField = $this->createMock(FieldDefinitionInterface::class);
+    $customField = $this->createStub(FieldDefinitionInterface::class);
     $customField->method('getType')->willReturn('string');
     $customField->method('getLabel')->willReturn('Title');
     $customField->method('isRequired')->willReturn(FALSE);
     $customField->method('getDescription')->willReturn('');
     $customField->method('getFieldStorageDefinition')->willReturn($fieldStorage);
 
-    $baseField = $this->createMock(FieldDefinitionInterface::class);
+    $baseField = $this->createStub(FieldDefinitionInterface::class);
 
     $entityFieldManager->method('getFieldDefinitions')
       ->with('paragraph', 'text')
@@ -500,7 +501,7 @@ final class ParagraphsServiceTest extends UnitTestCase {
       $this->accessManager,
       $this->auditLogger,
       $this->fieldTypeManager,
-      $this->createMock(EntityDisplayRepositoryInterface::class),
+      $this->createStub(EntityDisplayRepositoryInterface::class),
     );
 
     $method = new \ReflectionMethod($service, 'getFieldsForBundle');

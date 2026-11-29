@@ -18,6 +18,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\LinkAnalyzer::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class LinkAnalyzerTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -29,9 +30,9 @@ final class LinkAnalyzerTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->httpClient = $this->createMock(ClientInterface::class);
-    $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
-    $this->requestStack = $this->createMock(RequestStack::class);
+    $this->httpClient = $this->createStub(ClientInterface::class);
+    $this->configFactory = $this->createStub(ConfigFactoryInterface::class);
+    $this->requestStack = $this->createStub(RequestStack::class);
 
     $this->analyzer = new LinkAnalyzer(
       $this->entityTypeManager,
@@ -42,7 +43,7 @@ final class LinkAnalyzerTest extends UnitTestCase {
   }
 
   public function testFindBrokenLinksNoAllowedHosts(): void {
-    $config = $this->createMock(ImmutableConfig::class);
+    $config = $this->createStub(ImmutableConfig::class);
     $config->method('get')->willReturnMap([
       ['allowed_hosts', []],
     ]);
@@ -96,18 +97,18 @@ final class LinkAnalyzerTest extends UnitTestCase {
     $config->method('get')->with('allowed_hosts')->willReturn(['example.com']);
     $this->configFactory->method('get')->willReturn($config);
 
-    $request = $this->createMock(Request::class);
+    $request = $this->createStub(Request::class);
     $request->method('getSchemeAndHttpHost')->willReturn('https://example.com');
     $this->requestStack->method('getCurrentRequest')->willReturn($request);
 
     // Mock node storage returning empty results.
-    $query = $this->createMock(\Drupal\Core\Entity\Query\QueryInterface::class);
+    $query = $this->createStub(\Drupal\Core\Entity\Query\QueryInterface::class);
     $query->method('condition')->willReturnSelf();
     $query->method('accessCheck')->willReturnSelf();
     $query->method('range')->willReturnSelf();
     $query->method('execute')->willReturn([]);
 
-    $nodeStorage = $this->createMock(\Drupal\Core\Entity\EntityStorageInterface::class);
+    $nodeStorage = $this->createStub(\Drupal\Core\Entity\EntityStorageInterface::class);
     $nodeStorage->method('getQuery')->willReturn($query);
     $nodeStorage->method('loadMultiple')->willReturn([]);
 

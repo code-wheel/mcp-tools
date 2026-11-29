@@ -19,7 +19,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * content. The tools listed every revision's title and compared field
  * text on the permission alone, so a user who may not see an unpublished
  * page of someone else read its drafts (local security review,
- * 2026-11-29).
+ * 2026-11-28).
  */
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]

@@ -19,7 +19,7 @@ use Drupal\workspaces\Entity\Workspace;
  * call is staged in, core refused it (only some types may be saved in a
  * workspace), and the content save it belonged to went with it: with both
  * modules on, every staged write failed (local security review,
- * 2026-11-29). The record is about the call, not the content: it is
+ * 2026-11-28). The record is about the call, not the content: it is
  * saved wherever the call runs.
  */
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

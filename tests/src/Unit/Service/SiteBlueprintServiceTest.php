@@ -24,10 +24,10 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->entityFieldManager = $this->createMock(EntityFieldManagerInterface::class);
-    $this->moduleHandler = $this->createMock(ModuleHandlerInterface::class);
-    $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->entityFieldManager = $this->createStub(EntityFieldManagerInterface::class);
+    $this->moduleHandler = $this->createStub(ModuleHandlerInterface::class);
+    $this->configFactory = $this->createStub(ConfigFactoryInterface::class);
 
     // Default module existence checks.
     $this->moduleHandler->method('moduleExists')
@@ -44,14 +44,14 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
   }
 
   protected function setupEmptyStorages(): void {
-    $emptyStorage = $this->createMock(EntityStorageInterface::class);
+    $emptyStorage = $this->createStub(EntityStorageInterface::class);
     $emptyStorage->method('loadMultiple')->willReturn([]);
 
     $this->entityTypeManager->method('getStorage')->willReturn($emptyStorage);
   }
 
   protected function setupThemeConfig(): void {
-    $systemTheme = $this->createMock(ImmutableConfig::class);
+    $systemTheme = $this->createStub(ImmutableConfig::class);
     $systemTheme->method('get')->willReturnMap([
       ['default', 'olivero'],
       ['admin', 'claro'],
@@ -84,7 +84,7 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
   }
 
   public function testGetBlueprintContentTypesEmpty(): void {
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('loadMultiple')->willReturn([]);
 
     $this->entityTypeManager->method('getStorage')
@@ -99,23 +99,23 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
   }
 
   public function testGetBlueprintContentTypesWithTypes(): void {
-    $type1 = $this->createMock(\Drupal\node\NodeTypeInterface::class);
+    $type1 = $this->createStub(\Drupal\node\NodeTypeInterface::class);
     $type1->method('id')->willReturn('article');
     $type1->method('label')->willReturn('Article');
     $type1->method('getDescription')->willReturn('Use articles for blog posts');
 
-    $type2 = $this->createMock(\Drupal\node\NodeTypeInterface::class);
+    $type2 = $this->createStub(\Drupal\node\NodeTypeInterface::class);
     $type2->method('id')->willReturn('page');
     $type2->method('label')->willReturn('Basic page');
     $type2->method('getDescription')->willReturn('');
 
-    $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeTypeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeTypeStorage->method('loadMultiple')->willReturn([
       'article' => $type1,
       'page' => $type2,
     ]);
 
-    $emptyStorage = $this->createMock(EntityStorageInterface::class);
+    $emptyStorage = $this->createStub(EntityStorageInterface::class);
     $emptyStorage->method('loadMultiple')->willReturn([]);
 
     $this->entityTypeManager->method('getStorage')
@@ -138,23 +138,23 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
   }
 
   public function testGetBlueprintRolesWithPermissionCount(): void {
-    $editorRole = $this->createMock(\Drupal\user\RoleInterface::class);
+    $editorRole = $this->createStub(\Drupal\user\RoleInterface::class);
     $editorRole->method('id')->willReturn('editor');
     $editorRole->method('label')->willReturn('Editor');
     $editorRole->method('getPermissions')->willReturn(['edit any article content', 'delete any article content']);
 
-    $adminRole = $this->createMock(\Drupal\user\RoleInterface::class);
+    $adminRole = $this->createStub(\Drupal\user\RoleInterface::class);
     $adminRole->method('id')->willReturn('administrator');
     $adminRole->method('label')->willReturn('Administrator');
     $adminRole->method('getPermissions')->willReturn(['administer site configuration']);
 
-    $roleStorage = $this->createMock(EntityStorageInterface::class);
+    $roleStorage = $this->createStub(EntityStorageInterface::class);
     $roleStorage->method('loadMultiple')->willReturn([
       'editor' => $editorRole,
       'administrator' => $adminRole,
     ]);
 
-    $emptyStorage = $this->createMock(EntityStorageInterface::class);
+    $emptyStorage = $this->createStub(EntityStorageInterface::class);
     $emptyStorage->method('loadMultiple')->willReturn([]);
 
     $this->entityTypeManager->method('getStorage')
@@ -179,7 +179,7 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
   }
 
   public function testGetBlueprintVocabulariesWhenTaxonomyDisabled(): void {
-    $this->moduleHandler = $this->createMock(ModuleHandlerInterface::class);
+    $this->moduleHandler = $this->createStub(ModuleHandlerInterface::class);
     $this->moduleHandler->method('moduleExists')
       ->willReturnCallback(fn($module) => $module !== 'taxonomy');
 
@@ -195,7 +195,7 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
   }
 
   public function testGetBlueprintViewsWhenViewsDisabled(): void {
-    $this->moduleHandler = $this->createMock(ModuleHandlerInterface::class);
+    $this->moduleHandler = $this->createStub(ModuleHandlerInterface::class);
     $this->moduleHandler->method('moduleExists')
       ->willReturnCallback(fn($module) => $module !== 'views');
 
@@ -225,21 +225,21 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
   }
 
   public function testGetBlueprintMenus(): void {
-    $mainMenu = $this->createMock(\Drupal\system\MenuInterface::class);
+    $mainMenu = $this->createStub(\Drupal\system\MenuInterface::class);
     $mainMenu->method('id')->willReturn('main');
     $mainMenu->method('label')->willReturn('Main navigation');
 
-    $footerMenu = $this->createMock(\Drupal\system\MenuInterface::class);
+    $footerMenu = $this->createStub(\Drupal\system\MenuInterface::class);
     $footerMenu->method('id')->willReturn('footer');
     $footerMenu->method('label')->willReturn('Footer');
 
-    $menuStorage = $this->createMock(EntityStorageInterface::class);
+    $menuStorage = $this->createStub(EntityStorageInterface::class);
     $menuStorage->method('loadMultiple')->willReturn([
       'main' => $mainMenu,
       'footer' => $footerMenu,
     ]);
 
-    $emptyStorage = $this->createMock(EntityStorageInterface::class);
+    $emptyStorage = $this->createStub(EntityStorageInterface::class);
     $emptyStorage->method('loadMultiple')->willReturn([]);
 
     $this->entityTypeManager->method('getStorage')
@@ -260,7 +260,7 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
   }
 
   public function testGetBlueprintHandlesStorageExceptions(): void {
-    $failingStorage = $this->createMock(EntityStorageInterface::class);
+    $failingStorage = $this->createStub(EntityStorageInterface::class);
     $failingStorage->method('loadMultiple')
       ->willThrowException(new \Exception('Storage unavailable'));
 
@@ -288,13 +288,13 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
     $disabledView->method('status')->willReturn(FALSE);
     $disabledView->method('get')->with('base_table')->willReturn('node_field_data');
 
-    $viewStorage = $this->createMock(EntityStorageInterface::class);
+    $viewStorage = $this->createStub(EntityStorageInterface::class);
     $viewStorage->method('loadMultiple')->willReturn([
       'content' => $enabledView,
       'archive' => $disabledView,
     ]);
 
-    $emptyStorage = $this->createMock(EntityStorageInterface::class);
+    $emptyStorage = $this->createStub(EntityStorageInterface::class);
     $emptyStorage->method('loadMultiple')->willReturn([]);
 
     $this->entityTypeManager->method('getStorage')

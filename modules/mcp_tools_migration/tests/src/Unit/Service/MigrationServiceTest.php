@@ -19,6 +19,7 @@ use Drupal\Tests\UnitTestCase;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_migration\Service\MigrationService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_migration')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class MigrationServiceTest extends UnitTestCase {
 
   private array $stateStorage = [];
@@ -28,7 +29,7 @@ final class MigrationServiceTest extends UnitTestCase {
     parent::setUp();
 
     $this->stateStorage = [];
-    $this->state = $this->createMock(StateInterface::class);
+    $this->state = $this->createStub(StateInterface::class);
     $this->state->method('get')->willReturnCallback(function (string $key, mixed $default = NULL): mixed {
       return $this->stateStorage[$key] ?? $default;
     });
@@ -39,10 +40,10 @@ final class MigrationServiceTest extends UnitTestCase {
 
   private function createService(): MigrationService {
     return new class(
-      $this->createMock(EntityTypeManagerInterface::class),
-      $this->createMock(EntityFieldManagerInterface::class),
-      $this->createMock(AccessManager::class),
-      $this->createMock(AuditLogger::class),
+      $this->createStub(EntityTypeManagerInterface::class),
+      $this->createStub(EntityFieldManagerInterface::class),
+      $this->createStub(AccessManager::class),
+      $this->createStub(AuditLogger::class),
     ) extends MigrationService {
 
       public function escape(string $value): string {
@@ -58,22 +59,22 @@ final class MigrationServiceTest extends UnitTestCase {
 
   private function createMigrationService(array $overrides = []): MigrationService {
     return new MigrationService(
-      $overrides['entity_type_manager'] ?? $this->createMock(EntityTypeManagerInterface::class),
-      $overrides['entity_field_manager'] ?? $this->createMock(EntityFieldManagerInterface::class),
-      $overrides['access_manager'] ?? $this->createMock(AccessManager::class),
-      $overrides['audit_logger'] ?? $this->createMock(AuditLogger::class),
+      $overrides['entity_type_manager'] ?? $this->createStub(EntityTypeManagerInterface::class),
+      $overrides['entity_field_manager'] ?? $this->createStub(EntityFieldManagerInterface::class),
+      $overrides['access_manager'] ?? $this->createStub(AccessManager::class),
+      $overrides['audit_logger'] ?? $this->createStub(AuditLogger::class),
     );
   }
 
   public function testImportFromCsvParsesRowsAndDelegatesToImportFromJson(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $service = new class(
-      $this->createMock(EntityTypeManagerInterface::class),
-      $this->createMock(EntityFieldManagerInterface::class),
+      $this->createStub(EntityTypeManagerInterface::class),
+      $this->createStub(EntityFieldManagerInterface::class),
       $accessManager,
-      $this->createMock(AuditLogger::class),
+      $this->createStub(AuditLogger::class),
     ) extends MigrationService {
       public array $captured = [];
 
@@ -105,11 +106,11 @@ final class MigrationServiceTest extends UnitTestCase {
    *   The service, and the record of what reached the migration.
    */
   private function importingService(): array {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
     $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
     $nodeTypeStorage->method('load')->with('article')->willReturn(new \stdClass());
-    $nodeType = $this->createMock(EntityTypeInterface::class);
+    $nodeType = $this->createStub(EntityTypeInterface::class);
     $nodeType->method('getKey')->willReturnCallback(fn(string $key) => ['id' => 'nid', 'revision' => 'vid', 'bundle' => 'type', 'label' => 'title'][$key] ?? FALSE);
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->with('node_type')->willReturn($nodeTypeStorage);
@@ -129,7 +130,7 @@ final class MigrationServiceTest extends UnitTestCase {
     $record = new \stdClass();
     $record->rows = NULL;
     $record->fields = NULL;
-    $migrate = $this->createMock(MigrateImport::class);
+    $migrate = $this->createStub(MigrateImport::class);
     // Migrate and migrate_plus are on.
     $migrate->method('ready')->willReturn(TRUE);
     $migrate->method('madeIds')->willReturn([]);
@@ -140,7 +141,7 @@ final class MigrationServiceTest extends UnitTestCase {
     $migrate->method('run')->willReturnCallback(fn() => ['saved' => array_map('strval', array_keys($record->rows)), 'failed' => [], 'done' => TRUE, 'remaining' => 0, 'reset' => FALSE]);
     $migrate->method('exists')->willReturn(TRUE);
     $migrate->method('status')->willReturnCallback(fn(string $id) => ['import_id' => $id, 'imported' => count((array) $record->rows)]);
-    $service = new MigrationService($entityTypeManager, $entityFieldManager, $accessManager, $this->createMock(AuditLogger::class), $migrate);
+    $service = new MigrationService($entityTypeManager, $entityFieldManager, $accessManager, $this->createStub(AuditLogger::class), $migrate);
     return [$service, $record];
   }
 
@@ -211,14 +212,14 @@ final class MigrationServiceTest extends UnitTestCase {
     $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
     $nodeTypeStorage->method('load')->with('article')->willReturn($nodeType);
 
-    $requiredDefinition = $this->createMock(FieldDefinitionInterface::class);
+    $requiredDefinition = $this->createStub(FieldDefinitionInterface::class);
     $requiredDefinition->method('getLabel')->willReturn('Required');
     $requiredDefinition->method('getType')->willReturn('string');
     $requiredDefinition->method('getDescription')->willReturn('');
     $requiredDefinition->method('getSettings')->willReturn([]);
     $requiredDefinition->method('isRequired')->willReturn(TRUE);
 
-    $optionalDefinition = $this->createMock(FieldDefinitionInterface::class);
+    $optionalDefinition = $this->createStub(FieldDefinitionInterface::class);
     $optionalDefinition->method('getLabel')->willReturn('Optional');
     $optionalDefinition->method('getType')->willReturn('string');
     $optionalDefinition->method('getDescription')->willReturn('');
@@ -252,8 +253,8 @@ final class MigrationServiceTest extends UnitTestCase {
 
     $entityFieldManager = $this->createMock(EntityFieldManagerInterface::class);
     $entityFieldManager->method('getFieldDefinitions')->with('node', 'article')->willReturn([
-      'body' => $this->createMock(FieldDefinitionInterface::class),
-      'field_tags' => $this->createMock(FieldDefinitionInterface::class),
+      'body' => $this->createStub(FieldDefinitionInterface::class),
+      'field_tags' => $this->createStub(FieldDefinitionInterface::class),
     ]);
 
     $node = new class() {
@@ -297,7 +298,7 @@ final class MigrationServiceTest extends UnitTestCase {
       ['node_type', $nodeTypeStorage],
       ['node', $nodeStorage],
     ]);
-    $nodeInfo = $this->createMock(EntityTypeInterface::class);
+    $nodeInfo = $this->createStub(EntityTypeInterface::class);
     $nodeInfo->method('getKey')->willReturnCallback(fn(string $key) => ['id' => 'nid', 'bundle' => 'type', 'label' => 'title'][$key] ?? FALSE);
     $nodeInfo->method('getBundleEntityType')->willReturn('node_type');
     $entityTypeManager->method('getDefinition')->with('node')->willReturn($nodeInfo);

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_ai\Kernel;
 
+use Drupal\Core\Form\FormState;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionOutput;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\mcp_tools\Form\SettingsForm;
 use Drupal\Tests\mcp_tools\Traits\ForeignToolTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 
@@ -356,6 +358,60 @@ final class AiFunctionCallBridgeTest extends KernelTestBase {
       ->save();
     $manager->clearCachedDefinitions();
     $this->assertGreaterThan(0, $count());
+  }
+
+  /**
+   * The other modules a site chose are the ones Drupal AI is offered.
+   *
+   * The MCP Tools settings page says which other modules' tools are
+   * offered. Each tool here is a function call of its own, kept in a
+   * cache: a module the site unticks has to go from that list at once
+   * (2026-11-28).
+   */
+  public function testTheModulesTheSiteChoseAreOffered(): void {
+    $this->enableModules(['foreign_tool_test']);
+    $this->installConfig(['mcp_tools']);
+    $this->setUpCurrentUser([], ['administer site configuration']);
+    $manager = $this->container->get('plugin.manager.ai.function_calls');
+    $manager->clearCachedDefinitions();
+    $foreign = 'mcp_tools_tool:foreign_test_read';
+    $this->assertArrayHasKey($foreign, $manager->getDefinitions(), 'A site that never chose lost other modules\' tools.');
+
+    $form = $this->container->get('class_resolver')->getInstanceFromDefinition(SettingsForm::class);
+    $state = new FormState();
+    // A programmed submit marks an unticked box with NULL; a browser sends
+    // nothing for it.
+    $state->setValues(['other_modules' => ['foreign_tool_test' => NULL]]);
+    $this->container->get('form_builder')->submitForm($form, $state);
+    $this->assertSame([], $state->getErrors());
+    $definitions = $this->container->get('plugin.manager.ai.function_calls')->getDefinitions();
+    $this->assertArrayNotHasKey($foreign, $definitions, 'A module the site unticked is still offered to Drupal AI.');
+    $this->assertArrayHasKey('mcp_tools_tool:mcp_tools_get_site_status', $definitions);
+  }
+
+  /**
+   * A choice made without the form reaches Drupal AI, and the run refuses.
+   *
+   * The function calls were cleared only when the settings form was saved,
+   * and a function call made before ran an unticked module's tool (review of
+   * beta34, 2026-11-28).
+   */
+  public function testAChoiceByConfigReachesDrupalAi(): void {
+    $this->enableModules(['foreign_tool_test']);
+    $this->installConfig(['mcp_tools']);
+    $this->setUpCurrentUser([], ['administer site configuration']);
+    $manager = $this->container->get('plugin.manager.ai.function_calls');
+    $manager->clearCachedDefinitions();
+    $foreign = 'mcp_tools_tool:foreign_test_read';
+    $made = $manager->createInstance($foreign);
+
+    // As drush config:set, a config import or a recipe does it.
+    $this->config('mcp_tools.settings')->set('access.other_modules', [])->save();
+    $this->assertArrayNotHasKey($foreign, $this->container->get('plugin.manager.ai.function_calls')->getDefinitions(), 'A module unticked by config is still offered to Drupal AI.');
+
+    $made->execute();
+    $this->assertStringContainsString("does not offer the tools of the module 'foreign_tool_test'", $made->getReadableOutput());
+    $this->assertFalse((bool) $this->container->get('state')->get('foreign_tool_test.read'), 'The tool of a module the site unticked ran.');
   }
 
 }

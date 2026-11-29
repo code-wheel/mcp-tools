@@ -8,6 +8,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Password\PasswordGeneratorInterface;
+use Drupal\Core\Url;
 use Drupal\mcp_tools_remote\Service\ApiKeyManager;
 use Drupal\user\Entity\User;
 use Drupal\user\PermissionHandlerInterface;
@@ -200,7 +201,7 @@ class RemoteSettingsForm extends ConfigFormBase {
     $form['include_all_tools'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Expose all Tool API tools'),
-      '#description' => $this->t('When disabled (recommended), only tools whose provider starts with <code>mcp_tools</code> are exposed.'),
+      '#description' => $this->t('When disabled (recommended), only tools whose provider starts with <code>mcp_tools</code> are exposed. When enabled, also the tools of the other modules ticked under "Tools of other modules" on the MCP Tools settings page, under the same rules.'),
       '#default_value' => (bool) $config->get('include_all_tools'),
     ];
 
@@ -217,28 +218,105 @@ class RemoteSettingsForm extends ConfigFormBase {
       '#open' => TRUE,
     ];
 
+    // A key made below is in this answer only: not in the messages, which
+    // live in the session, and not in the form cache (createKey()).
+    $created = $form_state->get('created_key');
+    if (is_array($created)) {
+      $url = Url::fromRoute('mcp_tools_remote.handle', [], ['absolute' => TRUE])->toString();
+      $json = json_encode([
+        'mcpServers' => [
+          'drupal' => [
+            'type' => 'http',
+            'url' => $url,
+            'headers' => ['Authorization' => 'Bearer ' . $created['api_key']],
+          ],
+        ],
+      ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+      $form['keys']['created'] = [
+        '#type' => 'container',
+        '#attributes' => ['class' => ['messages', 'messages--status']],
+        'intro' => [
+          '#markup' => '<p>' . $this->t('The key %label is made. Copy it now: it is not shown again.', ['%label' => $created['label']]) . '</p>',
+        ],
+        'key' => [
+          '#type' => 'inline_template',
+          '#template' => '<pre><code>{{ text }}</code></pre>',
+          '#context' => ['text' => $created['api_key']],
+        ],
+        'claude' => [
+          '#type' => 'inline_template',
+          '#template' => '<p>{{ label }}</p><pre><code>{{ text }}</code></pre>',
+          '#context' => [
+            'label' => $this->t('Claude Code:'),
+            'text' => sprintf('claude mcp add --transport http drupal %s --header "Authorization: Bearer %s"', $url, $created['api_key']),
+          ],
+        ],
+        'json' => [
+          '#type' => 'inline_template',
+          '#template' => '<p>{{ label }}</p><pre><code>{{ text }}</code></pre>',
+          '#context' => [
+            'label' => $this->t('A client that reads an mcpServers file, such as .mcp.json:'),
+            'text' => $json,
+          ],
+        ],
+      ];
+    }
+
+    $scopes = $this->offeredScopes();
+    if (!$this->canMakeKeys()) {
+      $form['keys']['new_key_note'] = [
+        '#markup' => '<p>' . $this->t('Making a key here also needs the permission "Administer permissions": a key runs tools as the execution user above. Or make one with Drush.') . '</p>',
+      ];
+    }
+    $form['keys']['new_key'] = [
+      '#access' => $this->canMakeKeys(),
+      '#type' => 'fieldset',
+      '#title' => $this->t('Make a key'),
+      '#tree' => TRUE,
+    ];
+    $form['keys']['new_key']['label'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Label'),
+      '#description' => $this->t('Who or what the key is for, such as "Claude Code on my laptop".'),
+      '#maxlength' => 128,
+    ];
+    $form['keys']['new_key']['scopes'] = [
+      '#type' => 'checkboxes',
+      '#title' => $this->t('Scopes'),
+      '#description' => $this->t('What a connection with this key may do. Only the scopes this site allows (MCP Tools settings) are offered.'),
+      '#options' => array_combine($scopes, $scopes),
+      '#default_value' => in_array('read', $scopes, TRUE) ? ['read'] : [],
+    ];
+    $form['keys']['new_key']['ttl'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Ends after'),
+      '#options' => [
+        86400 => $this->t('1 day'),
+        604800 => $this->t('7 days'),
+        2592000 => $this->t('30 days'),
+        7776000 => $this->t('90 days'),
+        0 => $this->t('Never'),
+      ],
+      '#default_value' => 2592000,
+    ];
+    $form['keys']['new_key']['create'] = [
+      '#type' => 'submit',
+      '#value' => $this->t('Make the key'),
+      '#name' => 'create_key',
+      '#validate' => ['::validateNewKey'],
+      '#submit' => ['::createKey'],
+      '#limit_validation_errors' => [['new_key']],
+      '#attributes' => ['class' => ['button--secondary']],
+    ];
+
     $form['keys']['help'] = [
       '#type' => 'markup',
-      '#markup' => '<p>' . $this->t('Manage keys via Drush:') . '</p><pre><code>' .
-        "drush mcp-tools:remote-setup\n" .
+      '#markup' => '<p>' . $this->t('Or with Drush:') . '</p><pre><code>' .
         "drush mcp-tools:remote-key-create --label=\"My Key\" --scopes=read --ttl=86400\n" .
         "drush mcp-tools:remote-key-list\n" .
         "drush mcp-tools:remote-key-revoke KEY_ID\n" .
         '</code></pre>',
     ];
-
-    $keys = $this->apiKeyManager->listKeys();
-    $rows = [];
-    foreach ($keys as $id => $data) {
-      $rows[] = [
-        'id' => $id,
-        'label' => $data['label'] ?? '',
-        'scopes' => implode(',', $data['scopes'] ?? []),
-        'created' => $data['created'] ?? '',
-        'last_used' => $data['last_used'] ?? '',
-        'expires' => $data['expires'] ?? '',
-      ];
-    }
 
     $form['keys']['table'] = [
       '#type' => 'table',
@@ -249,10 +327,35 @@ class RemoteSettingsForm extends ConfigFormBase {
         $this->t('Created'),
         $this->t('Last used'),
         $this->t('Expires'),
+        '',
       ],
-      '#rows' => array_map(static fn(array $row): array => array_values($row), $rows),
       '#empty' => $this->t('No keys found.'),
     ];
+    foreach ($this->apiKeyManager->listKeys() as $id => $data) {
+      $id = (string) $id;
+      $row = [];
+      $cells = [
+        $id,
+        $data['label'] ?? '',
+        implode(',', $data['scopes'] ?? []),
+        $data['created'] ?? '',
+        $data['last_used'] ?? '',
+        $data['expires'] ?? '',
+      ];
+      foreach ($cells as $n => $cell) {
+        $row['c' . $n] = ['#plain_text' => (string) $cell];
+      }
+      $row['revoke'] = [
+        '#type' => 'submit',
+        '#value' => $this->t('Revoke'),
+        '#name' => 'revoke_' . preg_replace('/[^A-Za-z0-9_]/', '_', $id),
+        '#key_id' => $id,
+        '#submit' => ['::revokeKey'],
+        '#limit_validation_errors' => [],
+        '#attributes' => ['class' => ['button--small', 'button--danger']],
+      ];
+      $form['keys']['table'][$id] = $row;
+    }
 
     return parent::buildForm($form, $form_state);
   }
@@ -306,9 +409,122 @@ class RemoteSettingsForm extends ConfigFormBase {
   }
 
   /**
+   * The scopes a key made here may have: those this site allows.
+   *
+   * @return string[]
+   *   Scope names.
+   */
+  private function offeredScopes(): array {
+    // The endpoint's own fallback when the site sets none.
+    $allowed = (array) ($this->config('mcp_tools.settings')->get('access.allowed_scopes') ?? ['read']);
+    return array_values(array_intersect(['read', 'write', 'admin'], array_map('strval', $allowed)));
+  }
+
+  /**
+   * Who may make a key here.
+   *
+   * A key runs tools as the execution user, which this page lets an
+   * administrator of MCP Tools set to uid 1. Keys were made with Drush only;
+   * on this page "mcp_tools administer" alone would have been enough for a
+   * key of uid 1 (review of beta34, 2026-11-28). Someone who may give any
+   * role any permission gains nothing from a key.
+   */
+  private function canMakeKeys(): bool {
+    return $this->currentUser()->hasPermission('administer permissions');
+  }
+
+  /**
+   * Whether the button Drupal took as clicked was in the request.
+   *
+   * Drupal takes the first button of the form when the one in the request
+   * is not there, as a Revoke of a key that is gone: that was "Create MCP
+   * Executor Account" (review of beta34, 2026-11-28).
+   */
+  private static function clicked(FormStateInterface $form_state): bool {
+    $button = $form_state->getTriggeringElement() ?? [];
+    $name = (string) ($button['#name'] ?? '');
+    return $name !== '' && (string) ($form_state->getUserInput()[$name] ?? '') === (string) ($button['#value'] ?? '');
+  }
+
+  /**
+   * Says that nothing was done for a click on a button that is gone.
+   */
+  private function notClicked(FormStateInterface $form_state): void {
+    $gone = array_filter(array_keys($form_state->getUserInput()), static fn($name): bool => str_starts_with((string) $name, 'revoke_'));
+    $this->messenger()->addWarning($gone !== [] ? $this->t('That key is gone already. Nothing was done.') : $this->t('Nothing was done: the button is not on the page any more.'));
+  }
+
+  /**
+   * Checks the new key's fields, and only those.
+   */
+  public function validateNewKey(array &$form, FormStateInterface $form_state): void {
+    if (!self::clicked($form_state)) {
+      return;
+    }
+    $new = (array) $form_state->getValue('new_key');
+    $label = trim((string) ($new['label'] ?? ''));
+    if ($label === '') {
+      $form_state->setErrorByName('new_key][label', $this->t('Give the key a label.'));
+    }
+    // A page sent again (a reload, a second click) would make a second key
+    // that nobody saw.
+    foreach ($this->apiKeyManager->listKeys() as $data) {
+      if ($label !== '' && mb_strtolower(trim((string) ($data['label'] ?? ''))) === mb_strtolower($label)) {
+        $form_state->setErrorByName('new_key][label', $this->t('A key named %label is there already. If you did not copy it, revoke it in the list below and make a new one.', ['%label' => $label]));
+        break;
+      }
+    }
+    $scopes = array_intersect(array_keys(array_filter((array) ($new['scopes'] ?? []))), $this->offeredScopes());
+    if ($scopes === []) {
+      $form_state->setErrorByName('new_key][scopes', $this->t('Tick at least one scope.'));
+    }
+  }
+
+  /**
+   * Makes a key and shows it once, with a client config to copy.
+   */
+  public function createKey(array &$form, FormStateInterface $form_state): void {
+    if (!self::clicked($form_state)) {
+      $this->notClicked($form_state);
+      return;
+    }
+    if (!$this->canMakeKeys()) {
+      $this->messenger()->addError($this->t('Making a key here needs the permission "Administer permissions".'));
+      return;
+    }
+    $new = (array) $form_state->getValue('new_key');
+    $label = trim((string) $new['label']);
+    $scopes = array_values(array_intersect(array_keys(array_filter((array) $new['scopes'])), $this->offeredScopes()));
+    $ttl = (int) ($new['ttl'] ?? 0);
+    $created = $this->apiKeyManager->createKey($label, $scopes, $ttl > 0 ? $ttl : NULL);
+    $form_state->set('created_key', ['label' => $label, 'api_key' => $created['api_key']]);
+    // The form cache would keep the key for hours: this form state stays
+    // out of it, and the next click builds the form without the key.
+    $form_state->disableCache();
+    $form_state->setRebuild();
+  }
+
+  /**
+   * Revokes the key of the row whose button was clicked.
+   */
+  public function revokeKey(array &$form, FormStateInterface $form_state): void {
+    $id = (string) ($form_state->getTriggeringElement()['#key_id'] ?? '');
+    if ($id !== '' && $this->apiKeyManager->revokeKey($id)) {
+      $this->messenger()->addStatus($this->t('The key %id is revoked. A client that uses it is refused from now on.', ['%id' => $id]));
+    }
+    else {
+      $this->messenger()->addError($this->t('There is no key %id.', ['%id' => $id]));
+    }
+  }
+
+  /**
    * Submit handler for creating the MCP executor account.
    */
   public function createExecutorAccount(array &$form, FormStateInterface $form_state): void {
+    if (!self::clicked($form_state)) {
+      $this->notClicked($form_state);
+      return;
+    }
     // Look at the account before anything is made.
     $existing = $this->entityTypeManager->getStorage('user')
       ->loadByProperties(['name' => 'mcp_executor']);

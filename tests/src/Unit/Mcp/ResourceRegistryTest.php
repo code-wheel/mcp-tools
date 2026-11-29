@@ -24,13 +24,13 @@ final class ResourceRegistryTest extends TestCase {
   }
 
   public function testGetResourcesCollectsFromAllProviders(): void {
-    $provider1 = $this->createMock(ResourceProviderInterface::class);
+    $provider1 = $this->createStub(ResourceProviderInterface::class);
     $provider1->method('getResources')->willReturn([
       ['uri' => 'drupal://resource1', 'name' => 'Resource 1'],
     ]);
     $provider1->method('getResourceTemplates')->willReturn([]);
 
-    $provider2 = $this->createMock(ResourceProviderInterface::class);
+    $provider2 = $this->createStub(ResourceProviderInterface::class);
     $provider2->method('getResources')->willReturn([
       ['uri' => 'drupal://resource2', 'name' => 'Resource 2'],
       ['uri' => 'drupal://resource3', 'name' => 'Resource 3'],
@@ -73,13 +73,13 @@ final class ResourceRegistryTest extends TestCase {
   }
 
   public function testGetResourceTemplatesCollectsFromAllProviders(): void {
-    $provider1 = $this->createMock(ResourceProviderInterface::class);
+    $provider1 = $this->createStub(ResourceProviderInterface::class);
     $provider1->method('getResources')->willReturn([]);
     $provider1->method('getResourceTemplates')->willReturn([
       ['uriTemplate' => 'drupal://node/{id}', 'name' => 'Node Template'],
     ]);
 
-    $provider2 = $this->createMock(ResourceProviderInterface::class);
+    $provider2 = $this->createStub(ResourceProviderInterface::class);
     $provider2->method('getResources')->willReturn([]);
     $provider2->method('getResourceTemplates')->willReturn([
       ['uriTemplate' => 'drupal://user/{id}', 'name' => 'User Template'],
@@ -132,7 +132,7 @@ final class ResourceRegistryTest extends TestCase {
   }
 
   public function testWithIterableProviders(): void {
-    $provider = $this->createMock(ResourceProviderInterface::class);
+    $provider = $this->createStub(ResourceProviderInterface::class);
     $provider->method('getResources')->willReturn([
       ['uri' => 'drupal://iterable'],
     ]);

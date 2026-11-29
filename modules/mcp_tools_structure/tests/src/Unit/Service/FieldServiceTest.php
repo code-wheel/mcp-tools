@@ -22,6 +22,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_structure\Service\FieldService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class FieldServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -39,18 +40,18 @@ class FieldServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $this->entityFieldManager = $this->createMock(EntityFieldManagerInterface::class);
-    $this->fieldTypeManager = $this->createMock(FieldTypePluginManagerInterface::class);
+    $this->fieldTypeManager = $this->createStub(FieldTypePluginManagerInterface::class);
     // The site in these tests has every field type. FieldTypesKernelTest
     // covers a site that lacks some.
     $this->fieldTypeManager->method('hasDefinition')->willReturn(TRUE);
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
 
-    $this->nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
-    $this->fieldStorageConfigStorage = $this->createMock(EntityStorageInterface::class);
-    $this->fieldConfigStorage = $this->createMock(EntityStorageInterface::class);
+    $this->nodeTypeStorage = $this->createStub(EntityStorageInterface::class);
+    $this->fieldStorageConfigStorage = $this->createStub(EntityStorageInterface::class);
+    $this->fieldConfigStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->willReturnMap([
@@ -70,7 +71,7 @@ class FieldServiceTest extends UnitTestCase {
       $this->fieldTypeManager,
       $this->accessManager,
       $this->auditLogger,
-      $this->createMock(EntityDisplayRepositoryInterface::class),
+      $this->createStub(EntityDisplayRepositoryInterface::class),
     );
   }
 
@@ -179,10 +180,10 @@ class FieldServiceTest extends UnitTestCase {
   public function testAddFieldAlreadyExists(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $nodeType = $this->createMock(NodeTypeInterface::class);
+    $nodeType = $this->createStub(NodeTypeInterface::class);
     $this->nodeTypeStorage->method('load')->willReturn($nodeType);
 
-    $fieldDef = $this->createMock(FieldDefinitionInterface::class);
+    $fieldDef = $this->createStub(FieldDefinitionInterface::class);
     $this->entityFieldManager->method('getFieldDefinitions')
       ->with('node', 'article')
       ->willReturn(['field_test' => $fieldDef]);
@@ -221,7 +222,7 @@ class FieldServiceTest extends UnitTestCase {
 
   public function testAddFieldNormalizesName(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
-    $nodeType = $this->createMock(NodeTypeInterface::class);
+    $nodeType = $this->createStub(NodeTypeInterface::class);
     $this->nodeTypeStorage->method('load')->willReturn($nodeType);
     $this->entityFieldManager->method('getFieldDefinitions')->willReturn([]);
     $this->fieldStorageConfigStorage->method('load')->willReturn(NULL);

@@ -18,6 +18,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\SeoAnalyzer::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class SeoAnalyzerTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -44,7 +45,7 @@ final class SeoAnalyzerTest extends UnitTestCase {
 
   public function testAnalyzeSeoShortTitle(): void {
     $entity = $this->createMockEntity('Short', '');
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($entity);
     $this->entityTypeManager->method('getStorage')->willReturn($storage);
     $this->moduleHandler->method('moduleExists')->willReturn(FALSE);
@@ -61,7 +62,7 @@ final class SeoAnalyzerTest extends UnitTestCase {
   public function testAnalyzeSeoLongTitle(): void {
     $longTitle = str_repeat('A', 70);
     $entity = $this->createMockEntity($longTitle, '');
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($entity);
     $this->entityTypeManager->method('getStorage')->willReturn($storage);
     $this->moduleHandler->method('moduleExists')->willReturn(FALSE);
@@ -75,7 +76,7 @@ final class SeoAnalyzerTest extends UnitTestCase {
   public function testAnalyzeSeoOptimalTitle(): void {
     $optimalTitle = str_repeat('A', 45);
     $entity = $this->createMockEntity($optimalTitle, '');
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($entity);
     $this->entityTypeManager->method('getStorage')->willReturn($storage);
     $this->moduleHandler->method('moduleExists')->willReturn(FALSE);
@@ -88,7 +89,7 @@ final class SeoAnalyzerTest extends UnitTestCase {
 
   public function testAnalyzeSeoWithoutMetatagModule(): void {
     $entity = $this->createMockEntity('Test Title', '');
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($entity);
     $this->entityTypeManager->method('getStorage')->willReturn($storage);
     $this->moduleHandler->method('moduleExists')->with('metatag')->willReturn(FALSE);

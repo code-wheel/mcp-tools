@@ -19,6 +19,7 @@ use Drupal\mcp_tools\Policy\ToolRefusal;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\McpClientBridge;
 use Drupal\mcp_tools\Service\McpToolCallContext;
+use Drupal\mcp_tools\Service\OtherModules;
 use Drupal\mcp_tools\Service\SecretRedactor;
 use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\DryRunInterface;
@@ -187,8 +188,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       return $this->unknownTool($request->name, $definitions, $request->getId());
     }
 
-    $provider = $definition->getProvider() ?? '';
-    if (!$this->includeAllTools && (!is_string($provider) || !str_starts_with($provider, $this->allowedProviderPrefix))) {
+    if (!OtherModules::offered($definition, $this->includeAllTools, $this->allowedProviderPrefix)) {
       return $this->unknownTool($request->name, $definitions, $request->getId());
     }
 
@@ -471,8 +471,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       if (!$definition instanceof ToolDefinition) {
         continue;
       }
-      $provider = $definition->getProvider() ?? '';
-      if (!$this->includeAllTools && (!is_string($provider) || !str_starts_with($provider, $this->allowedProviderPrefix))) {
+      if (!OtherModules::offered($definition, $this->includeAllTools, $this->allowedProviderPrefix)) {
         continue;
       }
       if ($this->accessManager !== NULL && !$this->accessManager->listsTool($definition)) {

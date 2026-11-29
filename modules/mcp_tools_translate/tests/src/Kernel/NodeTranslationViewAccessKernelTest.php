@@ -16,7 +16,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * The content translation tools asked for the translate permission only.
  * A translator read the title, fields and paragraphs of an unpublished
  * page of someone else, and could make a translation of it (focused
- * review, 2026-11-29). Drupal's own translation pages ask for the right
+ * review, 2026-11-28). Drupal's own translation pages ask for the right
  * to see the page.
  */
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

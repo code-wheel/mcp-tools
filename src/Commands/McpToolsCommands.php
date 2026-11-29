@@ -6,8 +6,8 @@ namespace Drupal\mcp_tools\Commands;
 
 use Composer\Autoload\ClassLoader;
 use Drupal\Core\Config\ConfigFactoryInterface;
-use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Extension\ModuleExtensionList;
+use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Extension\ModuleInstallerInterface;
 use Drupal\mcp_tools\Mcp\McpToolsServerFactory;
 use Drupal\mcp_tools\Mcp\Prompt\PromptRegistry;
@@ -16,11 +16,12 @@ use Drupal\mcp_tools\Mcp\Sdk;
 use Drupal\mcp_tools\Mcp\ServerConfigRepository;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ClientConfigGenerator;
+use Drupal\mcp_tools\Service\OtherModules;
 use Drupal\mcp_tools\Service\RateLimiter;
-use Drush\Attributes as CLI;
-use Drush\Commands\DrushCommands;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
+use Drush\Attributes as CLI;
+use Drush\Commands\DrushCommands;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -673,8 +674,7 @@ class McpToolsCommands extends DrushCommands {
       if (!$definition instanceof ToolDefinition) {
         continue;
       }
-      $provider = $definition->getProvider() ?? '';
-      if (!$includeAllTools && (!is_string($provider) || !str_starts_with($provider, $providerPrefix))) {
+      if (!OtherModules::offered($definition, $includeAllTools, $providerPrefix)) {
         continue;
       }
       $allowed[(string) $id] = $definition;

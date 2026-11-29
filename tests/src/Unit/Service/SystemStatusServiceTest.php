@@ -18,8 +18,8 @@ final class SystemStatusServiceTest extends UnitTestCase {
 
   public function testGetPhpInfoIncludesExpectedKeys(): void {
     $service = new SystemStatusService(
-      $this->createMock(ModuleHandlerInterface::class),
-      $this->createMock(Connection::class),
+      $this->createStub(ModuleHandlerInterface::class),
+      $this->createStub(Connection::class),
     );
 
     $info = $service->getPhpInfo();
@@ -38,7 +38,7 @@ final class SystemStatusServiceTest extends UnitTestCase {
 
     $service = new SystemStatusService(
       $moduleHandler,
-      $this->createMock(Connection::class),
+      $this->createStub(Connection::class),
     );
 
     $report = $service->getRequirements(FALSE);
@@ -72,14 +72,14 @@ final class SystemStatusServiceTest extends UnitTestCase {
       $this->markTestSkipped('RequirementSeverity needs Drupal 11.2 or later.');
     }
 
-    $moduleHandler = $this->createMock(ModuleHandlerInterface::class);
+    $moduleHandler = $this->createStub(ModuleHandlerInterface::class);
     $moduleHandler->method('getModuleList')->willReturn([
       'mcp_tools_test_requirements_enum' => (object) [],
     ]);
 
     $service = new SystemStatusService(
       $moduleHandler,
-      $this->createMock(Connection::class),
+      $this->createStub(Connection::class),
     );
 
     $report = $service->getRequirements(FALSE);
@@ -98,18 +98,18 @@ final class SystemStatusServiceTest extends UnitTestCase {
    * the text "Array" and a PHP warning.
    */
   public function testGetRequirementsRendersRenderArrays(): void {
-    $moduleHandler = $this->createMock(ModuleHandlerInterface::class);
+    $moduleHandler = $this->createStub(ModuleHandlerInterface::class);
     $moduleHandler->method('getModuleList')->willReturn([
       'mcp_tools_test_requirements_render' => (object) [],
     ]);
-    $renderer = $this->createMock(RendererInterface::class);
+    $renderer = $this->createStub(RendererInterface::class);
     $renderer->method('renderInIsolation')->willReturnCallback(
       static fn(array &$elements): string => (string) ($elements['#markup'] ?? ''),
     );
 
     $service = new SystemStatusService(
       $moduleHandler,
-      $this->createMock(Connection::class),
+      $this->createStub(Connection::class),
       $renderer,
     );
     $items = $service->getRequirements(FALSE)['items'];
@@ -119,7 +119,7 @@ final class SystemStatusServiceTest extends UnitTestCase {
     $this->assertSame('Update core and Views.', $items[0]['description']);
 
     // Without a renderer there is nothing to print, and no warning either.
-    $bare = new SystemStatusService($moduleHandler, $this->createMock(Connection::class));
+    $bare = new SystemStatusService($moduleHandler, $this->createStub(Connection::class));
     $items = $bare->getRequirements(FALSE)['items'];
     $this->assertNull($items[0]['value']);
     $this->assertNull($items[0]['description']);
@@ -129,7 +129,7 @@ final class SystemStatusServiceTest extends UnitTestCase {
     $schema = $this->createMock(Schema::class);
     $schema->method('findTables')->with('%')->willReturn(['a' => 'a', 'b' => 'b']);
 
-    $connection = $this->createMock(Connection::class);
+    $connection = $this->createStub(Connection::class);
     $connection->method('driver')->willReturn('sqlite');
     $connection->method('version')->willReturn('3.42');
     $connection->method('getConnectionOptions')->willReturn([
@@ -140,7 +140,7 @@ final class SystemStatusServiceTest extends UnitTestCase {
     $connection->method('schema')->willReturn($schema);
 
     $service = new SystemStatusService(
-      $this->createMock(ModuleHandlerInterface::class),
+      $this->createStub(ModuleHandlerInterface::class),
       $connection,
     );
 

@@ -20,12 +20,12 @@ final class MetatagServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): MetatagService {
     return new MetatagService(
-      $overrides['entity_type_manager'] ?? $this->createMock(EntityTypeManagerInterface::class),
-      $overrides['tag_plugin_manager'] ?? $this->createMock(MetatagTagPluginManager::class),
-      $overrides['group_plugin_manager'] ?? $this->createMock(MetatagGroupPluginManager::class),
-      $overrides['metatag_manager'] ?? $this->createMock(MetatagManagerInterface::class),
-      $overrides['access_manager'] ?? $this->createMock(AccessManager::class),
-      $overrides['audit_logger'] ?? $this->createMock(AuditLogger::class),
+      $overrides['entity_type_manager'] ?? $this->createStub(EntityTypeManagerInterface::class),
+      $overrides['tag_plugin_manager'] ?? $this->createStub(MetatagTagPluginManager::class),
+      $overrides['group_plugin_manager'] ?? $this->createStub(MetatagGroupPluginManager::class),
+      $overrides['metatag_manager'] ?? $this->createStub(MetatagManagerInterface::class),
+      $overrides['access_manager'] ?? $this->createStub(AccessManager::class),
+      $overrides['audit_logger'] ?? $this->createStub(AuditLogger::class),
     );
   }
 
@@ -40,7 +40,7 @@ final class MetatagServiceTest extends UnitTestCase {
     $default2->method('label')->willReturn('Content');
     $default2->method('get')->with('tags')->willReturn(['title' => '[node:title]']);
 
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('loadMultiple')->willReturn(['global' => $default1, 'node' => $default2]);
 
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
@@ -55,7 +55,7 @@ final class MetatagServiceTest extends UnitTestCase {
   }
 
   public function testGetMetatagDefaultsForSpecificTypeNotFound(): void {
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
 
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
@@ -83,7 +83,7 @@ final class MetatagServiceTest extends UnitTestCase {
   }
 
   public function testSetEntityMetatagsRequiresWriteAccess(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(FALSE);
     $accessManager->method('getWriteAccessDenied')->willReturn([
       'success' => FALSE,
@@ -98,7 +98,7 @@ final class MetatagServiceTest extends UnitTestCase {
   }
 
   public function testListMetatagGroups(): void {
-    $groupPluginManager = $this->createMock(MetatagGroupPluginManager::class);
+    $groupPluginManager = $this->createStub(MetatagGroupPluginManager::class);
     $groupPluginManager->method('getDefinitions')->willReturn([
       'basic' => ['label' => 'Basic tags', 'description' => 'Basic meta tags', 'weight' => 0],
       'open_graph' => ['label' => 'Open Graph', 'description' => 'OG tags', 'weight' => 10],
@@ -115,7 +115,7 @@ final class MetatagServiceTest extends UnitTestCase {
   }
 
   public function testListAvailableTags(): void {
-    $tagPluginManager = $this->createMock(MetatagTagPluginManager::class);
+    $tagPluginManager = $this->createStub(MetatagTagPluginManager::class);
     $tagPluginManager->method('getDefinitions')->willReturn([
       'title' => [
         'label' => 'Page title',
@@ -137,7 +137,7 @@ final class MetatagServiceTest extends UnitTestCase {
       ],
     ]);
 
-    $groupPluginManager = $this->createMock(MetatagGroupPluginManager::class);
+    $groupPluginManager = $this->createStub(MetatagGroupPluginManager::class);
     $groupPluginManager->method('getDefinitions')->willReturn([
       'basic' => ['label' => 'Basic tags'],
       'open_graph' => ['label' => 'Open Graph'],
@@ -163,13 +163,13 @@ final class MetatagServiceTest extends UnitTestCase {
    * and false flags. by_group now names its tags by id.
    */
   public function testTagsAreDescribedOnceAndCanBeAskedForByGroup(): void {
-    $tagPluginManager = $this->createMock(MetatagTagPluginManager::class);
+    $tagPluginManager = $this->createStub(MetatagTagPluginManager::class);
     $tagPluginManager->method('getDefinitions')->willReturn([
       'robots' => ['label' => 'Robots', 'description' => 'Tell <a href="https://example.com">search engines</a> what to do.', 'group' => 'advanced', 'weight' => 2, 'type' => 'string', 'secure' => FALSE, 'multiple' => TRUE],
       'title' => ['label' => 'Page title', 'group' => 'basic', 'weight' => 0, 'type' => 'label', 'secure' => FALSE, 'multiple' => FALSE],
       'canonical_url' => ['label' => 'Canonical URL', 'description' => 'The preferred URL.', 'group' => 'advanced', 'weight' => 1, 'type' => 'uri'],
     ]);
-    $groupPluginManager = $this->createMock(MetatagGroupPluginManager::class);
+    $groupPluginManager = $this->createStub(MetatagGroupPluginManager::class);
     $groupPluginManager->method('getDefinitions')->willReturn([
       'basic' => ['label' => 'Basic tags'],
       'advanced' => ['label' => 'Advanced'],

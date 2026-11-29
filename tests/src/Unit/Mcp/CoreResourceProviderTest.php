@@ -18,6 +18,7 @@ use PHPUnit\Framework\TestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\Resource\CoreResourceProvider::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class CoreResourceProviderTest extends TestCase {
 
   private SiteHealthService $siteHealthService;
@@ -29,16 +30,16 @@ final class CoreResourceProviderTest extends TestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->siteHealthService = $this->createMock(SiteHealthService::class);
+    $this->siteHealthService = $this->createStub(SiteHealthService::class);
     $this->systemStatusService = $this->createMock(SystemStatusService::class);
-    $this->siteBlueprintService = $this->createMock(SiteBlueprintService::class);
-    $this->configAnalysisService = $this->createMock(ConfigAnalysisService::class);
+    $this->siteBlueprintService = $this->createStub(SiteBlueprintService::class);
+    $this->configAnalysisService = $this->createStub(ConfigAnalysisService::class);
 
     // The access rule has kernel tests of its own
     // (ResourceTemplatesKernelTest); here the user is allowed.
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canRead')->willReturn(TRUE);
-    $currentUser = $this->createMock(AccountInterface::class);
+    $currentUser = $this->createStub(AccountInterface::class);
     $currentUser->method('hasPermission')->willReturn(TRUE);
 
     $this->provider = new CoreResourceProvider(

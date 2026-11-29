@@ -16,6 +16,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\FieldAnalyzer::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class FieldAnalyzerTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -28,7 +29,7 @@ final class FieldAnalyzerTest extends UnitTestCase {
   }
 
   public function testFindUnusedFieldsReturnsStructuredResult(): void {
-    $fieldConfigStorage = $this->createMock(EntityStorageInterface::class);
+    $fieldConfigStorage = $this->createStub(EntityStorageInterface::class);
     $fieldConfigStorage->method('loadMultiple')->willReturn([]);
 
     $this->entityTypeManager->method('getStorage')
@@ -45,14 +46,14 @@ final class FieldAnalyzerTest extends UnitTestCase {
 
   public function testFindUnusedFieldsIgnoresBaseFields(): void {
     // Create a field config that doesn't start with 'field_'.
-    $baseField = $this->createMock(FieldConfigInterface::class);
+    $baseField = $this->createStub(FieldConfigInterface::class);
     $baseField->method('getTargetEntityTypeId')->willReturn('node');
     $baseField->method('getTargetBundle')->willReturn('article');
     $baseField->method('getName')->willReturn('title');
     $baseField->method('getType')->willReturn('string');
     $baseField->method('getLabel')->willReturn('Title');
 
-    $fieldConfigStorage = $this->createMock(EntityStorageInterface::class);
+    $fieldConfigStorage = $this->createStub(EntityStorageInterface::class);
     $fieldConfigStorage->method('loadMultiple')->willReturn(['title' => $baseField]);
 
     $this->entityTypeManager->method('getStorage')
@@ -68,25 +69,25 @@ final class FieldAnalyzerTest extends UnitTestCase {
 
   public function testFindUnusedFieldsDetectsUnusedField(): void {
     // Create a field config that starts with 'field_'.
-    $customField = $this->createMock(FieldConfigInterface::class);
+    $customField = $this->createStub(FieldConfigInterface::class);
     $customField->method('getTargetEntityTypeId')->willReturn('node');
     $customField->method('getTargetBundle')->willReturn('article');
     $customField->method('getName')->willReturn('field_unused');
     $customField->method('getType')->willReturn('string');
     $customField->method('getLabel')->willReturn('Unused Field');
 
-    $fieldConfigStorage = $this->createMock(EntityStorageInterface::class);
+    $fieldConfigStorage = $this->createStub(EntityStorageInterface::class);
     $fieldConfigStorage->method('loadMultiple')->willReturn(['field_unused' => $customField]);
 
     // Mock the node query that returns 0 results (unused).
-    $nodeQuery = $this->createMock(QueryInterface::class);
+    $nodeQuery = $this->createStub(QueryInterface::class);
     $nodeQuery->method('condition')->willReturnSelf();
     $nodeQuery->method('accessCheck')->willReturnSelf();
     $nodeQuery->method('range')->willReturnSelf();
     $nodeQuery->method('count')->willReturnSelf();
     $nodeQuery->method('execute')->willReturn(0);
 
-    $nodeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeStorage->method('getQuery')->willReturn($nodeQuery);
 
     $this->entityTypeManager->method('getStorage')->willReturnMap([
@@ -104,25 +105,25 @@ final class FieldAnalyzerTest extends UnitTestCase {
 
   public function testFindUnusedFieldsSkipsUsedField(): void {
     // Create a field config that starts with 'field_'.
-    $customField = $this->createMock(FieldConfigInterface::class);
+    $customField = $this->createStub(FieldConfigInterface::class);
     $customField->method('getTargetEntityTypeId')->willReturn('node');
     $customField->method('getTargetBundle')->willReturn('article');
     $customField->method('getName')->willReturn('field_used');
     $customField->method('getType')->willReturn('string');
     $customField->method('getLabel')->willReturn('Used Field');
 
-    $fieldConfigStorage = $this->createMock(EntityStorageInterface::class);
+    $fieldConfigStorage = $this->createStub(EntityStorageInterface::class);
     $fieldConfigStorage->method('loadMultiple')->willReturn(['field_used' => $customField]);
 
     // Mock the node query that returns results (field is used).
-    $nodeQuery = $this->createMock(QueryInterface::class);
+    $nodeQuery = $this->createStub(QueryInterface::class);
     $nodeQuery->method('condition')->willReturnSelf();
     $nodeQuery->method('accessCheck')->willReturnSelf();
     $nodeQuery->method('range')->willReturnSelf();
     $nodeQuery->method('count')->willReturnSelf();
     $nodeQuery->method('execute')->willReturn(5);
 
-    $nodeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeStorage->method('getQuery')->willReturn($nodeQuery);
 
     $this->entityTypeManager->method('getStorage')->willReturnMap([

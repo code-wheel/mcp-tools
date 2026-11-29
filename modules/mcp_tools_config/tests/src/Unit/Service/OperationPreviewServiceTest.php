@@ -14,6 +14,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_config\Service\OperationPreviewService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class OperationPreviewServiceTest extends UnitTestCase {
 
   private StorageInterface $activeStorage;
@@ -23,7 +24,7 @@ final class OperationPreviewServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     $this->activeStorage = $this->createMock(StorageInterface::class);
-    $this->configComparisonService = $this->createMock(ConfigComparisonService::class);
+    $this->configComparisonService = $this->createStub(ConfigComparisonService::class);
 
     $this->service = new OperationPreviewService(
       $this->activeStorage,

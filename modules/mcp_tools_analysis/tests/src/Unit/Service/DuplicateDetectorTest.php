@@ -17,6 +17,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\DuplicateDetector::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class DuplicateDetectorTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -24,7 +25,7 @@ final class DuplicateDetectorTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $this->detector = new DuplicateDetector($this->entityTypeManager);
   }
 
@@ -32,7 +33,7 @@ final class DuplicateDetectorTest extends UnitTestCase {
     $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
     $nodeTypeStorage->method('load')->with('nonexistent')->willReturn(NULL);
 
-    $nodeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')->willReturnMap([
       ['node', $nodeStorage],
@@ -46,20 +47,20 @@ final class DuplicateDetectorTest extends UnitTestCase {
   }
 
   public function testFindDuplicateContentNoDuplicates(): void {
-    $nodeType = $this->createMock(NodeTypeInterface::class);
+    $nodeType = $this->createStub(NodeTypeInterface::class);
     $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
     $nodeTypeStorage->method('load')->with('article')->willReturn($nodeType);
 
     $node1 = $this->createMockNode(1, 'First unique title');
     $node2 = $this->createMockNode(2, 'Second completely different title');
 
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('condition')->willReturnSelf();
     $query->method('accessCheck')->willReturnSelf();
     $query->method('range')->willReturnSelf();
     $query->method('execute')->willReturn([1, 2]);
 
-    $nodeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeStorage->method('getQuery')->willReturn($query);
     $nodeStorage->method('loadMultiple')->willReturn([1 => $node1, 2 => $node2]);
 
@@ -75,7 +76,7 @@ final class DuplicateDetectorTest extends UnitTestCase {
   }
 
   public function testFindDuplicateContentFindsDuplicates(): void {
-    $nodeType = $this->createMock(NodeTypeInterface::class);
+    $nodeType = $this->createStub(NodeTypeInterface::class);
     $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
     $nodeTypeStorage->method('load')->with('article')->willReturn($nodeType);
 
@@ -83,13 +84,13 @@ final class DuplicateDetectorTest extends UnitTestCase {
     $node1 = $this->createMockNode(1, 'Welcome to our amazing website');
     $node2 = $this->createMockNode(2, 'Welcome to our amazing website!');
 
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('condition')->willReturnSelf();
     $query->method('accessCheck')->willReturnSelf();
     $query->method('range')->willReturnSelf();
     $query->method('execute')->willReturn([1, 2]);
 
-    $nodeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeStorage->method('getQuery')->willReturn($query);
     $nodeStorage->method('loadMultiple')->willReturn([1 => $node1, 2 => $node2]);
 
@@ -105,17 +106,17 @@ final class DuplicateDetectorTest extends UnitTestCase {
   }
 
   public function testFindDuplicateContentNoNodes(): void {
-    $nodeType = $this->createMock(NodeTypeInterface::class);
+    $nodeType = $this->createStub(NodeTypeInterface::class);
     $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
     $nodeTypeStorage->method('load')->with('article')->willReturn($nodeType);
 
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('condition')->willReturnSelf();
     $query->method('accessCheck')->willReturnSelf();
     $query->method('range')->willReturnSelf();
     $query->method('execute')->willReturn([]);
 
-    $nodeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeStorage->method('getQuery')->willReturn($query);
     $nodeStorage->method('loadMultiple')->willReturn([]);
 

@@ -32,12 +32,12 @@ final class AnalysisServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): AnalysisService {
     // Create the specialized analyzers with dependencies.
-    $entityTypeManager = $overrides['entity_type_manager'] ?? $this->createMock(EntityTypeManagerInterface::class);
-    $database = $overrides['database'] ?? $this->createMock(Connection::class);
-    $httpClient = $overrides['http_client'] ?? $this->createMock(ClientInterface::class);
-    $configFactory = $overrides['config_factory'] ?? $this->createMock(ConfigFactoryInterface::class);
-    $moduleHandler = $overrides['module_handler'] ?? $this->createMock(ModuleHandlerInterface::class);
-    $requestStack = $overrides['request_stack'] ?? $this->createMock(RequestStack::class);
+    $entityTypeManager = $overrides['entity_type_manager'] ?? $this->createStub(EntityTypeManagerInterface::class);
+    $database = $overrides['database'] ?? $this->createStub(Connection::class);
+    $httpClient = $overrides['http_client'] ?? $this->createStub(ClientInterface::class);
+    $configFactory = $overrides['config_factory'] ?? $this->createStub(ConfigFactoryInterface::class);
+    $moduleHandler = $overrides['module_handler'] ?? $this->createStub(ModuleHandlerInterface::class);
+    $requestStack = $overrides['request_stack'] ?? $this->createStub(RequestStack::class);
 
     $linkAnalyzer = new LinkAnalyzer($entityTypeManager, $httpClient, $configFactory, $requestStack);
     $contentAuditor = new ContentAuditor($entityTypeManager, $database);
@@ -83,7 +83,7 @@ final class AnalysisServiceTest extends UnitTestCase {
     $configFactory = $this->createMock(ConfigFactoryInterface::class);
     $configFactory->method('get')->with('mcp_tools.settings')->willReturn($settings);
 
-    $requestStack = $this->createMock(RequestStack::class);
+    $requestStack = $this->createStub(RequestStack::class);
     $requestStack->method('getCurrentRequest')->willReturn(NULL);
 
     $service = $this->createService([
@@ -126,7 +126,7 @@ final class AnalysisServiceTest extends UnitTestCase {
       ]),
     ]);
 
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('condition')->willReturnSelf();
     $query->method('accessCheck')->willReturnSelf();
     $query->method('range')->willReturnSelf();
@@ -183,13 +183,13 @@ final class AnalysisServiceTest extends UnitTestCase {
       published: FALSE,
     );
 
-    $staleQuery = $this->createMock(QueryInterface::class);
+    $staleQuery = $this->createStub(QueryInterface::class);
     $staleQuery->method('condition')->willReturnSelf();
     $staleQuery->method('accessCheck')->willReturnSelf();
     $staleQuery->method('range')->willReturnSelf();
     $staleQuery->method('execute')->willReturn([1]);
 
-    $orphanedQuery = $this->createMock(QueryInterface::class);
+    $orphanedQuery = $this->createStub(QueryInterface::class);
     $orphanedQuery->method('condition')->willReturnSelf();
     $orphanedQuery->method('accessCheck')->willReturnSelf();
     $orphanedQuery->method('range')->willReturnSelf();
@@ -298,19 +298,19 @@ final class AnalysisServiceTest extends UnitTestCase {
       public function getPermissions(): array { return ['bypass node access']; }
     };
 
-    $roleStorage = $this->createMock(EntityStorageInterface::class);
+    $roleStorage = $this->createStub(EntityStorageInterface::class);
     $roleStorage->method('load')->willReturnMap([
       ['anonymous', $anonymous],
       ['authenticated', $authenticated],
     ]);
     $roleStorage->method('loadMultiple')->willReturn([$anonymous, $authenticated, $editor]);
 
-    $adminQuery = $this->createMock(QueryInterface::class);
+    $adminQuery = $this->createStub(QueryInterface::class);
     $adminQuery->method('condition')->willReturnSelf();
     $adminQuery->method('accessCheck')->willReturnSelf();
     $adminQuery->method('execute')->willReturn([1, 2, 3, 4, 5, 6]);
 
-    $blockedQuery = $this->createMock(QueryInterface::class);
+    $blockedQuery = $this->createStub(QueryInterface::class);
     $blockedQuery->method('condition')->willReturnSelf();
     $blockedQuery->method('accessCheck')->willReturnSelf();
     $blockedQuery->method('execute')->willReturn([7]);
@@ -323,17 +323,17 @@ final class AnalysisServiceTest extends UnitTestCase {
     $userSettings = $this->createMock(ImmutableConfig::class);
     $userSettings->method('get')->with('register')->willReturn('visitors');
 
-    $configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
     $configFactory->method('get')->willReturnMap([
       ['user.settings', $userSettings],
     ]);
 
-    $moduleHandler = $this->createMock(ModuleHandlerInterface::class);
+    $moduleHandler = $this->createStub(ModuleHandlerInterface::class);
     $moduleHandler->method('moduleExists')->willReturnMap([
       ['php', TRUE],
     ]);
 
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->willReturnMap([
       ['user_role', $roleStorage],
       ['user', $userStorage],
@@ -360,20 +360,20 @@ final class AnalysisServiceTest extends UnitTestCase {
       public function getLabel(): string { return 'Unused'; }
     };
 
-    $fieldConfigStorage = $this->createMock(EntityStorageInterface::class);
+    $fieldConfigStorage = $this->createStub(EntityStorageInterface::class);
     $fieldConfigStorage->method('loadMultiple')->willReturn([$fieldConfig]);
 
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('condition')->willReturnSelf();
     $query->method('accessCheck')->willReturnSelf();
     $query->method('range')->willReturnSelf();
     $query->method('count')->willReturnSelf();
     $query->method('execute')->willReturn(0);
 
-    $nodeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeStorage->method('getQuery')->willReturn($query);
 
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->willReturnMap([
       ['field_config', $fieldConfigStorage],
       ['node', $nodeStorage],
@@ -390,7 +390,7 @@ final class AnalysisServiceTest extends UnitTestCase {
   }
 
   public function testAnalyzePerformanceIncludesCacheSuggestionsAndDbInfo(): void {
-    $perfConfig = $this->createMock(ImmutableConfig::class);
+    $perfConfig = $this->createStub(ImmutableConfig::class);
     $perfConfig->method('get')->willReturnMap([
       ['cache.page.max_age', 0],
       ['css.preprocess', FALSE],
@@ -403,12 +403,12 @@ final class AnalysisServiceTest extends UnitTestCase {
     $moduleHandler = $this->createMock(ModuleHandlerInterface::class);
     $moduleHandler->method('moduleExists')->with('dblog')->willReturn(FALSE);
 
-    $statement = $this->createMock(StatementInterface::class);
+    $statement = $this->createStub(StatementInterface::class);
     $statement->method('fetchAll')->willReturn([
       (object) ['table_name' => 'cache_data', 'size_mb' => 12.3],
     ]);
 
-    $database = $this->createMock(Connection::class);
+    $database = $this->createStub(Connection::class);
     // The table size query is MySQL's and only runs there.
     $database->method('databaseType')->willReturn('mysql');
     $database->method('query')->willReturn($statement);
@@ -464,7 +464,7 @@ final class AnalysisServiceTest extends UnitTestCase {
     $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
     $nodeTypeStorage->method('load')->with('article')->willReturn(new \stdClass());
 
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('condition')->willReturnSelf();
     $query->method('accessCheck')->willReturnSelf();
     $query->method('range')->willReturnSelf();
@@ -477,7 +477,7 @@ final class AnalysisServiceTest extends UnitTestCase {
       2 => new FakeNode(2, 'Hello world', [], 'article'),
     ]);
 
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->willReturnMap([
       ['node', $nodeStorage],
       ['node_type', $nodeTypeStorage],

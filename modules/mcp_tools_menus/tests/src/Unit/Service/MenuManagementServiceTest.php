@@ -18,6 +18,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_menus\Service\MenuManagementService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_menus')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class MenuManagementServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -33,10 +34,10 @@ class MenuManagementServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->menuLinkManager = $this->createMock(MenuLinkManagerInterface::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->menuLinkManager = $this->createStub(MenuLinkManagerInterface::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
 
     $this->menuStorage = $this->createMock(EntityStorageInterface::class);
     $this->menuLinkStorage = $this->createMock(EntityStorageInterface::class);
@@ -112,7 +113,7 @@ class MenuManagementServiceTest extends UnitTestCase {
   public function testCreateMenuAlreadyExists(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $existingMenu = $this->createMock(MenuInterface::class);
+    $existingMenu = $this->createStub(MenuInterface::class);
     $this->menuStorage->method('load')->with('existing_menu')->willReturn($existingMenu);
 
     $service = $this->createMenuManagementService();

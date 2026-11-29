@@ -12,6 +12,7 @@ use Psr\Log\LoggerInterface;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\ToolInputValidator::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class ToolInputValidatorTest extends UnitTestCase {
 
   protected ToolApiSchemaConverter $schemaConverter;
@@ -19,7 +20,7 @@ final class ToolInputValidatorTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->schemaConverter = $this->createMock(ToolApiSchemaConverter::class);
+    $this->schemaConverter = $this->createStub(ToolApiSchemaConverter::class);
     $this->logger = $this->createMock(LoggerInterface::class);
   }
 

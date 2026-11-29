@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools\Controller;
 
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\OtherModules;
 use Drupal\mcp_tools\Service\RateLimiter;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -336,8 +337,11 @@ class StatusController extends ControllerBase {
     }
 
     if ((bool) $remoteConfig->get('include_all_tools')) {
+      $chosen = OtherModules::chosen();
       $warnings[] = [
-        '#markup' => '<span style="color: orange;">⚠</span> ' . $this->t('Remote endpoint is configured to expose all Tool API tools. Disable this unless you fully trust all installed Tool API providers.'),
+        '#markup' => '<span style="color: orange;">⚠</span> ' . ($chosen === NULL
+          ? $this->t('Remote endpoint is configured to expose all Tool API tools, of every module. Choose the modules under "Tools of other modules" on the settings page, or disable this unless you fully trust all installed Tool API providers.')
+          : $this->t('Remote endpoint exposes the tools of the other modules ticked on the settings page: @modules.', ['@modules' => $chosen === [] ? $this->t('none') : implode(', ', $chosen)])),
       ];
     }
   }

@@ -21,7 +21,7 @@ use Drupal\user\Entity\User;
  * says so when the content is validated. The save check of the tools
  * dropped what the unchanged content also failed, and the unchanged
  * content fails the same transition: the author's edit went live with no
- * review (local security review, 2026-11-29). Drupal's own form makes such
+ * review (local security review, 2026-11-28). Drupal's own form makes such
  * an edit a draft.
  */
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
@@ -111,7 +111,7 @@ final class DraftOnlyAuthorKernelTest extends KernelTestBase {
    *
    * It read the state after the draft step had changed it, and told the
    * author the content was "already in state 'draft'" while it was
-   * published, saving nothing (focused review, 2026-11-29).
+   * published, saving nothing (focused review, 2026-11-28).
    */
   public function testTheStateToolReadsTheRealState(): void {
     $result = $this->container->get('mcp_tools_moderation.moderation')->setModerationState('node', $this->nid, 'draft');
@@ -126,7 +126,7 @@ final class DraftOnlyAuthorKernelTest extends KernelTestBase {
    *
    * Archived has no transition to archived in the editorial workflow, and
    * asking whether a user may keep it threw: every edit of archived
-   * content failed, for an administrator too (focused review, 2026-11-29).
+   * content failed, for an administrator too (focused review, 2026-11-28).
    */
   public function testArchivedContentCanBeEdited(): void {
     $this->setCurrentUser(User::load(1));

@@ -155,7 +155,7 @@ final class BlockInputsKernelTest extends KernelTestBase {
       'mcp_tools',
       new \Drupal\mcp_tools\Mcp\ToolInputValidator(new \Drupal\mcp_tools\Mcp\ToolApiSchemaConverter(), new \Psr\Log\NullLogger()),
     );
-    $session = $this->createMock(\Mcp\Server\Session\SessionInterface::class);
+    $session = $this->createStub(\Mcp\Server\Session\SessionInterface::class);
     $session->method('get')->willReturnArgument(1);
     $session->method('getId')->willReturn(\Symfony\Component\Uid\Uuid::v4());
 

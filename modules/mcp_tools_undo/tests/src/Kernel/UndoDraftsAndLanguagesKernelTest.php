@@ -114,7 +114,7 @@ final class UndoDraftsAndLanguagesKernelTest extends KernelTestBase {
    *
    * The journal named the draft as the revision before, and the undo made
    * a new draft of it: what the call published stayed live, and the undo
-   * said "Undone" (local security review, 2026-11-29).
+   * said "Undone" (local security review, 2026-11-28).
    */
   public function testAPublishOfADraftIsUndone(): void {
     $node = Node::create(['type' => 'article', 'title' => 'Live title', 'moderation_state' => 'published']);

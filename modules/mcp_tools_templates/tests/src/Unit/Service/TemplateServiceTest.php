@@ -30,9 +30,9 @@ final class TemplateServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
-    $this->componentFactory = $this->createMock(ComponentFactory::class);
+    $this->configFactory = $this->createStub(ConfigFactoryInterface::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
+    $this->componentFactory = $this->createStub(ComponentFactory::class);
   }
 
   private function createService(
@@ -42,8 +42,8 @@ final class TemplateServiceTest extends UnitTestCase {
     ?ComponentFactory $componentFactory = NULL,
   ): TemplateService {
     return new TemplateService(
-      $entityTypeManager ?? $this->createMock(EntityTypeManagerInterface::class),
-      $accessManager ?? $this->createMock(AccessManager::class),
+      $entityTypeManager ?? $this->createStub(EntityTypeManagerInterface::class),
+      $accessManager ?? $this->createStub(AccessManager::class),
       $auditLogger ?? $this->auditLogger,
       $componentFactory ?? $this->componentFactory,
     );
@@ -84,7 +84,7 @@ final class TemplateServiceTest extends UnitTestCase {
   }
 
   public function testApplyTemplateRequiresAdminScope(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canAdmin')->willReturn(FALSE);
 
     $service = $this->createService(accessManager: $accessManager);
@@ -96,7 +96,7 @@ final class TemplateServiceTest extends UnitTestCase {
   }
 
   public function testApplyTemplateRespectsComponentFilterAndLogsSuccess(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canAdmin')->willReturn(TRUE);
 
     $auditLogger = $this->createMock(AuditLogger::class);
@@ -116,7 +116,7 @@ final class TemplateServiceTest extends UnitTestCase {
 
     // Track which factory methods are called.
     $called = [];
-    $componentFactory = $this->createMock(ComponentFactory::class);
+    $componentFactory = $this->createStub(ComponentFactory::class);
     $componentFactory->method('createVocabularies')->willReturnCallback(function () use (&$called) {
       $called[] = 'vocabularies';
       return ['created' => [], 'skipped' => [], 'errors' => []];
@@ -155,9 +155,9 @@ final class TemplateServiceTest extends UnitTestCase {
    * so the model got "Tool execution failed." and nothing else.
    */
   public function testAPartlyAppliedTemplateSaysWhy(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canAdmin')->willReturn(TRUE);
-    $componentFactory = $this->createMock(ComponentFactory::class);
+    $componentFactory = $this->createStub(ComponentFactory::class);
     $componentFactory->method('createVocabularies')->willReturn(['created' => [['type' => 'vocabulary', 'id' => 'tags']], 'skipped' => [], 'errors' => []]);
     $componentFactory->method('createRoles')->willReturn(['created' => [], 'skipped' => [], 'errors' => [['type' => 'role', 'id' => 'editor', 'error' => 'The role could not be saved.']]]);
 
@@ -175,7 +175,7 @@ final class TemplateServiceTest extends UnitTestCase {
    * "content_type" for "content_types" applied nothing and said success.
    */
   public function testAnUnknownComponentKindIsRefused(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canAdmin')->willReturn(TRUE);
     $result = $this->createService(accessManager: $accessManager)->applyTemplate('blog', ['components' => ['content_type']]);
     $this->assertFalse($result['success'], 'A kind the template does not have applied nothing and said success.');
@@ -183,7 +183,7 @@ final class TemplateServiceTest extends UnitTestCase {
   }
 
   public function testApplyTemplateLogsFailureWhenErrorsOccur(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canAdmin')->willReturn(TRUE);
 
     $auditLogger = $this->createMock(AuditLogger::class);
@@ -201,7 +201,7 @@ final class TemplateServiceTest extends UnitTestCase {
         FALSE,
       );
 
-    $componentFactory = $this->createMock(ComponentFactory::class);
+    $componentFactory = $this->createStub(ComponentFactory::class);
     $componentFactory->method('createVocabularies')
       ->willReturn(['created' => [], 'skipped' => [], 'errors' => []]);
     $componentFactory->method('createRoles')
@@ -224,7 +224,7 @@ final class TemplateServiceTest extends UnitTestCase {
   }
 
   public function testExportAsTemplateValidatesAdminScopeAndMachineName(): void {
-    $deniedAccessManager = $this->createMock(AccessManager::class);
+    $deniedAccessManager = $this->createStub(AccessManager::class);
     $deniedAccessManager->method('canAdmin')->willReturn(FALSE);
     $deniedService = $this->createService(accessManager: $deniedAccessManager);
 
@@ -232,7 +232,7 @@ final class TemplateServiceTest extends UnitTestCase {
     $this->assertFalse($denied['success']);
     $this->assertSame('INSUFFICIENT_SCOPE', $denied['code']);
 
-    $allowedAccessManager = $this->createMock(AccessManager::class);
+    $allowedAccessManager = $this->createStub(AccessManager::class);
     $allowedAccessManager->method('canAdmin')->willReturn(TRUE);
     $allowedService = $this->createService(accessManager: $allowedAccessManager);
 
@@ -242,19 +242,19 @@ final class TemplateServiceTest extends UnitTestCase {
   }
 
   public function testPreviewTemplateShowsCreatesWhenNothingExists(): void {
-    $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeTypeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeTypeStorage->method('load')->willReturn(NULL);
 
-    $vocabStorage = $this->createMock(EntityStorageInterface::class);
+    $vocabStorage = $this->createStub(EntityStorageInterface::class);
     $vocabStorage->method('load')->willReturn(NULL);
 
-    $roleStorage = $this->createMock(EntityStorageInterface::class);
+    $roleStorage = $this->createStub(EntityStorageInterface::class);
     $roleStorage->method('load')->willReturn(NULL);
 
-    $viewStorage = $this->createMock(EntityStorageInterface::class);
+    $viewStorage = $this->createStub(EntityStorageInterface::class);
     $viewStorage->method('load')->willReturn(NULL);
 
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->willReturnMap([
       ['node_type', $nodeTypeStorage],
       ['taxonomy_vocabulary', $vocabStorage],
@@ -293,16 +293,16 @@ final class TemplateServiceTest extends UnitTestCase {
   }
 
   public function testPreviewTemplateReportsMediaConflictWhenStorageUnavailable(): void {
-    $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeTypeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeTypeStorage->method('load')->willReturn(NULL);
 
-    $vocabStorage = $this->createMock(EntityStorageInterface::class);
+    $vocabStorage = $this->createStub(EntityStorageInterface::class);
     $vocabStorage->method('load')->willReturn(NULL);
 
-    $viewStorage = $this->createMock(EntityStorageInterface::class);
+    $viewStorage = $this->createStub(EntityStorageInterface::class);
     $viewStorage->method('load')->willReturn(NULL);
 
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->willReturnCallback(
       static function (string $entityTypeId) use ($nodeTypeStorage, $vocabStorage, $viewStorage): EntityStorageInterface {
         return match ($entityTypeId) {
@@ -342,7 +342,7 @@ final class TemplateServiceTest extends UnitTestCase {
     $calls = [];
     // The first check passes, the count of the rest does not.
     $first = TRUE;
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canAdmin')->willReturnCallback(function (string $type = 'structure', int $items = 1) use (&$calls, &$first) {
       $calls[] = $items;
       $allowed = $first;

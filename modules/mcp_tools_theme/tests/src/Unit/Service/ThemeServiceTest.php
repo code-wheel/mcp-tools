@@ -39,15 +39,15 @@ class ThemeServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->themeHandler = $this->createMock(ThemeHandlerInterface::class);
-    $this->themeManager = $this->createMock(ThemeManagerInterface::class);
-    $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
-    $this->themeExtensionList = $this->createMock(ThemeExtensionList::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->themeHandler = $this->createStub(ThemeHandlerInterface::class);
+    $this->themeManager = $this->createStub(ThemeManagerInterface::class);
+    $this->configFactory = $this->createStub(ConfigFactoryInterface::class);
+    $this->themeExtensionList = $this->createStub(ThemeExtensionList::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
 
     // Default config behavior.
-    $this->systemThemeConfig = $this->createMock(ImmutableConfig::class);
+    $this->systemThemeConfig = $this->createStub(ImmutableConfig::class);
     $this->systemThemeConfig->method('get')
       ->willReturnMap([
         ['default', 'olivero'],
@@ -57,7 +57,7 @@ class ThemeServiceTest extends UnitTestCase {
       ->willReturnCallback(function (string $name): ImmutableConfig {
         return $name === 'system.theme'
           ? $this->systemThemeConfig
-          : $this->createMock(ImmutableConfig::class);
+          : $this->createStub(ImmutableConfig::class);
       });
   }
 
@@ -72,12 +72,12 @@ class ThemeServiceTest extends UnitTestCase {
       $this->themeExtensionList,
       $this->accessManager,
       $this->auditLogger,
-      $this->createMock(ThemeInstallerInterface::class),
+      $this->createStub(ThemeInstallerInterface::class),
     );
   }
 
   public function testGetActiveTheme(): void {
-    $activeTheme = $this->createMock(ActiveTheme::class);
+    $activeTheme = $this->createStub(ActiveTheme::class);
     $activeTheme->method('getName')->willReturn('olivero');
     $activeTheme->method('getPath')->willReturn('core/themes/olivero');
     $activeTheme->method('getEngine')->willReturn('twig');
@@ -96,7 +96,7 @@ class ThemeServiceTest extends UnitTestCase {
   }
 
   public function testListThemesInstalledOnly(): void {
-    $oliveroTheme = $this->createMock(Extension::class);
+    $oliveroTheme = $this->createStub(Extension::class);
     $oliveroTheme->info = [
       'name' => 'Olivero',
       'description' => 'A modern Drupal theme.',
@@ -104,7 +104,7 @@ class ThemeServiceTest extends UnitTestCase {
     ];
     $oliveroTheme->method('getPath')->willReturn('core/themes/olivero');
 
-    $claroTheme = $this->createMock(Extension::class);
+    $claroTheme = $this->createStub(Extension::class);
     $claroTheme->info = [
       'name' => 'Claro',
       'description' => 'Admin theme for Drupal.',
@@ -193,7 +193,7 @@ class ThemeServiceTest extends UnitTestCase {
   public function testDisableThemeCannotDisableDefault(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
     $this->themeHandler->method('themeExists')->willReturn(TRUE);
-    $installedTheme = $this->createMock(Extension::class);
+    $installedTheme = $this->createStub(Extension::class);
     $installedTheme->info = ['name' => 'Olivero'];
     $this->themeHandler->method('listInfo')->willReturn([
       'olivero' => $installedTheme,
@@ -209,7 +209,7 @@ class ThemeServiceTest extends UnitTestCase {
   public function testDisableThemeCannotDisableAdmin(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
     $this->themeHandler->method('themeExists')->willReturn(TRUE);
-    $installedTheme = $this->createMock(Extension::class);
+    $installedTheme = $this->createStub(Extension::class);
     $installedTheme->info = ['name' => 'Claro'];
     $this->themeHandler->method('listInfo')->willReturn([
       'claro' => $installedTheme,
@@ -223,13 +223,13 @@ class ThemeServiceTest extends UnitTestCase {
   }
 
   public function testGetThemeSettings(): void {
-    $themeSettingsConfig = $this->createMock(ImmutableConfig::class);
+    $themeSettingsConfig = $this->createStub(ImmutableConfig::class);
     $themeSettingsConfig->method('getRawData')->willReturn([
       'logo' => ['path' => 'logo.svg'],
       'favicon' => ['path' => 'favicon.ico'],
     ]);
 
-    $globalThemeConfig = $this->createMock(ImmutableConfig::class);
+    $globalThemeConfig = $this->createStub(ImmutableConfig::class);
     $globalThemeConfig->method('getRawData')->willReturn([]);
 
     $this->configFactory->method('get')
@@ -238,12 +238,12 @@ class ThemeServiceTest extends UnitTestCase {
           'system.theme' => $this->systemThemeConfig,
           'olivero.settings' => $themeSettingsConfig,
           'system.theme.global' => $globalThemeConfig,
-          default => $this->createMock(ImmutableConfig::class),
+          default => $this->createStub(ImmutableConfig::class),
         };
       });
 
     $this->themeExtensionList->method('getList')->willReturn([
-      'olivero' => $this->createMock(Extension::class),
+      'olivero' => $this->createStub(Extension::class),
     ]);
 
     $service = $this->createThemeService();

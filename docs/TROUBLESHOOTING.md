@@ -27,6 +27,7 @@ Common issues and fixes for MCP Tools.
 
 - **Gateway mode** only exposes `mcp_tools_discover_tools`, `mcp_tools_get_tool_info`, and `mcp_tools_execute_tool`.
 - **include_all_tools** is off by default; only Tool API plugins from providers starting with `mcp_tools` are listed.
+- **With include_all_tools on,** another module's tools are listed only if that module is ticked under "Tools of other modules" on the MCP Tools settings page. A module enabled after that choice was saved is not ticked.
 - Ensure needed submodules are enabled and the execution user has the matching "Use MCP ..." permissions.
 
 ## Resources or prompts missing

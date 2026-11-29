@@ -21,6 +21,7 @@ use Drupal\Tests\UnitTestCase;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_blocks\Service\BlockService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_blocks')]
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class BlockServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -38,10 +39,10 @@ class BlockServiceTest extends UnitTestCase {
     parent::setUp();
 
     $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->blockManager = $this->createMock(BlockManagerInterface::class);
-    $this->themeHandler = $this->createMock(ThemeHandlerInterface::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->blockManager = $this->createStub(BlockManagerInterface::class);
+    $this->themeHandler = $this->createStub(ThemeHandlerInterface::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
+    $this->auditLogger = $this->createStub(AuditLogger::class);
 
     $this->blockStorage = $this->createMock(EntityStorageInterface::class);
 
@@ -180,7 +181,7 @@ class BlockServiceTest extends UnitTestCase {
   public function testConfigureBlockNoChanges(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $block = $this->createMock(BlockInterface::class);
+    $block = $this->createStub(BlockInterface::class);
     $this->blockStorage->method('load')->with('my_block')->willReturn($block);
 
     $service = $this->createBlockService();

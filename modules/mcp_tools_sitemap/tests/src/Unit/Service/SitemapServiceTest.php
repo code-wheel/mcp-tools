@@ -21,12 +21,12 @@ final class SitemapServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): SitemapService {
     return new SitemapService(
-      $overrides['entity_type_manager'] ?? $this->createMock(EntityTypeManagerInterface::class),
-      $overrides['config_factory'] ?? $this->createMock(ConfigFactoryInterface::class),
-      $overrides['generator'] ?? $this->createMock(Generator::class),
-      $overrides['queue_worker'] ?? $this->createMock(QueueWorker::class),
-      $overrides['access_manager'] ?? $this->createMock(AccessManager::class),
-      $overrides['audit_logger'] ?? $this->createMock(AuditLogger::class),
+      $overrides['entity_type_manager'] ?? $this->createStub(EntityTypeManagerInterface::class),
+      $overrides['config_factory'] ?? $this->createStub(ConfigFactoryInterface::class),
+      $overrides['generator'] ?? $this->createStub(Generator::class),
+      $overrides['queue_worker'] ?? $this->createStub(QueueWorker::class),
+      $overrides['access_manager'] ?? $this->createStub(AccessManager::class),
+      $overrides['audit_logger'] ?? $this->createStub(AuditLogger::class),
       $overrides['lock'] ?? NULL,
     );
   }
@@ -38,7 +38,7 @@ final class SitemapServiceTest extends UnitTestCase {
    *   Sitemap entities keyed by id.
    */
   private function entityTypeManagerWithSitemaps(array $map): EntityTypeManagerInterface {
-    $storage = $this->createMock(EntityStorageInterface::class);
+    $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('loadMultiple')->willReturn($map);
     $storage->method('load')->willReturnCallback(fn($id) => $map[$id] ?? NULL);
 
@@ -52,7 +52,7 @@ final class SitemapServiceTest extends UnitTestCase {
       'default' => $this->createSitemapMock('default', 'Default', TRUE, 100, 1),
     ]);
 
-    $queue = $this->createMock(QueueWorker::class);
+    $queue = $this->createStub(QueueWorker::class);
     $queue->method('getInitialElementCount')->willReturn(0);
     $queue->method('getQueuedElementCount')->willReturn(0);
 
@@ -93,7 +93,7 @@ final class SitemapServiceTest extends UnitTestCase {
   }
 
   public function testUpdateSettingsRequiresWriteAccess(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(FALSE);
     $accessManager->method('getWriteAccessDenied')->willReturn([
       'success' => FALSE,
@@ -107,7 +107,7 @@ final class SitemapServiceTest extends UnitTestCase {
   }
 
   public function testRegenerateRequiresWriteAccess(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(FALSE);
     $accessManager->method('getWriteAccessDenied')->willReturn([
       'success' => FALSE,
@@ -121,7 +121,7 @@ final class SitemapServiceTest extends UnitTestCase {
   }
 
   public function testRegenerateVariantNotFound(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $service = $this->createService([
@@ -148,12 +148,12 @@ final class SitemapServiceTest extends UnitTestCase {
   }
 
   public function testSetEntitySettingsRejectsInvalidPriority(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getDefinition')->with('node', FALSE)->willReturn(
-      $this->createMock(EntityTypeInterface::class)
+      $this->createStub(EntityTypeInterface::class)
     );
 
     $service = $this->createService([
@@ -167,12 +167,12 @@ final class SitemapServiceTest extends UnitTestCase {
   }
 
   public function testSetEntitySettingsRejectsInvalidChangefreq(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getDefinition')->with('node', FALSE)->willReturn(
-      $this->createMock(EntityTypeInterface::class)
+      $this->createStub(EntityTypeInterface::class)
     );
 
     $service = $this->createService([
@@ -192,7 +192,7 @@ final class SitemapServiceTest extends UnitTestCase {
    *   The getAllBundleSettings() return value (keyed by variant).
    */
   private function generatorWithBundleSettings(array $allSettings): Generator {
-    $entityManager = $this->createMock(\Drupal\simple_sitemap\Manager\EntityManager::class);
+    $entityManager = $this->createStub(\Drupal\simple_sitemap\Manager\EntityManager::class);
     $entityManager->method('setSitemaps')->willReturnSelf();
     $entityManager->method('getAllBundleSettings')->willReturn($allSettings);
 
@@ -264,13 +264,13 @@ final class SitemapServiceTest extends UnitTestCase {
    * nothing ran: "regeneration started", and no sitemap changed.
    */
   public function testRegenerateGeneratesAndSaysWhatIsLeft(): void {
-    $access = $this->createMock(AccessManager::class);
+    $access = $this->createStub(AccessManager::class);
     $access->method('canWrite')->willReturn(TRUE);
     $generator = $this->createMock(Generator::class);
     $generator->method('setSitemaps')->willReturnSelf();
     $generator->method('rebuildQueue')->willReturnSelf();
     $generator->expects($this->once())->method('generate')->with(QueueWorker::GENERATE_TYPE_BACKEND)->willReturnSelf();
-    $queue = $this->createMock(QueueWorker::class);
+    $queue = $this->createStub(QueueWorker::class);
     $queue->method('getQueuedElementCount')->willReturnOnConsecutiveCalls(0, 40);
     $queue->method('getInitialElementCount')->willReturn(100);
 
@@ -285,19 +285,19 @@ final class SitemapServiceTest extends UnitTestCase {
    * Continue goes on with the queue, and a held lock is refused.
    */
   public function testContinueKeepsTheQueueAndALockIsRefused(): void {
-    $access = $this->createMock(AccessManager::class);
+    $access = $this->createStub(AccessManager::class);
     $access->method('canWrite')->willReturn(TRUE);
     $generator = $this->createMock(Generator::class);
     $generator->method('setSitemaps')->willReturnSelf();
     $generator->expects($this->never())->method('rebuildQueue');
     $generator->method('generate')->willReturnSelf();
-    $queue = $this->createMock(QueueWorker::class);
+    $queue = $this->createStub(QueueWorker::class);
     $queue->method('getQueuedElementCount')->willReturnOnConsecutiveCalls(40, 0);
     $queue->method('getInitialElementCount')->willReturn(100);
     $result = $this->createService(['access_manager' => $access, 'generator' => $generator, 'queue_worker' => $queue])->regenerate(NULL, TRUE);
     $this->assertTrue($result['data']['done']);
 
-    $lock = $this->createMock(\Drupal\Core\Lock\LockBackendInterface::class);
+    $lock = $this->createStub(\Drupal\Core\Lock\LockBackendInterface::class);
     $lock->method('lockMayBeAvailable')->willReturn(FALSE);
     $held = $this->createService(['access_manager' => $access, 'lock' => $lock])->regenerate();
     $this->assertFalse($held['success'], 'A generation that could not lock said success.');

@@ -28,9 +28,9 @@ final class SecurityAuditorTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
-    $this->moduleHandler = $this->createMock(ModuleHandlerInterface::class);
+    $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
+    $this->configFactory = $this->createStub(ConfigFactoryInterface::class);
+    $this->moduleHandler = $this->createStub(ModuleHandlerInterface::class);
 
     $this->auditor = new SecurityAuditor(
       $this->entityTypeManager,
@@ -41,22 +41,22 @@ final class SecurityAuditorTest extends UnitTestCase {
 
   public function testSecurityAuditReturnsStructuredResult(): void {
     // Mock user.settings config.
-    $userConfig = $this->createMock(ImmutableConfig::class);
+    $userConfig = $this->createStub(ImmutableConfig::class);
     $userConfig->method('get')->willReturn('admin_only');
     $this->configFactory->method('get')->willReturn($userConfig);
 
     // Mock role storage.
-    $roleStorage = $this->createMock(EntityStorageInterface::class);
+    $roleStorage = $this->createStub(EntityStorageInterface::class);
     $roleStorage->method('load')->willReturn(NULL);
     $roleStorage->method('loadMultiple')->willReturn([]);
 
     // Mock user storage.
-    $userQuery = $this->createMock(QueryInterface::class);
+    $userQuery = $this->createStub(QueryInterface::class);
     $userQuery->method('condition')->willReturnSelf();
     $userQuery->method('accessCheck')->willReturnSelf();
     $userQuery->method('execute')->willReturn([]);
 
-    $userStorage = $this->createMock(EntityStorageInterface::class);
+    $userStorage = $this->createStub(EntityStorageInterface::class);
     $userStorage->method('getQuery')->willReturn($userQuery);
     $userStorage->method('loadMultiple')->willReturn([]);
 
@@ -78,29 +78,29 @@ final class SecurityAuditorTest extends UnitTestCase {
 
   public function testSecurityAuditDetectsSensitiveAuthenticatedPermissions(): void {
     // Mock user.settings config.
-    $userConfig = $this->createMock(ImmutableConfig::class);
+    $userConfig = $this->createStub(ImmutableConfig::class);
     $userConfig->method('get')->willReturn('admin_only');
     $this->configFactory->method('get')->willReturn($userConfig);
 
     // Create authenticated role with sensitive permission.
-    $authenticatedRole = $this->createMock(RoleInterface::class);
+    $authenticatedRole = $this->createStub(RoleInterface::class);
     $authenticatedRole->method('id')->willReturn('authenticated');
     $authenticatedRole->method('label')->willReturn('Authenticated user');
     $authenticatedRole->method('getPermissions')->willReturn(['administer site configuration']);
 
-    $roleStorage = $this->createMock(EntityStorageInterface::class);
+    $roleStorage = $this->createStub(EntityStorageInterface::class);
     $roleStorage->method('load')->willReturnMap([
       ['anonymous', NULL],
       ['authenticated', $authenticatedRole],
     ]);
     $roleStorage->method('loadMultiple')->willReturn(['authenticated' => $authenticatedRole]);
 
-    $userQuery = $this->createMock(QueryInterface::class);
+    $userQuery = $this->createStub(QueryInterface::class);
     $userQuery->method('condition')->willReturnSelf();
     $userQuery->method('accessCheck')->willReturnSelf();
     $userQuery->method('execute')->willReturn([]);
 
-    $userStorage = $this->createMock(EntityStorageInterface::class);
+    $userStorage = $this->createStub(EntityStorageInterface::class);
     $userStorage->method('getQuery')->willReturn($userQuery);
     $userStorage->method('loadMultiple')->willReturn([]);
 

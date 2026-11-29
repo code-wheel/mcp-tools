@@ -47,7 +47,7 @@ class AuditLoggerTest extends UnitTestCase {
       ->with('mcp_tools.settings')
       ->willReturn($this->config);
 
-    $this->currentUser = $this->createMock(AccountProxyInterface::class);
+    $this->currentUser = $this->createStub(AccountProxyInterface::class);
     $this->currentUser->method('getAccountName')->willReturn('testuser');
     $this->currentUser->method('id')->willReturn(42);
 
@@ -57,9 +57,9 @@ class AuditLoggerTest extends UnitTestCase {
       ->with('mcp_tools')
       ->willReturn($this->logger);
 
-    $this->accessManager = $this->createMock(AccessManager::class);
+    $this->accessManager = $this->createStub(AccessManager::class);
 
-    $this->rateLimiter = $this->createMock(RateLimiter::class);
+    $this->rateLimiter = $this->createStub(RateLimiter::class);
 
     $this->requestStack = new RequestStack();
 
@@ -267,7 +267,7 @@ class AuditLoggerTest extends UnitTestCase {
   }
 
   public function testLogWithAnonymousUser(): void {
-    $anonymousUser = $this->createMock(AccountProxyInterface::class);
+    $anonymousUser = $this->createStub(AccountProxyInterface::class);
     $anonymousUser->method('getAccountName')->willReturn('');
     $anonymousUser->method('id')->willReturn(0);
 

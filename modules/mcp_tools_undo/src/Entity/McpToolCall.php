@@ -64,7 +64,7 @@ use Drupal\mcp_tools_undo\McpToolCallListBuilder;
     'views_data' => 'Drupal\views\EntityViewsData',
     // A record of the call, not content: saved wherever the call runs. In
     // a workspace a call is staged in, core refused it, and the content
-    // save it belonged to failed with it (found 2026-11-29).
+    // save it belonged to failed with it (found 2026-11-28).
     'workspace' => 'Drupal\workspaces\Entity\Handler\IgnoredWorkspaceHandler',
     'form' => [
       'undo' => UndoToolCallForm::class,

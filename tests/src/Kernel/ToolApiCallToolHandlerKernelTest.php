@@ -81,7 +81,7 @@ final class ToolApiCallToolHandlerKernelTest extends KernelTestBase {
   public function testCoreFiberSuspensionsDoNotReachTheTransport(): void {
     $handler = $this->buildHandler();
     $request = (new CallToolRequest('foreign_test_suspends', []))->withId(1);
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
 
     // Play the transport: record what the handler suspends with.
     $fiber = new \Fiber(static fn() => $handler->handle($request, $session));
@@ -106,7 +106,7 @@ final class ToolApiCallToolHandlerKernelTest extends KernelTestBase {
    * That cost a call each time. No other tool can be meant.
    */
   public function testANameWithoutToolsRunsTheTool(): void {
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $handler = $this->buildHandler();
 
     // The call gets the tool's own checks. This user may not use the tool:
@@ -186,7 +186,7 @@ final class ToolApiCallToolHandlerKernelTest extends KernelTestBase {
     $this->assertFalse($this->container->get('module_handler')->moduleExists('file'));
     $this->setUpCurrentUser([], ['mcp_tools use content', 'mcp_tools use site_health']);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read']);
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
 
     foreach (['mcp_tools_get_files', 'mcp_tools_find_orphaned_files'] as $tool) {
       $response = $this->buildHandler()->handle((new CallToolRequest($tool, []))->withId(1), $session);
@@ -207,7 +207,7 @@ final class ToolApiCallToolHandlerKernelTest extends KernelTestBase {
       'dry_run' => 'false',
     ]))->withId(1);
 
-    $result = $this->buildHandler()->handle($request, $this->createMock(SessionInterface::class));
+    $result = $this->buildHandler()->handle($request, $this->createStub(SessionInterface::class));
 
     $this->assertInstanceOf(Response::class, $result);
     $this->assertInstanceOf(CallToolResult::class, $result->result);
@@ -228,7 +228,7 @@ final class ToolApiCallToolHandlerKernelTest extends KernelTestBase {
    */
   public function testOnlyPlainValuesAreCast(): void {
     $handler = $this->buildHandler();
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $values = function (array $arguments) use ($handler, $session): ?array {
       $result = $handler->handle((new CallToolRequest('foreign_test_echo', $arguments))->withId(9), $session)->result;
       return $result->isError ? NULL : ($result->structuredContent['data']['values'] ?? []);
@@ -259,7 +259,7 @@ final class ToolApiCallToolHandlerKernelTest extends KernelTestBase {
       'count' => 5,
       'language' => 'it',
     ]))->withId(2);
-    $result = $this->buildHandler()->handle($request, $this->createMock(SessionInterface::class));
+    $result = $this->buildHandler()->handle($request, $this->createStub(SessionInterface::class));
 
     $this->assertInstanceOf(Response::class, $result);
     $this->assertInstanceOf(CallToolResult::class, $result->result);
@@ -272,7 +272,7 @@ final class ToolApiCallToolHandlerKernelTest extends KernelTestBase {
    */
   public function testZeroInputToolRejectsStrayArguments(): void {
     $handler = $this->buildHandler();
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
 
     $ok = $handler->handle((new CallToolRequest('foreign_test_read', []))->withId(3), $session);
     $this->assertInstanceOf(Response::class, $ok);

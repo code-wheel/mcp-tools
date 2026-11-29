@@ -51,9 +51,10 @@ authorization server, and `/.well-known/oauth-authorization-server`
 (RFC 8414) gives Simple OAuth's endpoints: `/oauth/authorize`,
 `/oauth/token`, `/oauth/jwks`.
 
-## Clients nobody registered (client ID metadata documents)
+## Hosted apps an admin did not add first (client ID metadata documents)
 
-Off by default, and experimental.
+Off by default, and experimental. Not yet tried with a real hosted app:
+no test site of ours has a public https address.
 
 MCP 2026-07-28 names this in place of dynamic client registration. A
 hosted app that no one registered on your site names itself by the https
