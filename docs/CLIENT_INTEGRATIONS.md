@@ -225,5 +225,6 @@ what else it cannot see.
 - Claude Desktop, Claude Code, Cursor, and VS Code MCP integrations all accept
   the same `mcp.json` structure; only the config file location differs.
 - Ensure the selected server profile allows the transport (`stdio` or `http`).
-- For remote HTTP, create API keys with `drush mcp-tools:remote-key-create`.
+- For remote HTTP, make an API key at `/admin/config/services/mcp-tools/remote`
+  ("Make a key"), or with `drush mcp-tools:remote-key-create`.
 - Prefer a dedicated execution user over uid 1 outside local development.

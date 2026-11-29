@@ -27,12 +27,15 @@ permission (`mcp_tools use translation`). Check at `/admin/people/permissions#mo
 
 ### 3. Create an API key
 
+Make it at `/admin/config/services/mcp-tools/remote`, under "Make a key",
+with the scopes read and write. Or with Drush:
+
 ```bash
 drush mcp-tools:remote-key-create --label="Editor Name" --scopes=read,write
 ```
 
-Save the key. It is shown only once. Keys are managed at
-`/admin/config/services/mcp-tools/api-keys`.
+Save the key. It is shown only once. Revoke keys in the list on the same
+page.
 
 ### 4. Configure the MCP connection
 

@@ -36,7 +36,13 @@ Configure at `/admin/config/services/mcp-tools/remote`:
 
 ### API Keys
 
-Manage keys via Drush:
+Make a key at `/admin/config/services/mcp-tools/remote`, under "Make a
+key". That needs "Administer permissions" as well as "Administer MCP
+Tools": a key runs tools as the execution user. The page shows the key
+once, with the Claude Code command and an `.mcp.json` entry to copy, and
+each key in the list has a Revoke button.
+
+Or with Drush:
 
 ```bash
 # Quick setup with a default key
