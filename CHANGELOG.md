@@ -4,6 +4,21 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta35] - unreleased
+
+### Fixed
+
+- **The translate README named a page that is not there**
+  (`/admin/config/services/mcp-tools/api-keys`). Keys are made at
+  `/admin/config/services/mcp-tools/remote` ("Make a key") or with drush;
+  the remote README and the client guide say so too.
+
+### Changed
+
+- **The README says plainly that MCP Tools' own server is the way on
+  Drupal 12,** and that `mcp_tools_policy` is a third-party integration
+  for sites where MCP Server takes the connections.
+
 ## [1.0.0-beta34] - 2026-11-28
 
 ### Added

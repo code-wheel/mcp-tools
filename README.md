@@ -44,9 +44,10 @@ passed there with the official JavaScript and Python clients.
 
 `mcp_tools_policy` is a third-party integration: when MCP Server takes
 the connections, it puts our rules in front of that server's endpoint.
-It runs wherever MCP Server and its bridge run. The server submodules
-(STDIO, HTTP, OAuth, policy, Drupal AI) are marked experimental in
-Drupal for now.
+It runs wherever MCP Server and its bridge run.
+
+Every submodule is marked experimental in Drupal while MCP Tools is in
+beta; the base module is not.
 
 ## Where to use it
 
