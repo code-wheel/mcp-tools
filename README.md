@@ -32,14 +32,21 @@ and Update Manager.)
 
 | You want | Enable | Then |
 |----------|--------|------|
-| An MCP server with tools | `mcp_tools`, `mcp_tools_stdio` (or `mcp_tools_remote` for HTTP), and the tool submodules you need | [Install](#install) |
-| Our rules on MCP Server 2.x | `mcp_tools`, `mcp_tools_policy` | Pick the tools in the bridge's settings. [More](#other-ways-to-run-the-tools) |
+| MCP Tools' own MCP server, with tools (Drupal 10, 11 and 12) | `mcp_tools`, `mcp_tools_stdio` (or `mcp_tools_remote` for HTTP), and the tool submodules you need | [Install](#install) |
+| A third-party integration: MCP Server 2.x takes the connections, with our rules on its endpoint | `mcp_tools`, `mcp_tools_policy` | Pick the tools in the bridge's settings. [More](#other-ways-to-run-the-tools) |
 | Tools for Drupal AI agents | `mcp_tools`, `mcp_tools_ai` | `modules/mcp_tools_ai/README.md` |
 | The tools in ECA or your own code | `mcp_tools` and the tool submodules | No server needed |
 
-`mcp_tools_policy` and `mcp_tools_ai` are experimental. On Drupal 12,
-`mcp_tools_policy` waits for Drupal 12 releases of MCP Server 2.x and its
-bridge.
+MCP Tools' own server runs on Drupal 10, 11 and 12. It needs no other
+server module. On Drupal 12 it needs the Tool API patch of
+[Drupal 12](#drupal-12) until Tool API allows Drupal 12. STDIO and HTTP
+passed there with the official JavaScript and Python clients.
+
+`mcp_tools_policy` is a third-party integration: when MCP Server takes
+the connections, it puts our rules in front of that server's endpoint.
+It runs wherever MCP Server and its bridge run. The server submodules
+(STDIO, HTTP, OAuth, policy, Drupal AI) are marked experimental in
+Drupal for now.
 
 ## Where to use it
 
@@ -126,8 +133,9 @@ of `mcp_tools_ai` with Drupal AI 1.6.0-beta1, and of the submodules for
 Pathauto, Migrate Plus, Search API and Trash with their Drupal 12
 releases. Not yet: every tool on Drupal 12.
 
-Some submodules build on a module that does not allow Drupal 12 yet
-(checked 2026-11-28), so they cannot be enabled there until it does:
+Some submodules are third-party integrations with a module that does
+not allow Drupal 12 yet (checked 2026-11-28). They can be enabled there
+once it does:
 `mcp_tools_paragraphs` (Paragraphs), `mcp_tools_metatag` (Metatag),
 `mcp_tools_webform` (Webform), `mcp_tools_redirect` (Redirect),
 `mcp_tools_scheduler` (Scheduler), `mcp_tools_sitemap` (Simple XML
@@ -240,8 +248,8 @@ Every tool is a plain Tool API plugin, so you do not need our server:
   other modules, the optional `mcp_tools_policy` submodule adds the same
   rules on MCP Server's HTTP endpoint. Tested before each release and by
   a weekly CI job. See [docs/CLIENT_INTEGRATIONS.md](docs/CLIENT_INTEGRATIONS.md).
-  On Drupal 12 this waits for Drupal 12 releases of MCP Server 2.x and the
-  bridge; MCP Tools' own server needs neither.
+  It runs wherever MCP Server and its bridge run. MCP Tools' own server
+  needs neither.
 - **MCP Server 1.x:** `mcp_tools_mcp_server` writes its tool configs
   (`drush mcp-tools:mcp-server-sync --enable-read`). It needs
   `drupal/mcp_server < 2.0` and is not being ported to 2.x.
