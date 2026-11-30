@@ -4,7 +4,7 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [1.0.0-beta35] - unreleased
+## [1.0.0-beta35] - 2026-11-29
 
 ### Fixed
 
@@ -15,9 +15,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **`mcp_menus_add_menu_link` says where a link landed,** at the top level
+  or under its parent, and how to nest the next link under it. A model
+  asked to nest links often left `parent` out, and every link landed at
+  the top level. With gpt-oss:20b on two nested menu tasks: 16 more
+  passes and 1 fewer over 64 runs, no change on 9 other tasks.
+- **`drush mcp:server-info` says which other modules' tools a profile
+  offers** (`other_modules` in its JSON): those ticked, every module while
+  none was chosen, or none.
 - **The README says plainly that MCP Tools' own server is the way on
   Drupal 12,** and that `mcp_tools_policy` is a third-party integration
   for sites where MCP Server takes the connections.
+- **The README says how to tick no module with drush, and how to go back
+  to every module.** drush 13 fails on `'[]'` with `--input-format=yaml`.
 
 ## [1.0.0-beta34] - 2026-11-28
 

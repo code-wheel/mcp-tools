@@ -498,7 +498,13 @@ it is ticked: not listed, and refused when called by name. With drush:
 
 ```bash
 drush config:set mcp_tools.settings access.other_modules --input-format=yaml '[tool_belt_content, tool_belt_entity]'
+# None of them (drush 13 fails on '[]' with --input-format=yaml):
+drush config:set mcp_tools.settings access.other_modules '[]'
+# Every module again, as before a choice was saved:
+drush config:delete mcp_tools.settings access.other_modules
 ```
+
+`drush mcp:server-info` says which other modules a profile offers.
 
 Some of them pass an entity from call to call (Tool Belt's do: one tool
 loads an entity, the next reads its fields). Here an entity goes out as

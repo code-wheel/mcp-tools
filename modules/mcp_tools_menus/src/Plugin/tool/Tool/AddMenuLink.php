@@ -61,7 +61,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'parent' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Parent'),
-      description: new TranslatableMarkup('Parent plugin ID for nesting'),
+      description: new TranslatableMarkup("Plugin ID (plugin_id from this tool's result) of the link to nest under. Required for any child link; without it the link is top-level."),
       required: FALSE,
     ),
   ],

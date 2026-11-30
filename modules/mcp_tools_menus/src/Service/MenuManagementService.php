@@ -281,7 +281,9 @@ class MenuManagementService {
         'title' => $title,
         'menu' => $menuName,
         'plugin_id' => $menuLink->getPluginId(),
-        'message' => "Menu link '$title' added to '$menuName'.",
+        'message' => "Menu link '$title' added to '$menuName'" . (empty($linkData['parent'])
+          ? ' at the top level (no parent). To nest a link under it, pass parent=' . $menuLink->getPluginId() . '.'
+          : ' under parent ' . $linkData['parent'] . '.'),
       ];
       // The link is made either way: a page can come later.
       $warning = $this->linkTarget?->warning($uri, 'mcp_menus_update_menu_link');

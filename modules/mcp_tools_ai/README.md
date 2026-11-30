@@ -8,7 +8,9 @@ site can use the same library that MCP clients use from outside.
 
 No per-tool code: a deriver surfaces every Tool API tool as a
 `drupal/ai` FunctionCall, and execution is delegated back to the tool (which
-still enforces its own access check).
+still enforces its own access check). Another module's tools are offered
+only if that module is ticked under "Tools of other modules" on the MCP
+Tools settings page (every module's while none was chosen).
 
 ## Requirements
 
@@ -92,7 +94,8 @@ composer patches-repatch
 ## How it works
 
 - `Plugin/AiFunctionCall/Derivative/ToolApiFunctionCallDeriver` emits one
-  FunctionCall per Tool API tool whose operation is in `exposed_operations`,
+  FunctionCall per Tool API tool whose operation is in `exposed_operations`
+  and whose module the site offers,
   mapping the tool's typed inputs to context definitions.
 - `Plugin/AiFunctionCall/ToolApiFunctionCall` is the adapter. On `execute()` it
   sets the tool's input values, runs it, and returns the result.

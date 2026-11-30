@@ -342,6 +342,11 @@ class McpToolsCommands extends DrushCommands {
     );
     sort($toolNames);
 
+    // Which other modules' tools: those ticked on the settings page, every
+    // module's while none was chosen, none without include_all_tools.
+    $chosen = OtherModules::chosen();
+    $otherModules = empty($server['include_all_tools']) ? [] : ($chosen ?? 'all');
+
     $resourceCount = 0;
     $resourceTemplates = 0;
     if (!empty($server['enable_resources'])) {
@@ -369,6 +374,7 @@ class McpToolsCommands extends DrushCommands {
         'scopes' => $server['scopes'] ?? [],
         'gateway_mode' => (bool) ($server['gateway_mode'] ?? FALSE),
         'include_all_tools' => (bool) ($server['include_all_tools'] ?? FALSE),
+        'other_modules' => $otherModules,
         'enable_resources' => (bool) ($server['enable_resources'] ?? TRUE),
         'enable_prompts' => (bool) ($server['enable_prompts'] ?? TRUE),
         'transports' => $server['transports'] ?? [],
@@ -409,6 +415,7 @@ class McpToolsCommands extends DrushCommands {
       ['Scopes' => !empty($server['scopes']) ? implode(', ', (array) $server['scopes']) : '-'],
       ['Gateway mode' => !empty($server['gateway_mode']) ? 'Enabled' : 'Disabled'],
       ['Include all tools' => !empty($server['include_all_tools']) ? 'Yes' : 'No'],
+      ['Other modules offered' => $otherModules === 'all' ? 'every module (none chosen on the settings page)' : ($otherModules === [] ? 'none' : implode(', ', $otherModules))],
       ['Resources enabled' => !empty($server['enable_resources']) ? 'Yes' : 'No'],
       ['Prompts enabled' => !empty($server['enable_prompts']) ? 'Yes' : 'No'],
       ['Transports' => !empty($server['transports']) ? implode(', ', (array) $server['transports']) : 'all'],

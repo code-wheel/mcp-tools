@@ -39,11 +39,16 @@ class ResourceTemplatesKernelTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    // The site status runs Drupal's status checks, and one of them fetches
+    // security advisories from updates.drupal.org: a test must not wait on
+    // the network (a timeout failed suite.m1 on 2026-11-29).
+    $this->config('system.advisories')->set('enabled', FALSE)->save();
 
     $this->installEntitySchema('user');
     $this->installEntitySchema('node');
     $this->installSchema('node', ['node_access']);
     $this->installSchema('user', ['users_data']);
+    $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'field', 'filter', 'node', 'mcp_tools']);
 
     NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
