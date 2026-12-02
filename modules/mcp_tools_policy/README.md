@@ -22,7 +22,8 @@ module the tool comes from:
   against the delete limit.
 - **Audit log.** A write or trigger call that ran has a line in the
   audit log, with the tool, its arguments (secrets taken out) and
-  whether it worked.
+  whether it worked. A call these rules refuse has one too, with the
+  reason.
 
 - **Origin.** A request a browser on another site sends (its `Origin`
   is not this site) is refused, as MCP Tools' own endpoint refuses it.

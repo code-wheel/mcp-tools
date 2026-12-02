@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools\Service;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\RevisionableInterface;
 use Drupal\Core\Entity\RevisionableStorageInterface;
@@ -49,16 +50,18 @@ final class LatestRevision {
     if (!$storage instanceof RevisionableStorageInterface) {
       return $storage->load($id);
     }
-    if (self::liveBesideWorkspaces($entityTypeManager, $entityTypeId)) {
-      // In Live, with Workspaces on, the newest revision may be one a
-      // workspace stages: core's lookups are limited to a workspace only
-      // inside one. Core's entity repository gives what is live there, and
-      // so does this. Taken as the version to edit, a workspace's staged
-      // content went live (found 2026-11-28).
-      $live = $storage->load($id);
-      return $live instanceof TranslatableInterface && $langcode !== NULL && $live->hasTranslation($langcode) ? $live->getTranslation($langcode) : $live;
-    }
-    $revisionId = $storage->getLatestRevisionId($id);
+    // In Live, with Workspaces on, the newest revision may be one a
+    // workspace stages: core's lookups are limited to a workspace only
+    // inside one. Taken as the version to edit, a workspace's staged
+    // content went live (found 2026-11-28). A staged revision carries its
+    // workspace's name, and those are left out. A draft that a workflow
+    // holds in Live carries none and is still the version to edit: up to
+    // 1.0.0-beta36 what is live was taken here, and an edit buried such a
+    // draft.
+    $staged = self::liveBesideWorkspaces($entityTypeManager, $entityTypeId)
+      ? $entityTypeManager->getDefinition($entityTypeId)->getRevisionMetadataKey('workspace')
+      : NULL;
+    $revisionId = $staged ? self::newestOfLive($storage, $entityTypeManager->getDefinition($entityTypeId), $id, $staged) : $storage->getLatestRevisionId($id);
     $newest = $revisionId !== NULL ? $storage->loadRevision($revisionId) : $storage->load($id);
     if ($newest === NULL || !$storage instanceof TranslatableRevisionableStorageInterface || !$newest instanceof TranslatableInterface) {
       return $newest;
@@ -81,6 +84,10 @@ final class LatestRevision {
     // EntityRepository::getLatestTranslationAffectedRevision() has the same
     // rule.
     if (!$revision instanceof RevisionableInterface || ($revision->wasDefaultRevision() && !$revision->isDefaultRevision())) {
+      $revision = $newest;
+    }
+    // Nor one a workspace stages, seen from Live.
+    elseif ($staged && $revision instanceof ContentEntityInterface && $revision->hasField($staged) && !$revision->get($staged)->isEmpty()) {
       $revision = $newest;
     }
     return $revision instanceof TranslatableInterface && $revision->hasTranslation($langcode) ? $revision->getTranslation($langcode) : $revision;
@@ -120,6 +127,21 @@ final class LatestRevision {
       self::draftWhereTheStateIsNotTheirs($revision);
     }
     return $revision;
+  }
+
+  /**
+   * The newest revision that no workspace stages, or NULL.
+   */
+  private static function newestOfLive(RevisionableStorageInterface $storage, EntityTypeInterface $type, int|string $id, string $workspaceKey): int|string|null {
+    $found = $storage->getQuery()
+      ->accessCheck(FALSE)
+      ->allRevisions()
+      ->condition((string) $type->getKey('id'), $id)
+      ->notExists($workspaceKey)
+      ->sort((string) $type->getKey('revision'), 'DESC')
+      ->range(0, 1)
+      ->execute();
+    return $found === [] ? NULL : array_key_first($found);
   }
 
   /**

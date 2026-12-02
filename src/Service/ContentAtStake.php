@@ -83,6 +83,25 @@ final class ContentAtStake {
   }
 
   /**
+   * How many items of a type only the trash holds.
+   *
+   * The Trash module hides them from every query, and a restore brings them
+   * back: a type that has them is in use, though a plain count finds none.
+   *
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
+   *   The entity type manager.
+   * @param string $entityTypeId
+   *   The content entity type.
+   * @param array<string, mixed> $conditions
+   *   What the items have, such as their bundle.
+   * @param int $visible
+   *   How many a plain query finds.
+   */
+  public static function onlyInTrash(EntityTypeManagerInterface $entityTypeManager, string $entityTypeId, array $conditions, int $visible): int {
+    return max(0, self::query($entityTypeManager, $entityTypeId, $conditions) - $visible);
+  }
+
+  /**
    * How many comments a comment field has, on every bundle.
    */
   private static function comments(EntityTypeManagerInterface $entityTypeManager, string $entityTypeId, string $fieldName): int {

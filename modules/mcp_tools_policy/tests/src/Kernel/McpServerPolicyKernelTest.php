@@ -250,7 +250,11 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
 
     $this->assertTrue($this->post($this->call('foreign_test_write', 2))['reached'], 'There is room for one write again.');
     $this->assertFalse($this->post($this->call('foreign_test_write', 3))['reached']);
-    $this->assertSame([], $this->auditLines());
+    // No call ran, so no run line. The one the limit refused has its line.
+    $lines = $this->auditLines();
+    $this->assertCount(1, $lines, implode("\n", $lines));
+    $this->assertStringContainsString('refused_call on tool "foreign_test_write"', $lines[0]);
+    $this->assertStringContainsString('"reason":"limit"', $lines[0]);
   }
 
   /**

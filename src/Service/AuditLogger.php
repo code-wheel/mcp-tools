@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools\Service;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -19,6 +20,11 @@ use Drupal\tool\Tool\ToolOperation;
  * Shared by all MCP write submodules.
  */
 class AuditLogger implements AuditLoggerInterface {
+
+  /**
+   * How many refusal lines one client gets in a minute.
+   */
+  private const REFUSAL_LINES_PER_MINUTE = 60;
 
   /**
    * The logger.
@@ -54,8 +60,11 @@ class AuditLogger implements AuditLoggerInterface {
    *   Whether the operation succeeded.
    * @param bool $sensitive
    *   Whether a person should look at it: see logSensitive().
+   * @param \Drupal\Core\Session\AccountInterface|null $account
+   *   Whose call it was, when that is not the current user: a call heard
+   *   of after Tool API's runner switched back from the account it ran as.
    */
-  public function log(string $operation, string $entityType, string $entityId, array $details = [], bool $success = TRUE, bool $sensitive = FALSE): void {
+  public function log(string $operation, string $entityType, string $entityId, array $details = [], bool $success = TRUE, bool $sensitive = FALSE, ?AccountInterface $account = NULL): void {
     $config = $this->configFactory->get('mcp_tools.settings');
 
     // Check if audit logging is enabled (default TRUE for write operations).
@@ -94,8 +103,8 @@ class AuditLogger implements AuditLoggerInterface {
       '@operation' => $operation,
       '@entity_type' => $entityType,
       '@entity_id' => $entityId,
-      '@user' => $this->currentUser->getAccountName() ?: 'anonymous',
-      '@uid' => $this->currentUser->id(),
+      '@user' => ($account ?? $this->currentUser)->getAccountName() ?: 'anonymous',
+      '@uid' => ($account ?? $this->currentUser)->id(),
       '@cid' => $correlationId,
       '@transport' => $transport,
       '@client' => $client,
@@ -142,8 +151,13 @@ class AuditLogger implements AuditLoggerInterface {
    *   The arguments it ran with.
    * @param bool $success
    *   Whether it reported success.
+   * @param string|null $invoker
+   *   Who ran it, when that was not MCP Tools: the name the caller gave
+   *   Tool API's runner.
+   * @param \Drupal\Core\Session\AccountInterface|null $account
+   *   Whose call it was, when that is not the current user.
    */
-  public function logForeignTool(ToolDefinition $definition, array $arguments, bool $success): void {
+  public function logForeignTool(ToolDefinition $definition, array $arguments, bool $success, ?string $invoker = NULL, ?AccountInterface $account = NULL): void {
     if (McpToolsToolBase::owns($definition)) {
       return;
     }
@@ -157,7 +171,79 @@ class AuditLogger implements AuditLoggerInterface {
       'provider' => $provider,
       'declared_destructive' => $definition->get('destructive') === TRUE,
       'arguments' => $arguments,
-    ], $success);
+    ] + ($invoker !== NULL ? ['invoker' => $invoker] : []), $success, FALSE, $account);
+  }
+
+  /**
+   * Logs a call the site's rules refused before it ran.
+   *
+   * Any tool, ours included: a call can be refused for its scope, read-only
+   * mode, a limit, a missing yes or a stage, and a tool of ours is held to
+   * the last two here too. The line names the tool, its provider, why it was
+   * refused and the values, secrets redacted. A warning: a client trying
+   * what it may not is what a person reading the log looks for.
+   *
+   * @param \Drupal\tool\Tool\ToolDefinition $definition
+   *   The tool that was asked for.
+   * @param array<string, mixed> $arguments
+   *   The values of the call.
+   * @param string $reason
+   *   The refusal's reason: one of ToolRefusal's constants, or
+   *   'tool_access' for a call Tool API itself denied.
+   * @param string|null $invoker
+   *   Who made the call, when that was not MCP Tools.
+   * @param \Drupal\Core\Session\AccountInterface|null $account
+   *   Whose call it was, when that is not the current user.
+   */
+  public function logRefusal(ToolDefinition $definition, array $arguments, string $reason, ?string $invoker = NULL, ?AccountInterface $account = NULL): void {
+    // A refused call costs a client nothing: its lines are capped, so they
+    // are no way to fill the log or to push the lines of real writes out
+    // of it. One line says that the rest of the minute is left out.
+    $count = $this->rateLimiter->countRefusalLine();
+    if ($count > self::REFUSAL_LINES_PER_MINUTE) {
+      if ($count === self::REFUSAL_LINES_PER_MINUTE + 1) {
+        $this->log('refused_calls_not_logged', 'tool', (string) $definition->id(), [
+          'note' => sprintf('This client had more than %d calls refused within a minute. The further ones of this minute leave no line.', self::REFUSAL_LINES_PER_MINUTE),
+        ], TRUE, TRUE, $account);
+      }
+      return;
+    }
+    $this->log('refused_call', 'tool', (string) $definition->id(), [
+      'reason' => $reason,
+      'provider' => (string) $definition->getProvider(),
+      'arguments' => self::cut($arguments),
+    ] + ($invoker !== NULL ? ['invoker' => $invoker] : []), TRUE, TRUE, $account);
+  }
+
+  /**
+   * The values of a refused call, small enough for a log line.
+   *
+   * A value over 500 characters is cut to its start and its size. When the
+   * whole is still big (many values), only the names and sizes stay.
+   *
+   * @param array<string, mixed> $arguments
+   *   The values.
+   *
+   * @return array<string, mixed>
+   *   The same names, with what fits.
+   */
+  private static function cut(array $arguments): array {
+    $size = static fn(mixed $value): int => strlen(is_string($value) ? $value : JsonText::of(['v' => $value]));
+    foreach ($arguments as $name => $value) {
+      $length = $size($value);
+      if ($length > 500) {
+        $arguments[$name] = is_string($value)
+          ? mb_substr($value, 0, 200) . sprintf('… [cut, %d characters]', mb_strlen($value))
+          : sprintf('[cut, %d bytes as JSON]', $length);
+      }
+    }
+    if (strlen(JsonText::of($arguments)) > 4000) {
+      return [
+        'cut' => sprintf('%d values, too big for a log line', count($arguments)),
+        'names' => array_slice(array_map('strval', array_keys($arguments)), 0, 50),
+      ];
+    }
+    return $arguments;
   }
 
   /**

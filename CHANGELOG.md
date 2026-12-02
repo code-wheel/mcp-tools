@@ -4,6 +4,53 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta37] - 2026-12-01
+
+### Security
+
+- **A refused call leaves an audit line**, named `refused_call`, with the
+  tool, its provider, the reason and the values, secrets redacted. It is a
+  warning (a notice when a person had confirmed the call). The reasons:
+  `access`, `limit`, `confirmation`, `staged` and `unavailable` for what
+  the site's rules refuse before the call, `declined` when the client's
+  user said no to the question, and `tool_access` for what Tool API
+  denies: the permission a tool declares, or the tool's own access check.
+  MCP Tools' own tools hold the scopes, read-only mode and config-only
+  mode in that check, so `tool_access` is the line of a session that tries
+  what it may not. A refusal left no line before.
+  - The lines are bounded: a value over 500 characters is cut to its start
+    and its size, and one client gets 60 refusal lines a minute, then one
+    line that says the rest of the minute is left out.
+  - Not every "no" is such a line. A call with bad input is a mistake and
+    leaves none. A tool that ran and answered with a refusal of its own
+    (config-only mode for a change that takes content with it, a read
+    limit) leaves none. Behind `mcp_tools_policy` in front of MCP Server,
+    the rules' own refusals have their line; a denial inside MCP Server's
+    bridge (`tool_access`) has one only once Tool API has its call events
+    (next entry).
+- **The audit log hears of tool calls that never came through MCP Tools,**
+  once Tool API has its call events (Tool API issue #3583131, not in a
+  release yet; nothing changes until then). A write or trigger tool that
+  an ECA model, an agent or `drush tool:run` ran leaves a line with the
+  caller's name (`invoker`), and so does a call Tool API denied.
+
+### Fixed
+
+- **On a site with Workspaces and a workflow, an edit in Live builds on
+  the draft that waits in Live.** Since 1.0.0-beta33 the tools took the
+  published version there, so that what a workspace stages is never taken,
+  and the edit buried the waiting draft. What a workspace stages is still
+  left alone.
+- **A content type or media type with items in the trash is not deleted**
+  (the Trash module). The count of its items did not see the trash, and
+  the type was deleted from under what a person could still restore. With
+  `force`, a content type's nodes go to the trash, as every delete does on
+  such a site, and the type stays: a person empties the trash first.
+
+- **`mcp_recipes_applied` answers with a list,** as its output schema
+  says. Once a recipe had been applied it sent an object, and the JS and
+  Python SDKs refused the answer.
+
 ## [1.0.0-beta36] - 2026-12-01
 
 ### Security

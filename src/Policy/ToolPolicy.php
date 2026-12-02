@@ -13,6 +13,7 @@ use Drupal\mcp_tools\Service\RateLimiter;
 use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\DryRunInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
+use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolInvocation;
@@ -53,6 +54,27 @@ final class ToolPolicy {
   ) {}
 
   /**
+   * How many calls of a tool were let in and have no outcome yet.
+   *
+   * @var array<string, int>
+   */
+  private array $awaited = [];
+
+  /**
+   * How many calls of a tool run() is at work on, with the rules.
+   *
+   * @var array<string, int>
+   */
+  private array $running = [];
+
+  /**
+   * How many calls of a tool that were let in are known to be denied.
+   *
+   * @var array<string, int>
+   */
+  private array $denied = [];
+
+  /**
    * Step one: lets a call in, or refuses it. Counts a write.
    *
    * A caller that runs the tool itself uses run(). One that stands in
@@ -67,9 +89,91 @@ final class ToolPolicy {
    *   for some values and not for others.
    *
    * @return \Drupal\mcp_tools\Policy\ToolRefusal|null
-   *   The refusal, or NULL when the call may go on.
+   *   The refusal, or NULL when the call may go on. A refusal leaves an
+   *   audit line: whoever reads the log sees what the rules stopped, not
+   *   only what ran.
    */
   public function admit(ToolDefinition $definition, array $values = []): ?ToolRefusal {
+    $refusal = $this->decide($definition, $values);
+    if ($refusal !== NULL) {
+      $this->logRefused($definition, $values, $refusal->reason);
+    }
+    elseif (!McpToolsToolBase::owns($definition)) {
+      $id = (string) $definition->id();
+      $this->awaited[$id] = ($this->awaited[$id] ?? 0) + 1;
+    }
+    return $refusal;
+  }
+
+  /**
+   * The audit line of a call that was refused.
+   *
+   * The call did not run. A log that cannot be written must not turn the
+   * refusal into an error, and the reason goes to PHP's error log.
+   *
+   * @param \Drupal\tool\Tool\ToolDefinition $definition
+   *   The tool.
+   * @param array<string, mixed> $values
+   *   The values of the call.
+   * @param string $reason
+   *   A reason of ToolRefusal, 'tool_access' when Tool API denied it, or
+   *   'declined' when the client's user said no. Public for the callers
+   *   that refuse before admit(): our server asks the user first.
+   */
+  public function logRefused(ToolDefinition $definition, array $values, string $reason): void {
+    try {
+      $this->auditLogger->logRefusal($definition, $values, $reason);
+    }
+    catch (\Throwable $e) {
+      error_log(sprintf('MCP Tools: no audit line could be written for the refused call to %s: %s', $definition->id(), $e->getMessage()));
+    }
+  }
+
+  /**
+   * Whether run() is at work on a call of this tool, with the rules.
+   *
+   * It writes that call's lines itself, the refusal Tool API gives too.
+   * Who hears of the call another way leaves it alone.
+   */
+  public function runsWithRules(ToolDefinition $definition): bool {
+    return ($this->running[(string) $definition->id()] ?? 0) > 0;
+  }
+
+  /**
+   * A call that was let in turned out denied, and has its refusal line.
+   *
+   * Told by who heard of the denial (Tool API's call events). The record()
+   * that follows for it writes no line: the call did not run.
+   */
+  public function noteDenied(ToolDefinition $definition): void {
+    $id = (string) $definition->id();
+    $this->denied[$id] = ($this->denied[$id] ?? 0) + 1;
+  }
+
+  /**
+   * Whether a call of this tool was let in and its outcome is still to come.
+   *
+   * Its line is then record()'s to write. Who hears of the call another way
+   * (Tool API's call events) leaves it alone.
+   */
+  public function awaitsOutcome(ToolDefinition $definition): bool {
+    return ($this->awaited[(string) $definition->id()] ?? 0) > 0;
+  }
+
+  /**
+   * The outcome of one call that was let in has come.
+   */
+  private function settle(ToolDefinition $definition): void {
+    $id = (string) $definition->id();
+    if (($this->awaited[$id] ?? 0) > 0) {
+      $this->awaited[$id]--;
+    }
+  }
+
+  /**
+   * The rules for one call: a refusal, or NULL when the call may go on.
+   */
+  private function decide(ToolDefinition $definition, array $values): ?ToolRefusal {
     if (($refusal = $this->unconfirmed($definition, $values)) !== NULL) {
       return $refusal;
     }
@@ -168,6 +272,11 @@ final class ToolPolicy {
    * Gives its count back: a refused call must not use the limit up.
    */
   public function giveBack(ToolDefinition $definition): void {
+    $this->settle($definition);
+    $id = (string) $definition->id();
+    if (($this->denied[$id] ?? 0) > 0) {
+      $this->denied[$id]--;
+    }
     $limit = McpToolsToolBase::owns($definition) ? NULL : $this->limitFor($definition);
     if ($limit !== NULL) {
       $this->rateLimiter->refund($limit);
@@ -190,6 +299,12 @@ final class ToolPolicy {
    *   Whether it reported success.
    */
   public function record(ToolDefinition $definition, array $values, bool $success): void {
+    $this->settle($definition);
+    $id = (string) $definition->id();
+    if (($this->denied[$id] ?? 0) > 0) {
+      $this->denied[$id]--;
+      return;
+    }
     if (McpToolsToolBase::owns($definition)) {
       return;
     }
@@ -249,8 +364,12 @@ final class ToolPolicy {
 
     // The call is counted before it runs, because nothing can be refused
     // between Tool API's access check and the tool.
+    $id = (string) $definition->id();
+    if ($enforce) {
+      $this->running[$id] = ($this->running[$id] ?? 0) + 1;
+    }
     try {
-      $call = fn() => $this->runner->run((string) $definition->id(), $values, [], $invoker);
+      $call = fn() => $this->runner->run($id, $values, [], $invoker);
       $invocation = $this->stage !== NULL ? $this->stage->run($call) : $call();
     }
     catch (\Throwable $e) {
@@ -259,11 +378,26 @@ final class ToolPolicy {
       }
       throw $e;
     }
+    finally {
+      if ($enforce) {
+        $this->running[$id]--;
+      }
+    }
 
     if ($enforce) {
-      $invocation->hasExecuted()
-        ? $this->record($definition, $values, $invocation->getResult()->isSuccess())
-        : $this->giveBack($definition);
+      if ($invocation->hasExecuted()) {
+        $this->record($definition, $values, $invocation->getResult()->isSuccess());
+      }
+      else {
+        $this->giveBack($definition);
+        // Tool API denied it: the permission the tool declares, or the
+        // tool's own access check. That is where MCP Tools' own tools hold
+        // the scopes and the modes, so this is the line of most refusals.
+        // Bad input is a mistake, not a refusal, and leaves none.
+        if ($invocation->getResult()->getFailureCategory() === FailureCategory::Access) {
+          $this->logRefused($definition, $values, 'tool_access');
+        }
+      }
     }
     return $invocation;
   }

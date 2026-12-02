@@ -775,6 +775,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
     }
 
     if (!$canAsk) {
+      $this->policy()->logRefused($definition, $this->sanitizeArguments($arguments), ToolRefusal::CONFIRMATION);
       return $this->confirmationRefusal($requestId, $toolName, $cannotAsk);
     }
 
@@ -792,6 +793,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
         '@plugin' => $pluginId,
         '@message' => $e->getMessage(),
       ]);
+      $this->policy()->logRefused($definition, $this->sanitizeArguments($arguments), ToolRefusal::CONFIRMATION);
       return $this->confirmationRefusal($requestId, $toolName, $noAnswer);
     }
 
@@ -801,6 +803,8 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       return $arguments;
     }
 
+    // A person said no: a client wanted this call, and the log says so.
+    $this->policy()->logRefused($definition, $this->sanitizeArguments($arguments), 'declined');
     $text = 'Declined by the user. Nothing was run.';
     return new Response($requestId, new CallToolResult(
       [new TextContent($text)],
@@ -824,6 +828,16 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
         '@message' => $e->getMessage(),
       ]);
       return NULL;
+    }
+  }
+
+  /**
+   * The audit line of a call that is refused here, before the policy.
+   */
+  private function noteRefusal(string $pluginId, array $arguments, string $reason): void {
+    $definition = $this->toolManager->getDefinitions()[$pluginId] ?? NULL;
+    if ($definition instanceof ToolDefinition) {
+      $this->policy()->logRefused($definition, $this->sanitizeArguments($arguments), $reason);
     }
   }
 
@@ -1007,6 +1021,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
         '@plugin' => $pluginId,
         '@message' => $e->getMessage(),
       ]);
+      $this->noteRefusal($pluginId, $arguments, ToolRefusal::CONFIRMATION);
       return $this->confirmationRefusal($requestId, McpToolsServerFactory::pluginIdToMcpName($pluginId), 'The user was asked to confirm the deletion and no answer came back, so nothing was deleted.');
     }
 
@@ -1015,6 +1030,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       $this->toolCallContext?->markConfirmedByUser();
       return $arguments;
     }
+    $this->noteRefusal($pluginId, $arguments, 'declined');
 
     $text = 'Deletion declined by the user. Nothing was deleted.';
     return new Response($requestId, new CallToolResult(

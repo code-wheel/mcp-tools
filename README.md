@@ -490,7 +490,7 @@ With `--all-tools` (or `include_all_tools` in a server profile, or
 the Tool API tools of other modules. They are held to the same rules as
 MCP Tools' own: the scope their operation needs, read-only and
 config-only mode, the write limits when rate limiting is on, and a line
-in the audit log for each write that ran.
+in the audit log for each write that ran and each call refused.
 
 Which modules: under "Tools of other modules" on the MCP Tools settings
 page, a box for each module that has tools, with how many. A site that
@@ -577,8 +577,9 @@ Every other permission that Drupal marks "restrict access" needs the
 
 ### What else is built in
 
-- The audit log has every write, with the user and with secrets taken
-  out. It is Drupal's log: enable `dblog` or `syslog` to keep it.
+- The audit log has every write, and the calls that were refused (by the
+  site's rules, by the user's no, or by a tool's access check), with the
+  user and with secrets taken out. It is Drupal's log: enable `dblog` or `syslog` to keep it.
 - Write limits per minute and per hour, when rate limiting is on. A
   batch or an import counts each item. Two costly read tools are
   limited too (broken links, content search).

@@ -59,6 +59,18 @@ services:
       - '@plugin.manager.tool'
       - '@?mcp_tools.call_stage'
 
+  # Audit lines for calls that did not come through MCP Tools: Tool API's
+  # runner tells of every call (#3583131). Nothing dispatches these events
+  # until a Tool API release has them.
+  mcp_tools.tool_call_audit_subscriber:
+    class: Drupal\mcp_tools\EventSubscriber\ToolCallAuditSubscriber
+    arguments:
+      - '@mcp_tools.audit_logger'
+      - '@plugin.manager.tool'
+      - !service_closure '@mcp_tools.tool_policy'
+    tags:
+      - { name: event_subscriber }
+
   # Tool Call Context (used for MCP-scoped side effects like config tracking).
   mcp_tools.tool_call_context:
     class: Drupal\mcp_tools\Service\McpToolCallContext

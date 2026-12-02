@@ -16,6 +16,7 @@ use Drupal\mcp_tools\Service\LatestRevision;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\MediaTypeBuilder;
 use Drupal\mcp_tools\Service\McpClientBridge;
 
@@ -142,6 +143,14 @@ class MediaService {
       return [
         'success' => FALSE,
         'error' => "Cannot delete media type '$id': $mediaCount media entities still use this type.",
+      ];
+    }
+    // What the trash holds does not show in that count.
+    $trashed = ContentAtStake::onlyInTrash($this->entityTypeManager, 'media', ['bundle' => $id], (int) $mediaCount);
+    if ($trashed > 0) {
+      return [
+        'success' => FALSE,
+        'error' => "Cannot delete media type '$id': $trashed media entities of this type are in the trash. A person has to restore them or empty the trash first.",
       ];
     }
 

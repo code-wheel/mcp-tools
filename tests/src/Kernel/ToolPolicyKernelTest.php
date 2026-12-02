@@ -148,17 +148,58 @@ final class ToolPolicyKernelTest extends KernelTestBase {
   }
 
   /**
-   * A write that ran leaves one audit line. A read, or a refusal, none.
+   * A write that ran leaves one audit line. A read leaves none. Refusals:
+   * see testEveryRefusalLeavesAnAuditLine() and the test after this one.
    */
   public function testTheAuditLine(): void {
     $this->runTool('foreign_test_read');
-    $this->runTool('foreign_test_forbidden');
     $this->assertSame([], $this->auditLines());
 
     $this->runTool('foreign_test_write');
     $lines = $this->auditLines();
     $this->assertCount(1, $lines, implode("\n", $lines));
     $this->assertStringContainsString('run_write_tool on tool "foreign_test_write"', $lines[0]);
+  }
+
+  /**
+   * A call Tool API denies for access leaves a refusal line too.
+   *
+   * MCP Tools' own tools hold the site's rules in their own access check:
+   * a session without the write scope that calls one is denied there, by
+   * Tool API, and not by admit(). Those are most of the refusals a site
+   * sees, and they left no line. Another module's tool that denies access
+   * itself is the same case.
+   */
+  public function testACallToolApiDeniesLeavesARefusalLine(): void {
+    $this->runTool('foreign_test_forbidden');
+    $lines = $this->auditLines();
+    $this->assertCount(1, $lines, implode("\n", $lines));
+    $this->assertStringContainsString('refused_call on tool "foreign_test_forbidden"', $lines[0]);
+    $this->assertStringContainsString('"reason":"tool_access"', $lines[0]);
+
+    // A tool of ours, in a session that may only read.
+    $this->setUpCurrentUser([], ['mcp_tools use cache']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read']);
+    $outcome = $this->runTool('mcp_cache_clear_all');
+    $this->assertInstanceOf(ToolInvocation::class, $outcome);
+    $this->assertFalse($outcome->hasExecuted());
+    $lines = $this->auditLines();
+    $this->assertCount(2, $lines, implode("\n", $lines));
+    $this->assertStringContainsString('refused_call on tool "mcp_cache_clear_all"', $lines[1]);
+    $this->assertStringContainsString('"reason":"tool_access"', $lines[1]);
+
+    // Without the rules (a caller with its own), the policy writes nothing.
+    // Where Tool API tells of every call (#3583131), the denied call of a
+    // caller that is not MCP Tools has its line from there, with its name.
+    $this->runTool('foreign_test_forbidden', FALSE);
+    $lines = $this->auditLines();
+    if (class_exists('Drupal\tool\Event\ToolCallFinishedEvent')) {
+      $this->assertCount(3, $lines, implode("\n", $lines));
+      $this->assertStringContainsString('"invoker":"some_caller"', $lines[2]);
+    }
+    else {
+      $this->assertCount(2, $lines, implode("\n", $lines));
+    }
   }
 
   /**
@@ -205,13 +246,15 @@ final class ToolPolicyKernelTest extends KernelTestBase {
     // The first call turns out not to have run: its count comes back.
     $policy->giveBack($write);
     $this->assertNull($policy->admit($write), 'There is room again.');
-    $this->assertSame([], $this->auditLines(), 'Letting a call in writes no audit line.');
+    $lines = $this->auditLines();
+    $this->assertCount(1, $lines, 'The refusal wrote one audit line; letting a call in writes none: ' . implode("\n", $lines));
+    $this->assertStringContainsString('refused_call on tool "foreign_test_write"', $lines[0]);
 
     // It ran: one audit line, with the outcome.
     $policy->record($write, ['title' => 'x'], FALSE);
     $lines = $this->auditLines();
-    $this->assertCount(1, $lines, implode("\n", $lines));
-    $this->assertStringContainsString('run_write_tool on tool "foreign_test_write"', $lines[0]);
+    $this->assertCount(2, $lines, implode("\n", $lines));
+    $this->assertStringContainsString('run_write_tool on tool "foreign_test_write"', $lines[1]);
 
     // Read-only mode refuses at the first step.
     $this->config('mcp_tools.settings')->set('access.read_only_mode', TRUE)->save();
@@ -223,6 +266,115 @@ final class ToolPolicyKernelTest extends KernelTestBase {
     // A tool of ours is never judged here: it carries the rules itself.
     $ours = $this->container->get('plugin.manager.tool')->getDefinition('mcp_cache_clear_all');
     $this->assertNull($policy->admit($ours));
+  }
+
+  /**
+   * Every call the rules refuse leaves an audit line, on every way in.
+   *
+   * Up to 1.0.0-beta36 a refusal left nothing: the audit log had the calls
+   * that ran and none of those the site's rules stopped. Through
+   * mcp_tools_policy in front of MCP Server, which asks admit() alone, a
+   * refused call left no trace at all. A person who reads the log wants to
+   * see a client trying what it may not.
+   */
+  public function testEveryRefusalLeavesAnAuditLine(): void {
+    $policy = $this->container->get('mcp_tools.tool_policy');
+    $tools = $this->container->get('plugin.manager.tool');
+    // The needs-key tool declares this permission. Without it the call is
+    // refused for access before its requirement is asked.
+    $this->setUpCurrentUser([], ['access site reports']);
+
+    // Read-only mode, through run(): our server and Drupal AI.
+    $this->config('mcp_tools.settings')->set('access.read_only_mode', TRUE)->save();
+    $this->assertSame(ToolRefusal::ACCESS, $this->runTool('foreign_test_write')->reason);
+    $lines = $this->auditLines();
+    $this->assertCount(1, $lines, implode("\n", $lines));
+    $this->assertStringContainsString('refused_call on tool "foreign_test_write"', $lines[0]);
+    $this->assertStringContainsString('"reason":"access"', $lines[0]);
+    $this->assertStringContainsString('"provider":"foreign_tool_test"', $lines[0]);
+
+    // The same through admit() alone, as mcp_tools_policy asks it. The
+    // values are in the line, a secret among them redacted.
+    $this->assertSame(ToolRefusal::ACCESS, $policy->admit($tools->getDefinition('foreign_test_write'), ['title' => 'Hello', 'password' => 'hunter2'])?->reason);
+    $lines = $this->auditLines();
+    $this->assertCount(2, $lines, implode("\n", $lines));
+    $this->assertStringContainsString('"title":"Hello"', $lines[1]);
+    $this->assertStringNotContainsString('hunter2', $lines[1]);
+    $this->config('mcp_tools.settings')->set('access.read_only_mode', FALSE)->save();
+
+    // A tool that says it cannot work here yet.
+    $this->assertSame(ToolRefusal::UNAVAILABLE, $this->runTool('foreign_test_needs_key')->reason);
+    $this->assertStringContainsString('"reason":"unavailable"', $this->auditLines()[2] ?? '');
+
+    // The write limit.
+    $this->config('mcp_tools.settings')
+      ->set('rate_limiting.enabled', TRUE)
+      ->set('rate_limiting.max_writes_per_minute', 1)
+      ->save();
+    $this->assertInstanceOf(ToolInvocation::class, $this->runTool('foreign_test_write'));
+    $this->assertSame(ToolRefusal::LIMIT, $this->runTool('foreign_test_write')->reason);
+    $lines = $this->auditLines();
+    $this->assertCount(5, $lines, 'The write that ran and the one refused, one line each: ' . implode("\n", $lines));
+    $this->assertStringContainsString('run_write_tool on tool "foreign_test_write"', $lines[3]);
+    $this->assertStringContainsString('"reason":"limit"', $lines[4]);
+
+    // A destructive call nobody confirmed, on a site that insists on a yes.
+    $this->config('mcp_tools.settings')->set('access.confirm_destructive_tools', TRUE)->save();
+    $this->assertSame(ToolRefusal::CONFIRMATION, $this->runTool('foreign_test_delete')->reason);
+    $lines = $this->auditLines();
+    $this->assertCount(6, $lines, implode("\n", $lines));
+    $this->assertStringContainsString('refused_call on tool "foreign_test_delete"', $lines[5]);
+    $this->assertStringContainsString('"reason":"confirmation"', $lines[5]);
+
+    // A call let in leaves no refusal line.
+    $this->assertNull($policy->admit($tools->getDefinition('foreign_test_read')));
+    $this->assertCount(6, $this->auditLines());
+  }
+
+  /**
+   * Refusal lines stay small and few, whatever a client sends.
+   *
+   * A refused call costs a client nothing. Its line must not be a way to
+   * fill the log: big values are cut to their size, and past a number of
+   * refusals in a minute one line says so and the rest leave none.
+   */
+  public function testRefusalLinesAreBounded(): void {
+    $policy = $this->container->get('mcp_tools.tool_policy');
+    $write = $this->container->get('plugin.manager.tool')->getDefinition('foreign_test_write');
+    $this->config('mcp_tools.settings')->set('access.read_only_mode', TRUE)->save();
+
+    $policy->admit($write, ['title' => 'Hello', 'body' => str_repeat('x', 200000)]);
+    $lines = $this->auditLines();
+    $this->assertCount(1, $lines);
+    $this->assertLessThan(6000, strlen($lines[0]), 'A refusal line holds the whole of a big value.');
+    $this->assertStringContainsString('"title":"Hello"', $lines[0]);
+    $this->assertStringContainsString('200000', $lines[0], 'The line does not say how big the cut value was.');
+
+    for ($n = 0; $n < 80; $n++) {
+      $this->assertSame(ToolRefusal::ACCESS, $policy->admit($write, [])?->reason);
+    }
+    $lines = $this->auditLines();
+    $this->assertLessThanOrEqual(62, count($lines), 'Every one of 81 refusals in a minute has its own line.');
+    $this->assertGreaterThanOrEqual(30, count($lines));
+    $this->assertStringContainsString('refused_calls_not_logged', (string) end($lines));
+  }
+
+  /**
+   * A refusal stays a refusal when the audit log cannot be written.
+   *
+   * The call did not run. A broken log must not turn the answer into an
+   * error the caller cannot read, and it is not lost without a word.
+   */
+  public function testARefusalWithABrokenAuditLogIsStillARefusal(): void {
+    $this->config('mcp_tools.settings')->set('access.read_only_mode', TRUE)->save();
+    $this->container->get('database')->schema()->dropTable('watchdog');
+    $errorLog = (string) tempnam(sys_get_temp_dir(), 'mcpt');
+    ini_set('error_log', $errorLog);
+
+    $this->assertSame(ToolRefusal::ACCESS, $this->runTool('foreign_test_write')->reason);
+    $this->assertFalse($this->wroteSinceLastLook());
+    $this->assertStringContainsString('no audit line could be written for the refused call to foreign_test_write', (string) file_get_contents($errorLog));
+    unlink($errorLog);
   }
 
   /**
@@ -274,7 +426,17 @@ final class ToolPolicyKernelTest extends KernelTestBase {
     $outcome = $this->runTool('foreign_test_write', FALSE);
     $this->assertInstanceOf(ToolInvocation::class, $outcome);
     $this->assertTrue($this->wroteSinceLastLook());
-    $this->assertSame([], $this->auditLines());
+    // The policy writes no line. Where Tool API tells of every call
+    // (#3583131, not in a release yet), the write of a caller that is not
+    // MCP Tools has the line every such write has, with its name.
+    $lines = $this->auditLines();
+    if (class_exists('Drupal\tool\Event\ToolCallFinishedEvent')) {
+      $this->assertCount(1, $lines, implode("\n", $lines));
+      $this->assertStringContainsString('"invoker":"some_caller"', $lines[0]);
+    }
+    else {
+      $this->assertSame([], $lines);
+    }
   }
 
   /**

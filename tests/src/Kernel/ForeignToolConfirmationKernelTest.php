@@ -156,7 +156,14 @@ final class ForeignToolConfirmationKernelTest extends KernelTestBase {
       $this->assertFalse($response->result->isError, 'A no is a final answer, not an error to retry.');
       $this->assertTrue($this->flagIsStillThere());
     }
-    $this->assertSame([], $this->auditLines(), 'What did not run is not in the audit log.');
+    // Each no is in the audit log: a client wanted a destructive call and
+    // a person stopped it.
+    $lines = $this->auditLines();
+    $this->assertCount(3, $lines, implode("\n", $lines));
+    foreach ($lines as $line) {
+      $this->assertStringContainsString('refused_call on tool "foreign_test_delete"', $line);
+      $this->assertStringContainsString('"reason":"declined"', $line);
+    }
 
     // None of the three used up the one delete this hour allows.
     [$fiber, $asked] = $this->start('foreign_test_delete', TRUE);
@@ -190,6 +197,11 @@ final class ForeignToolConfirmationKernelTest extends KernelTestBase {
     // tool does not take. The refusal says that no argument changes it.
     $this->assertStringContainsString('do not call it again', (string) $result->content[0]->text);
     $this->assertTrue($this->flagIsStillThere(), 'The tool ran.');
+    // The refusal is in the audit log, through our own server too.
+    $lines = $this->auditLines();
+    $this->assertCount(1, $lines, implode("\n", $lines));
+    $this->assertStringContainsString('refused_call on tool "foreign_test_delete"', $lines[0]);
+    $this->assertStringContainsString('"reason":"confirmation"', $lines[0]);
   }
 
   /**

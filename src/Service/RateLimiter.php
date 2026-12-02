@@ -69,6 +69,33 @@ class RateLimiter implements RateLimiterInterface {
   ) {}
 
   /**
+   * Counts one refusal line of this client, and says how many this minute.
+   *
+   * A refused call costs a client nothing, so the audit log caps the lines
+   * it writes for them (AuditLogger::logRefusal()). Counted always, also
+   * with rate limiting off: this is about the log, not about the calls.
+   *
+   * @return int
+   *   The lines of this client in this minute, this one included.
+   */
+  public function countRefusalLine(): int {
+    $clientId = $this->getClientIdentifier();
+    $stateKey = self::STATE_PREFIX . "$clientId.refusal_lines.minute";
+    $now = time();
+    $counted = $this->locked($clientId, function () use ($stateKey, $now): int {
+      $windowData = $this->counter($stateKey, ['count' => 0, 'window_start' => $now]);
+      if (!is_array($windowData) || $now - (int) ($windowData['window_start'] ?? 0) >= 60) {
+        $windowData = ['count' => 0, 'window_start' => $now];
+      }
+      $windowData['count']++;
+      $this->state->set($stateKey, $windowData);
+      return (int) $windowData['count'];
+    });
+    // The lock was not free: the line is written.
+    return $counted ?? 1;
+  }
+
+  /**
    * Check if a write operation is allowed.
    *
    * @param string $operationType

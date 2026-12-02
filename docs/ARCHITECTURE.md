@@ -182,16 +182,22 @@ bridge) takes one path:
 1. The server checks the arguments against the tool's input schema.
 2. For a tool of another module: this connection's scopes, read-only
    mode and config-only mode, then the write limits. MCP Tools' own
-   tools check these themselves.
+   tools check these themselves. A call refused here (also for a missing
+   yes, or a config change on a site that stages) leaves an audit line.
 3. Tool API's runner (`tool.runner`): the permission the tool declares,
    the inputs, the tool's own access check, then the tool.
-4. A write tool of another module that ran leaves an audit line.
+4. A write tool of another module that ran leaves an audit line. So
+   does a call Tool API denied in step 3.
 
 Steps 2 and 4 are the service `mcp_tools.tool_policy`. It knows Tool API
 and nothing of MCP. It holds for calls through MCP Tools. The optional
 submodule `mcp_tools_policy` puts the same two steps in front of MCP
 Server's HTTP endpoint. A tool that is called another way (MCP Server
-over STDIO, ECA, code of the site) does not pass through it.
+over STDIO, ECA, code of the site) does not pass through it. Its writes
+and its denied calls still reach the audit log once Tool API has its call
+events (Tool API issue #3583131, not in a release yet):
+`ToolCallAuditSubscriber` listens for them, and stays out of the calls
+the policy logs itself.
 
 ## Configuration Modes
 

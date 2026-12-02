@@ -541,7 +541,9 @@ class RecipesService {
       return $this->getUnsupportedVersionError();
     }
 
-    $appliedRecipes = $this->state->get(self::APPLIED_RECIPES_STATE_KEY, []);
+    // Kept by name. The answer is a list: a map goes out as a JSON object,
+    // and the output schema says array.
+    $appliedRecipes = array_values((array) $this->state->get(self::APPLIED_RECIPES_STATE_KEY, []));
 
     return [
       'success' => TRUE,

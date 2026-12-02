@@ -212,7 +212,8 @@ drush en mcp_tools_policy
   "Access denied".
 - A write counts against the write limits. The call over the limit is
   answered with how many seconds to wait.
-- A write that ran has a line in the audit log.
+- A write that ran has a line in the audit log, and so does a call
+  these rules refused.
 - A tool that declares itself destructive, of any module, is refused on
   a site that insists on a yes (the setting "Strong calls need a
   confirmation", on for a new site). Nobody can be asked here.

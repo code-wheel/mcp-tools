@@ -309,6 +309,17 @@ class ContentTypeService {
         'content_count' => (int) $contentCount,
       ];
     }
+    // What the trash holds does not show in that count, and force does not
+    // reach it. Deleting the type would leave what a person can still
+    // restore without its type.
+    $trashed = ContentAtStake::onlyInTrash($this->entityTypeManager, 'node', ['type' => $id], (int) $contentCount);
+    if ($trashed > 0) {
+      return [
+        'success' => FALSE,
+        'error' => "Content type '$id' has $trashed nodes in the trash. Nothing was deleted. A person has to restore them or empty the trash first: force does not reach the trash.",
+        'trashed_count' => $trashed,
+      ];
+    }
     // With force the content goes too, and with any type its comment
     // fields take the comments of every type: not in config-only mode. The
     // count has drafts and the trash too.
@@ -344,6 +355,26 @@ class ContentTypeService {
             ],
           ];
         }
+      }
+      // With the Trash module on, deleting a node puts it in the trash:
+      // the content is out of sight and can be restored, and its type has
+      // to stay for that.
+      $trashed = $deleted > 0 ? ContentAtStake::onlyInTrash($this->entityTypeManager, 'node', ['type' => $id], 0) : 0;
+      if ($trashed > 0) {
+        $this->auditLogger->logSuccess('delete_content_type', 'node_type', $id, [
+          'label' => $label,
+          'deleted_content' => $deleted,
+          'in_trash' => $trashed,
+        ]);
+        return [
+          'success' => TRUE,
+          'data' => [
+            'id' => $id,
+            'message' => "Moved $deleted content items of '$label' ($id) to the trash: this site keeps deleted content there. The type stays while the trash holds $trashed of its items. A person has to empty the trash first; then call again.",
+            'deleted_content' => $deleted,
+            'trashed_count' => $trashed,
+          ],
+        ];
       }
       $nodeType->delete();
 

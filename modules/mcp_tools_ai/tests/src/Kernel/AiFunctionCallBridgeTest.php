@@ -191,9 +191,12 @@ final class AiFunctionCallBridgeTest extends KernelTestBase {
     $this->assertStringContainsStringIgnoringCase('rate limit', (string) ($second['message'] ?? ''));
     $this->assertGreaterThan(0, (int) ($second['retry_after'] ?? 0));
 
+    // The write that ran has its line, and so has the one the limit refused.
     $lines = $this->auditLines();
-    $this->assertCount(1, $lines, implode("\n", $lines));
+    $this->assertCount(2, $lines, implode("\n", $lines));
     $this->assertStringContainsString('run_write_tool on tool "foreign_test_write"', $lines[0]);
+    $this->assertStringContainsString('refused_call on tool "foreign_test_write"', $lines[1]);
+    $this->assertStringContainsString('"reason":"limit"', $lines[1]);
   }
 
   /**
