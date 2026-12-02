@@ -4,6 +4,38 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta38] - 2026-12-02
+
+### Changed
+
+- **Deleting a media item says where the item is used.** Drupal deletes an
+  item that pages use and says nothing, and the pages then show nothing in
+  its place. `mcp_delete_media` now counts the content that points at the
+  item (reference fields, link fields) or embeds it in formatted text. The
+  question before the delete names that content to the person who is
+  asked, and the answer has it as `used_by` and `used_by_count`. Content
+  the user may not see is counted and not listed. A use only in a revision
+  newer than what is live (a draft that waits) counts too, and is marked
+  as a draft. A paragraph counts as its page, while the page holds it. At
+  most 500 pieces of content are looked at: past that the count says "at
+  least". A user who may not delete the item is told nothing by the
+  question.
+- **`mcp_generate_alt_text` makes a revision,** by the user of the call,
+  every time: what the item was before can be read and put back. It wrote
+  into the revision that was there. Where the result is a draft (the item
+  had one waiting, or the user may only make drafts), the answer says that
+  it is not live.
+- **`mcp_generate_alt_text` takes `langcode`.** On a translated site each
+  language has its own alt text, and the tool reached only the source
+  language's. Where the image field is not translated there is one alt
+  text for every language, and a `langcode` is refused.
+
+### Fixed
+
+- **A file made by `mcp_upload_file` or `mcp_fetch_remote_image` belongs to
+  the user of the call.** It belonged to nobody (uid 0). On a private file,
+  the owner is who may see it before something uses it.
+
 ## [1.0.0-beta37] - 2026-12-01
 
 ### Security

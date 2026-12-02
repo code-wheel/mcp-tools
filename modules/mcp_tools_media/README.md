@@ -10,9 +10,9 @@ Media type and entity management for MCP Tools.
 | `mcp_delete_media_type` | Remove media types |
 | `mcp_upload_file` | Upload files (base64 support) |
 | `mcp_create_media` | Create media entities |
-| `mcp_delete_media` | Delete media entities |
+| `mcp_delete_media` | Delete a media item; says which content used it |
 | `mcp_list_media_types` | List available media types |
-| `mcp_generate_alt_text` | Write the alt text of an image with the client's own model (needs a client that supports MCP sampling) |
+| `mcp_generate_alt_text` | Write the alt text of an image with the client's own model, always as a new revision, in one language where the image field is translated (needs a client that supports MCP sampling) |
 
 ## Requirements
 

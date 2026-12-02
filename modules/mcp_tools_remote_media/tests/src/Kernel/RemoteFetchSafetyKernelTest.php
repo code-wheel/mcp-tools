@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote_media\Kernel;
 
+use Drupal\file\Entity\File;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
@@ -23,6 +25,7 @@ use GuzzleHttp\Psr7\Response;
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote_media')]
 final class RemoteFetchSafetyKernelTest extends KernelTestBase {
 
+  use MediaTypeCreationTrait;
   use UserCreationTrait;
 
   /**
@@ -53,9 +56,19 @@ final class RemoteFetchSafetyKernelTest extends KernelTestBase {
    * The service, with a fake remote server that answers these responses.
    */
   private function fetch(string $url, Response ...$responses): array {
+    return $this->fetchAs($url, FALSE, ...$responses);
+  }
+
+  /**
+   * Fetches with these answers, as a file alone or into a media item.
+   */
+  private function fetchAs(string $url, bool $createMedia, Response ...$responses): array {
     $mock = new MockHandler($responses);
     $this->container->set('http_client', new Client(['handler' => HandlerStack::create($mock)]));
-    $result = $this->container->get('mcp_tools_remote_media.remote_image')->fetchRemoteImage($url, 'Probe', 'public://mcp-uploads', 'image', FALSE);
+    // The service keeps the client it was made with: a second fetch in a
+    // test asked the first one's answers.
+    $this->container->set('mcp_tools_remote_media.remote_image', NULL);
+    $result = $this->container->get('mcp_tools_remote_media.remote_image')->fetchRemoteImage($url, 'Probe', 'public://mcp-uploads', 'image', $createMedia);
     $result['requests'] = count($responses) - $mock->count();
     return $result;
   }
@@ -84,6 +97,32 @@ final class RemoteFetchSafetyKernelTest extends KernelTestBase {
       new Response(200, ['Content-Type' => 'image/png'], $this->png()),
     );
     $this->assertTrue($result['success'], (string) ($result['error'] ?? ''));
+  }
+
+  /**
+   * A fetched file belongs to the user of the call, and is kept.
+   *
+   * Also fetched as a file alone: a page may show it by its URL.
+   */
+  public function testWhoseTheFileIsAndThatItStays(): void {
+    $this->installEntitySchema('media');
+    $this->installConfig(['field', 'image', 'media']);
+    $this->createMediaType('image', ['id' => 'image']);
+    $me = (int) $this->container->get('current_user')->id();
+    $this->assertGreaterThan(0, $me);
+
+    $alone = $this->fetch(self::PUBLIC . '/alone.png', new Response(200, ['Content-Type' => 'image/png'], $this->png()));
+    $this->assertTrue($alone['success'], (string) ($alone['error'] ?? ''));
+    $file = File::load($alone['data']['fid']);
+    $this->assertSame($me, (int) $file->getOwnerId(), 'A fetched file belongs to nobody.');
+    $this->assertTrue($file->isPermanent(), 'A fetched file is a temporary one: cron removes it from under a page that shows it by its URL.');
+
+    $withMedia = $this->fetchAs(self::PUBLIC . '/kept.png', TRUE, new Response(200, ['Content-Type' => 'image/png'], $this->png()));
+    $this->assertTrue($withMedia['success'], (string) ($withMedia['error'] ?? ''));
+    $this->container->get('entity_type.manager')->getStorage('file')->resetCache();
+    $kept = File::load($withMedia['data']['fid']);
+    $this->assertSame($me, (int) $kept->getOwnerId());
+    $this->assertTrue($kept->isPermanent(), 'The file of a media item that was just made is a temporary one.');
   }
 
   /**

@@ -9,3 +9,5 @@ services:
       - '@datetime.time'
       - '@mcp_tools.client_bridge'
       - '@entity_display.repository'
+      - '@current_user'
+      - '@entity_field.manager'

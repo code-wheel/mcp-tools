@@ -457,7 +457,11 @@ abstract class AbstractRemoteFileService {
       'uri' => $uri,
       'filename' => $safeFilename,
       'filemime' => $mimeType,
+      // Permanent, as an upload is: a page may show it by its URL, which
+      // is no use Drupal knows of (see MediaService::uploadFile()).
       'status' => 1,
+      // The user of the call: Drupal gives a file no owner by itself.
+      'uid' => $this->mediaService->uploaderId(),
       'created' => $currentTime,
       'changed' => $currentTime,
     ]);

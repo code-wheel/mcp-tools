@@ -35,6 +35,12 @@ use Drupal\tool\TypedData\InputDefinition;
       description: new TranslatableMarkup('Replace existing alt text. Without this, media that already has alt text is left untouched.'),
       required: FALSE,
     ),
+    'langcode' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Language'),
+      description: new TranslatableMarkup('The language whose alt text to write, on a translated site (e.g. "de"). Omit for the source language. The media item must have that translation.'),
+      required: FALSE,
+    ),
   ],
   output_definitions: [
     'mid' => new OutputDefinition(
@@ -46,6 +52,11 @@ use Drupal\tool\TypedData\InputDefinition;
       data_type: 'string',
       label: new TranslatableMarkup('Alt Text'),
       description: new TranslatableMarkup('The generated alt text that was stored.'),
+    ),
+    'language' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Language'),
+      description: new TranslatableMarkup('The language whose alt text was written.'),
     ),
     'message' => new OutputDefinition(
       data_type: 'string',
@@ -84,7 +95,8 @@ class GenerateAltText extends McpToolsToolBase {
     if ($mid <= 0) {
       return ['success' => FALSE, 'error' => 'Media ID (mid) is required.'];
     }
-    return $this->mediaService->generateAltText($mid, (bool) ($input['overwrite'] ?? FALSE));
+    $langcode = trim((string) ($input['langcode'] ?? ''));
+    return $this->mediaService->generateAltText($mid, (bool) ($input['overwrite'] ?? FALSE), $langcode !== '' ? $langcode : NULL);
   }
 
 }
