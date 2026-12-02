@@ -8,6 +8,7 @@ use Drupal\mcp_tools\Mcp\ToolNameSuggester;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AdminRoles;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\ControlledAccounts;
@@ -353,6 +354,9 @@ class RoleService {
       ->condition('roles', $id)
       ->count()
       ->execute();
+    if (($refusal = ContentAtStake::refusal($this->accessManager, (int) $userCount, 'user accounts that have this role')) !== NULL) {
+      return $refusal;
+    }
 
     try {
       $label = $role->label();

@@ -223,4 +223,25 @@ final class ToolExecutionLogSubscriberTest extends TestCase {
     $this->assertSame('ann', $logged['arguments']['username']);
   }
 
+  /**
+   * The theme tool's updated_keys are setting names, not secrets.
+   *
+   * The name holds "key", so the log always read [REDACTED] for them.
+   */
+  public function testUpdatedKeysAreLogged(): void {
+    $logged = NULL;
+    $this->logger->method('info')->willReturnCallback(function ($message, array $context) use (&$logged): void {
+      $logged = $context;
+    });
+    $this->subscriber->onSucceeded(new ToolExecutionSucceededEvent(
+      toolName: 'mcp_theme_update_settings',
+      pluginId: 'mcp_theme_update_settings',
+      requestId: 'r1',
+      arguments: [],
+      result: new CallToolResult([new TextContent('ok')], FALSE, ['theme' => 'olivero', 'updated_keys' => ['logo.path']]),
+      durationMs: 1.0,
+    ));
+    $this->assertSame(['logo.path'], $logged['structured']['updated_keys']);
+  }
+
 }

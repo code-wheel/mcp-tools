@@ -8,6 +8,7 @@ use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Render\RendererInterface;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AuditLogger;
 
 /**
@@ -315,6 +316,16 @@ class WebformService {
       return ['success' => FALSE, 'error' => "Webform '$id' not found."];
     }
 
+    // A purge setting has webform's cron delete submissions: not in
+    // config-only mode while there are any. Asked before anything is set.
+    $settings = (array) ($updates['settings'] ?? []);
+    if (array_key_exists('purge', $settings) || array_key_exists('purge_days', $settings)) {
+      $purge = $settings['purge'] ?? $webform->getSetting('purge');
+      if (!in_array($purge, [NULL, '', 'none'], TRUE) && ($refusal = ContentAtStake::refusal($this->accessManager, ContentAtStake::count($this->entityTypeManager, $webform), 'submissions that the purge setting deletes')) !== NULL) {
+        return $refusal;
+      }
+    }
+
     try {
       if (isset($updates['title'])) {
         $webform->set('title', $updates['title']);
@@ -446,16 +457,15 @@ class WebformService {
       return ['success' => FALSE, 'error' => "Webform '$id' not found."];
     }
 
+    // The webform module deletes every submission with it, whoever may see
+    // them: so they are counted whoever may see them.
+    $submissionCount = ContentAtStake::count($this->entityTypeManager, $webform);
+    if (($refusal = ContentAtStake::refusal($this->accessManager, $submissionCount, 'submissions')) !== NULL) {
+      return $refusal;
+    }
+
     try {
       $title = $webform->label();
-
-      // Count submissions that will be deleted.
-      $submissionStorage = $this->entityTypeManager->getStorage('webform_submission');
-      $submissionCount = $submissionStorage->getQuery()
-        ->accessCheck(TRUE)
-        ->condition('webform_id', $id)
-        ->count()
-        ->execute();
 
       $webform->delete();
 

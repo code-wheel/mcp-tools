@@ -7,6 +7,7 @@ namespace Drupal\mcp_tools_menus\Service;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Menu\MenuLinkManagerInterface;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\LinkTarget;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
@@ -179,6 +180,10 @@ class MenuManagementService {
         'success' => FALSE,
         'error' => "Menu '$id' not found. Use mcp_tools_get_menus to see available menus.",
       ];
+    }
+
+    if (($refusal = ContentAtStake::refusal($this->accessManager, ContentAtStake::count($this->entityTypeManager, $menu), 'menu links')) !== NULL) {
+      return $refusal;
     }
 
     try {

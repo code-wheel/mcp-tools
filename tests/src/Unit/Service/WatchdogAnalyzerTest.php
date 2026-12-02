@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
 use Drupal\Core\Database\Connection;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_tools\Service\WatchdogAnalyzer;
 use Drupal\Tests\UnitTestCase;
 
@@ -77,6 +78,31 @@ final class WatchdogAnalyzerTest extends UnitTestCase {
     $this->assertStringNotContainsString($root . '/', $out, 'An absolute path went to the model.');
     $this->assertStringNotContainsString('hunter2', $out);
     $this->assertStringContainsString('modules/custom/x/x.module', $out);
+  }
+
+  /**
+   * A logged TranslatableMarkup keeps its text (#3613071).
+   *
+   * Modules log one as a placeholder value. With no classes allowed it comes
+   * back incomplete; strtr() threw on it, the \Error passed the catch, and
+   * mode "errors" failed on every call.
+   */
+  public function testFormatMessageKeepsTheTextOfALoggedObject(): void {
+    $analyzer = new class($this->createStub(Connection::class)) extends WatchdogAnalyzer {
+
+      public function format(string $message, ?string $variables): string {
+        return $this->formatMessage($message, $variables);
+      }
+
+    };
+    $out = $analyzer->format('Turnstile: @message %list', serialize([
+      '@message' => new TranslatableMarkup('Check failed on @form, @password.', [
+        '@form' => '<em>contact</em>',
+        '@password' => 'hunter2',
+      ]),
+      '%list' => ['a', 'b'],
+    ]));
+    $this->assertSame('Turnstile: Check failed on contact, [REDACTED].', $out);
   }
 
 }

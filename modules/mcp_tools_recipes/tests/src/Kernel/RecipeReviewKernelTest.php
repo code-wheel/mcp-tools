@@ -287,4 +287,47 @@ final class RecipeReviewKernelTest extends KernelTestBase {
     $this->assertTrue($result['data']['valid'] ?? FALSE, 'A core recipe that installs a theme was not valid: ' . json_encode($result['data']['errors'] ?? []));
   }
 
+
+  /**
+   * Config-only mode refuses every recipe while content is not allowed.
+   *
+   * A recipe may bring content, itself or in a recipe it includes, and its
+   * config actions may change any setting, this mode among them. Refusing
+   * only the recipes with content left the second open (2026-12-01).
+   */
+  public function testConfigOnlyModeRefusesEveryRecipe(): void {
+    $service = $this->service();
+    $dir = $this->recipeRoot . '/recipes';
+    mkdir("$dir/brings_content/content/user", 0755, TRUE);
+    file_put_contents("$dir/brings_content/recipe.yml", Yaml::encode(['name' => 'Brings content', 'type' => 'Site']));
+    file_put_contents("$dir/brings_content/content/user/0b7e8a5c-4d1e-4c8a-9a3b-2f6d1e0c9b71.yml", Yaml::encode([
+      '_meta' => ['version' => '1.0', 'entity_type' => 'user', 'uuid' => '0b7e8a5c-4d1e-4c8a-9a3b-2f6d1e0c9b71', 'default_langcode' => 'en'],
+      'default' => ['name' => [['value' => 'from_recipe']], 'mail' => [['value' => 'from_recipe@example.com']], 'status' => [['value' => TRUE]]],
+    ]));
+    mkdir("$dir/includes_it");
+    file_put_contents("$dir/includes_it/recipe.yml", Yaml::encode(['name' => 'Includes it', 'type' => 'Site', 'recipes' => ['brings_content']]));
+    mkdir("$dir/config_alone");
+    file_put_contents("$dir/config_alone/recipe.yml", Yaml::encode([
+      'name' => 'Config alone',
+      'type' => 'Site',
+      'config' => ['actions' => ['mcp_tools.settings' => ['simpleConfigUpdate' => ['access.config_only_mode' => FALSE]]]],
+    ]));
+    $made = fn(): bool => $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'from_recipe']) !== [];
+
+    $this->config('mcp_tools.settings')->set('access.config_only_mode', TRUE)->set('access.config_only_allowed_write_kinds', ['config'])->save();
+    foreach (['brings_content', 'includes_it', 'config_alone'] as $name) {
+      $applied = $service->applyRecipe($name);
+      $this->assertFalse($applied['success'], $name);
+      $this->assertStringContainsString('config-only', $applied['error'], $name);
+      $this->assertFalse($made(), "The recipe $name made content in config-only mode.");
+    }
+    $this->assertTrue($this->config('mcp_tools.settings')->get('access.config_only_mode'), 'A recipe switched config-only mode off.');
+
+    // With content allowed, recipes run.
+    $this->config('mcp_tools.settings')->set('access.config_only_allowed_write_kinds', ['config', 'content'])->save();
+    $applied = $service->applyRecipe('includes_it');
+    $this->assertTrue($applied['success'], json_encode($applied));
+    $this->assertTrue($made());
+  }
+
 }

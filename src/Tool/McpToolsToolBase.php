@@ -7,6 +7,7 @@ namespace Drupal\mcp_tools\Tool;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ActiveWorkspace;
@@ -433,7 +434,9 @@ abstract class McpToolsToolBase extends ToolBase {
         return $text;
       }
     }
-    return (string) $message;
+    // Another message, such as Tool API's own: escaped HTML, which Tool API
+    // says a text consumer turns into text this way.
+    return PlainTextOutput::renderFromHtml((string) $message);
   }
 
 }

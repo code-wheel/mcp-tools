@@ -7,6 +7,7 @@ namespace Drupal\Tests\mcp_tools\Kernel;
 use Drupal\Core\Cache\CacheCollector;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\State\State;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Service\RateLimiter;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
@@ -209,6 +210,8 @@ final class ReviewedAccessKernelTest extends KernelTestBase {
     $text = 'x <img src=x onerror=alert(1)> "y"';
     $message = (new \ReflectionMethod(McpToolsToolBase::class, 'resultMessage'))->invoke(NULL, $text);
     $this->assertSame($text, McpToolsToolBase::plainMessage($message));
+    // A message our tools did not build, such as Tool API's own: as text.
+    $this->assertSame('Invalid input: a "b" & <c>', McpToolsToolBase::plainMessage(new TranslatableMarkup('Invalid input: @message', ['@message' => 'a "b" & <c>'])));
     foreach ([['#markup' => $message], ['#type' => 'inline_template', '#template' => '{{ m }}', '#context' => ['m' => $message]]] as $build) {
       $this->assertStringNotContainsString('<img', (string) $this->container->get('renderer')->renderInIsolation($build));
     }
@@ -220,12 +223,52 @@ final class ReviewedAccessKernelTest extends KernelTestBase {
   public function testTheAuditLineKeepsNoSecret(): void {
     $logger = $this->container->get('mcp_tools.audit_logger');
     $sanitize = new \ReflectionMethod($logger, 'sanitizeDetails');
-    foreach (['credential', 'hash_salt', 'private_dsn', 'password', 'api_key'] as $key) {
+    foreach (['credential', 'hash_salt', 'private_dsn', 'password', 'api_key', 'pwd', 'authorization', 'dsn'] as $key) {
       $this->assertStringNotContainsString('S3CR3T', json_encode($sanitize->invoke($logger, ['arguments' => [$key => 'S3CR3T']])), $key);
     }
     $out = json_encode($sanitize->invoke($logger, ['arguments' => ['config' => '{"password":"S3CR3T","name":"kept"}']]));
     $this->assertStringNotContainsString('S3CR3T', $out);
     $this->assertStringContainsString('kept', $out);
+    // The Key module's secret, and a password in an address.
+    foreach ([['key_provider_settings' => ['key_value' => 'S3CR3T']], ['url' => 'https://someone:S3CR3T@example.com/feed'], ['url' => 'redis://:S3CR3T@cache:6379'], ['url' => 'mysql://u:p@S3CR3T@db/site'], ['url' => 'mysql://u:pa/S3CR3T@db/site']] as $arguments) {
+      $this->assertStringNotContainsString('S3CR3T', json_encode($sanitize->invoke($logger, ['arguments' => $arguments])));
+    }
+
+    // Text nested too deep for the log line does not blank the line.
+    $logger->logSuccess('probe_deep', 'node', '1', ['arguments' => ['revision_log' => str_repeat('[', 510) . str_repeat(']', 510), 'title' => 'kept-title']]);
+    $variables = $this->container->get('database')->select('watchdog', 'w')->fields('w', ['variables'])->orderBy('wid', 'DESC')->range(0, 1)->execute()->fetchField();
+    $this->assertStringContainsString('kept-title', (string) (unserialize($variables, ['allowed_classes' => FALSE])['@details'] ?? ''));
+    // Nor does a number JSON cannot hold.
+    $logger->logSuccess('probe_inf', 'node', '1', ['arguments' => ['count' => INF, 'title' => 'kept-title']]);
+    $variables = $this->container->get('database')->select('watchdog', 'w')->fields('w', ['variables'])->orderBy('wid', 'DESC')->range(0, 1)->execute()->fetchField();
+    $details = (string) (unserialize($variables, ['allowed_classes' => FALSE])['@details'] ?? '');
+    $this->assertStringContainsString('kept-title', $details);
+    $this->assertStringContainsString('Inf', $details, 'The line does not say that a value could not be written.');
+  }
+
+  /**
+   * A refund gives back only to the window that counted the call.
+   */
+  public function testARefundIsForTheWindowItCounted(): void {
+    $this->config('mcp_tools.settings')->set('rate_limiting.enabled', TRUE)->save();
+    $this->container->get('request_stack')->getCurrentRequest() ?? $this->container->get('request_stack')->push(Request::create('/'));
+    $limiter = $this->container->get('mcp_tools.rate_limiter');
+    $store = $this->container->get('keyvalue')->get('state');
+    $this->assertTrue($limiter->checkLimit('write')['allowed']);
+    $key = array_values(array_filter(array_keys($store->getAll()), static fn($k) => str_ends_with((string) $k, '.write.minute')))[0];
+    // Another call opened the next window meanwhile, and was counted there.
+    $store->set($key, ['count' => 1, 'window_start' => time() + 60]);
+    $limiter->refund('write');
+    $this->assertSame(1, $store->get($key)['count'], 'A refund took a count of another window.');
+
+    // Two calls counted, two given back: each refund is for one of them.
+    $store->deleteAll();
+    $limiter = new RateLimiter($this->container->get('config.factory'), $this->container->get('state'), $this->container->get('request_stack'), $this->container->get('private_key'), $this->container->get('lock'), $this->container->get('keyvalue'));
+    $limiter->checkLimit('write');
+    $limiter->checkLimit('write');
+    $limiter->refund('write');
+    $limiter->refund('write');
+    $this->assertSame(0, $store->get($key)['count']);
   }
 
   /**
@@ -255,10 +298,15 @@ final class ReviewedAccessKernelTest extends KernelTestBase {
     [$a, $b] = [$state(), $state()];
     $a->get($key);
     $b->get($key);
-    $this->assertTrue($limiter($a)->checkLimit('write')['allowed']);
-    $this->assertFalse($limiter($b)->checkLimit('write')['allowed'], 'Two calls at once both took the last place.');
+    [$counted, $refused] = [$limiter($a), $limiter($b)];
+    $this->assertTrue($counted->checkLimit('write')['allowed']);
+    $this->assertFalse($refused->checkLimit('write')['allowed'], 'Two calls at once both took the last place.');
     $this->assertSame(2, $store->get($key)['count']);
-    $limiter($b)->refund('write');
+    // A refund gives back what that call counted, and the refused one
+    // counted nothing.
+    $refused->refund('write');
+    $this->assertSame(2, $store->get($key)['count']);
+    $counted->refund('write');
     $this->assertSame(1, $store->get($key)['count']);
   }
 

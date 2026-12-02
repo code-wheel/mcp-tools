@@ -131,13 +131,13 @@ What we ran on Drupal 12.0.0-beta2 and 12.0.0-rc1: a new site built with
 these steps, our server over STDIO and HTTP with the official JavaScript
 and Python clients, and our unit and kernel tests. On rc1 also the tests
 of `mcp_tools_ai` with Drupal AI 1.6.0-beta1, and of the submodules for
-Pathauto, Migrate Plus, Search API and Trash with their Drupal 12
-releases. Not yet: every tool on Drupal 12.
+Pathauto, Migrate Plus, Search API, Trash and Metatag (2.2.8) with their
+Drupal 12 releases. Not yet: every tool on Drupal 12.
 
 Some submodules are third-party integrations with a module that does
-not allow Drupal 12 yet (checked 2026-11-28). They can be enabled there
+not allow Drupal 12 yet (checked 2026-12-01). They can be enabled there
 once it does:
-`mcp_tools_paragraphs` (Paragraphs), `mcp_tools_metatag` (Metatag),
+`mcp_tools_paragraphs` (Paragraphs),
 `mcp_tools_webform` (Webform), `mcp_tools_redirect` (Redirect),
 `mcp_tools_scheduler` (Scheduler), `mcp_tools_sitemap` (Simple XML
 Sitemap), `mcp_tools_ultimate_cron` (Ultimate Cron),
@@ -385,7 +385,9 @@ $config['mcp_tools.settings']['access']['read_only_mode'] = TRUE;
 ```
 
 Config-only mode is the step between: tools that change configuration
-run, tools that change content or run operations do not.
+run, tools that change content or run operations do not. Recipes do not
+run either, unless content is allowed: a recipe can bring content and
+change any setting, this mode among them.
 
 ### 4. Scopes
 

@@ -7,11 +7,13 @@ namespace Drupal\mcp_tools_undo\Service;
 use Drupal\Core\Entity\RevisionableStorageInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ConfigManagerInterface;
+use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\Config\Entity\ConfigEntityStorageInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\RevisionLogInterface;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\McpToolCallContext;
@@ -101,6 +103,13 @@ class UndoService {
           'error' => "Nothing was undone: the call changed $kind, and config-only mode does not allow that.",
           'code' => 'ACCESS_DENIED',
         ];
+      }
+      // Config the call made is deleted, and the content made of it since
+      // with it.
+      $made = $change['kind'] === 'config' && $change['op'] === 'made' ? $this->configManager->loadConfigEntityByName($change['name']) : NULL;
+      if ($made instanceof ConfigEntityInterface && ($refusal = ContentAtStake::refusal($this->accessManager, ContentAtStake::count($this->entityTypeManager, $made), "content items of {$change['name']}")) !== NULL) {
+        $refusal['error'] = 'Nothing was undone. ' . $refusal['error'];
+        return $refusal;
       }
     }
 

@@ -352,7 +352,8 @@ class ThemeService {
       $config->save();
 
       $this->auditLogger->logSuccess('update_theme_settings', 'theme', $theme, [
-        'updated_keys' => $updatedKeys,
+        // Not a name with key in it: the audit log takes that for a secret.
+        'updated_settings' => $updatedKeys,
       ]);
 
       return [

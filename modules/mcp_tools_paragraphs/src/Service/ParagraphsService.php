@@ -11,6 +11,7 @@ use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\FieldInput;
 use Drupal\paragraphs\Entity\ParagraphsType;
@@ -483,6 +484,10 @@ class ParagraphsService {
         'success' => FALSE,
         'error' => "Field '$fieldName' not found on paragraph.$bundle. Use mcp_paragraphs_get_type to see available fields.",
       ];
+    }
+
+    if (($refusal = ContentAtStake::refusal($this->accessManager, ContentAtStake::count($this->entityTypeManager, $field), 'paragraphs with a value in this field')) !== NULL) {
+      return $refusal;
     }
 
     try {

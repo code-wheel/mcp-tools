@@ -359,6 +359,19 @@ class RecipesService {
       ];
     }
 
+    // A recipe may bring content, itself or in a recipe it includes, and
+    // its config actions may change any setting, config-only mode among
+    // them. So config-only mode refuses every recipe while content is not
+    // allowed, not only those with content.
+    if (!$this->accessManager->isWriteKindAllowed(AccessManager::WRITE_KIND_CONTENT)) {
+      $this->auditLogger->logFailure('apply_recipe', 'recipe', $recipeName, ['error' => 'config-only mode']);
+      return [
+        'success' => FALSE,
+        'error' => sprintf('Recipe "%s" is refused in config-only mode: a recipe can bring content and change any setting, this mode among them. Nothing was applied.', $recipeName),
+        'code' => 'ACCESS_DENIED',
+      ];
+    }
+
     // Validate first.
     $validation = $this->validateRecipe($recipeName);
     if (!$validation['success']) {

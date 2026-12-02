@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\mcp_tools\Service\SummaryType;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\EntityAccess;
 
@@ -307,6 +308,12 @@ class ContentTypeService {
         'error' => "Content type '$id' has $contentCount nodes. Delete content first or use force=true (dangerous!).",
         'content_count' => (int) $contentCount,
       ];
+    }
+    // With force the content goes too, and with any type its comment
+    // fields take the comments of every type: not in config-only mode. The
+    // count has drafts and the trash too.
+    if (($refusal = ContentAtStake::refusal($this->accessManager, ContentAtStake::count($this->entityTypeManager, $nodeType), 'content items')) !== NULL) {
+      return $refusal;
     }
 
     try {

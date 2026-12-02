@@ -4,6 +4,51 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta36] - 2026-12-01
+
+### Security
+
+- **Config-only mode refuses every recipe while content is not allowed.**
+  A recipe can bring content, itself or in a recipe it includes, and its
+  config actions can change any setting, this mode among them. Nothing is
+  applied. It needed the admin scope.
+- **Config-only mode holds for content a config change takes with it:** a
+  content type deleted with force, a field with values, a comment field
+  (Drupal deletes its comments on every type), a role that users have, a
+  menu with links, a webform with submissions or a purge setting, custom
+  layouts switched off, and an undo that deletes config made since. Drafts
+  and items in the trash count. With no such content the change runs as
+  before.
+- **Rate limits count per API key or OAuth client,** from any address.
+  They counted per address and key. A refund gives back only a count of
+  its own window.
+- **The audit log** redacts a few more secret names (`pwd`,
+  `authorization`, `bearer`, `dsn`, `creds`), the Key module's
+  `key_value`, and a password in an address, as the config diff does now
+  too. A line with deeply nested arguments, or a number JSON cannot hold,
+  keeps its details, and so do the arguments in the question before a
+  destructive call.
+- **Messages of other modules' tools** reach MCP clients as plain text, not
+  HTML-escaped.
+
+### Fixed
+
+- **`mcp_tools_analyze_watchdog` with mode `errors` failed on every call**
+  when a log entry held an object, such as a `TranslatableMarkup` some
+  modules log as a placeholder value
+  ([#3613071](https://git.drupalcode.org/project/mcp_tools/-/work_items/3613071),
+  reported by gooney0). The message now keeps the object's text, and
+  anything it still cannot read falls back to the raw message.
+- **The observability log showed the theme tool's `updated_keys` as
+  `[REDACTED]`.** They are the names of the settings changed, not
+  secrets.
+
+### Changed
+
+- **`mcp_tools_metatag` can be enabled on Drupal 12** with Metatag 2.2.8,
+  the first Metatag release that allows it. Its tests pass on Drupal
+  12.0.0-rc1, and the README no longer lists it as waiting.
+
 ## [1.0.0-beta35] - 2026-11-29
 
 ### Fixed

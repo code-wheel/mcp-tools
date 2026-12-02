@@ -18,6 +18,7 @@ use Drupal\Core\Layout\LayoutPluginManagerInterface;
 use Drupal\layout_builder\Section;
 use Drupal\layout_builder\SectionComponent;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AuditLogger;
 
 /**
@@ -171,6 +172,10 @@ class LayoutBuilderService {
       return $unsaved;
     }
 
+    if (($refusal = ContentAtStake::refusal($this->accessManager, $this->countCustomLayouts($entityType, $bundle, TRUE), 'custom layouts or drafts of them')) !== NULL) {
+      return $refusal;
+    }
+
     try {
       $display->disableLayoutBuilder();
       $display->save();
@@ -205,7 +210,7 @@ class LayoutBuilderService {
   /**
    * How many items of a bundle have a custom layout now.
    */
-  public function countCustomLayouts(string $entityType, string $bundle): int {
+  public function countCustomLayouts(string $entityType, string $bundle, bool $revisions = FALSE): int {
     $display = $this->loadDisplay($entityType, $bundle);
     if (!$display || !$display->isLayoutBuilderEnabled() || !$display->isOverridable()) {
       return 0;
@@ -215,6 +220,11 @@ class LayoutBuilderService {
       return 0;
     }
     $query = $this->entityTypeManager->getStorage($entityType)->getQuery()->accessCheck(FALSE)->exists('layout_builder__layout');
+    // Items in the trash lose theirs too, and with $revisions so does a draft.
+    $query->addMetaData('trash', 'ignore');
+    if ($revisions && $definition->isRevisionable()) {
+      $query->allRevisions();
+    }
     if ($bundleKey = $definition->getKey('bundle')) {
       $query->condition($bundleKey, $bundle);
     }
@@ -250,6 +260,10 @@ class LayoutBuilderService {
 
     if (($unsaved = $this->unsavedByAnEditor($display)) !== NULL) {
       return $unsaved;
+    }
+
+    if (!$allow && ($refusal = ContentAtStake::refusal($this->accessManager, $this->countCustomLayouts($entityType, $bundle, TRUE), 'custom layouts or drafts of them')) !== NULL) {
+      return $refusal;
     }
 
     try {

@@ -52,6 +52,13 @@ class RateLimiter implements RateLimiterInterface {
     'code' => ErrorCode::RATE_LIMIT_EXCEEDED,
   ];
 
+  /**
+   * What this process counted, per counter: its window and how many.
+   *
+   * @var array<string, array{window: int, count: int}>
+   */
+  protected array $counted = [];
+
   public function __construct(
     protected ConfigFactoryInterface $configFactory,
     protected StateInterface $state,
@@ -351,6 +358,11 @@ class RateLimiter implements RateLimiterInterface {
 
     $windowData['count'] += $items;
     $this->state->set($stateKey, $windowData);
+    $before = $this->counted[$stateKey] ?? NULL;
+    $this->counted[$stateKey] = [
+      'window' => $windowData['window_start'],
+      'count' => ($before !== NULL && $before['window'] === $windowData['window_start'] ? $before['count'] : 0) + $items,
+    ];
   }
 
   /**
@@ -378,7 +390,14 @@ class RateLimiter implements RateLimiterInterface {
         foreach (['minute', 'hour'] as $window) {
           $stateKey = self::STATE_PREFIX . "$clientId.$type.$window";
           $windowData = $this->counter($stateKey);
-          if (is_array($windowData) && ($windowData['count'] ?? 0) > 0) {
+          // Only to the window this process counted the call in: another
+          // call may have opened the next one since.
+          $counted = $this->counted[$stateKey] ?? NULL;
+          if ($counted === NULL || $counted['count'] < 1 || !is_array($windowData) || ($windowData['window_start'] ?? NULL) !== $counted['window']) {
+            continue;
+          }
+          $this->counted[$stateKey]['count']--;
+          if (($windowData['count'] ?? 0) > 0) {
             $windowData['count']--;
             $this->state->set($stateKey, $windowData);
           }
@@ -412,7 +431,8 @@ class RateLimiter implements RateLimiterInterface {
    * SECURITY: This identifier is used for rate limiting. We use multiple
    * factors to make spoofing more difficult:
    * - HTTP: IP address (+ the client ID header when it is trusted)
-   * - HTTP (trusted): IP address + server-provided client ID attribute
+   * - HTTP (trusted): the server-provided client ID attribute alone, from
+   *   any address
    * - CLI: Process ID + parent PID + user ID (harder to spoof than env vars)
    *
    * @return string
@@ -439,6 +459,12 @@ class RateLimiter implements RateLimiterInterface {
 
       $clientId = $trustedClientId !== '' ? $trustedClientId : $headerClientId;
 
+      // The server's own client id is the client, from any address: with
+      // the address in the bucket, a key that called from another one had
+      // its limits afresh.
+      if ($trustedClientId !== '') {
+        return hash('sha256', 'client:' . $trustedClientId);
+      }
       if ($clientId) {
         return hash('sha256', $ip . ':' . $clientId);
       }

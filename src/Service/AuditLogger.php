@@ -113,7 +113,8 @@ class AuditLogger implements AuditLoggerInterface {
     if (!empty($details)) {
       $safeDetails = $this->sanitizeDetails($details);
       $message .= ' | Details: @details';
-      $context['@details'] = json_encode($safeDetails, JSON_UNESCAPED_SLASHES);
+      // A line without its details would hide what was done.
+      $context['@details'] = JsonText::of($safeDetails);
     }
 
     if (!$success) {

@@ -12,6 +12,7 @@ use Drupal\Core\Field\FormatterPluginManager;
 use Drupal\Core\Field\WidgetPluginManager;
 use Drupal\mcp_tools\Service\SummaryType;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\FieldInput;
 
@@ -648,6 +649,10 @@ class FieldService {
         'success' => FALSE,
         'error' => "Field '$fieldName' not found on $entityType.$bundle. Use mcp_structure_get_content_type to see available fields.",
       ];
+    }
+
+    if (($refusal = ContentAtStake::refusal($this->accessManager, ContentAtStake::count($this->entityTypeManager, $field), 'items with a value in this field')) !== NULL) {
+      return $refusal;
     }
 
     try {

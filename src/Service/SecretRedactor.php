@@ -17,13 +17,19 @@ final class SecretRedactor {
    */
   private const SENSITIVE = [
     'password', 'pass', 'secret', 'token', 'key', 'credential', 'api_key',
-    'apikey', 'client_secret', 'private', 'salt',
+    'apikey', 'client_secret', 'private', 'salt', 'pwd', 'authorization',
+    'bearer', 'dsn', 'creds',
   ];
 
   /**
    * Keys that contain one of those words and are not secrets.
    */
-  private const NOT_SECRET = ['langcode', 'keys', 'key_value', 'primary_key', 'sort_key', 'pass_through'];
+  private const NOT_SECRET = ['langcode', 'keys', 'primary_key', 'sort_key', 'pass_through', 'updated_keys'];
+
+  /**
+   * How deep opened data is kept.
+   */
+  private const DEPTH = 64;
 
   /**
    * The redacted text.
@@ -62,14 +68,24 @@ final class SecretRedactor {
    * The same, and JSON text is looked into like the list or map it is.
    */
   public static function redactOpened(array $data): array {
-    $opened = static function (mixed $value) use (&$opened): mixed {
+    // Deeper than this is cut: a log line must stay one that can be written.
+    $opened = static function (mixed $value, int $depth) use (&$opened): mixed {
+      if ($depth > self::DEPTH) {
+        return '[nested too deep]';
+      }
       if (is_string($value) && preg_match('/^\s*[\[{]/', $value)) {
         $decoded = json_decode($value, TRUE);
         $value = is_array($decoded) ? $decoded : $value;
       }
-      return is_array($value) ? array_map($opened, $value) : $value;
+      if (!is_array($value)) {
+        return $value;
+      }
+      foreach ($value as $key => $item) {
+        $value[$key] = $opened($item, $depth + 1);
+      }
+      return $value;
     };
-    return self::redact($opened($data));
+    return self::redact($opened($data, 0));
   }
 
   /**
@@ -83,8 +99,24 @@ final class SecretRedactor {
       elseif (is_array($value)) {
         $data[$key] = self::redact($value);
       }
+      elseif (is_string($value)) {
+        $data[$key] = self::redactText($value);
+      }
     }
     return $data;
+  }
+
+  /**
+   * A text with the password of an address in it redacted.
+   *
+   * Scheme://user:password@host, the user may be empty, and the password
+   * may hold an @ or a / (DSNs often do): up to the last @ of the word.
+   */
+  public static function redactText(string $text): string {
+    if (!str_contains($text, '@') || !str_contains($text, '://')) {
+      return $text;
+    }
+    return preg_replace('#(\b[a-z][a-z0-9+.-]*://[^/\s:@]*:)\S{0,256}@#i', '$1' . self::REDACTED . '@', $text) ?? $text;
   }
 
 }

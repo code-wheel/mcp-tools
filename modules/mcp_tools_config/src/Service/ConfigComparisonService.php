@@ -49,6 +49,9 @@ class ConfigComparisonService {
           if (isset($entry[$value]) && is_array($entry[$value])) {
             $result['data']['diff'][$i][$value] = SecretRedactor::redact($entry[$value]);
           }
+          elseif (isset($entry[$value]) && is_string($entry[$value])) {
+            $result['data']['diff'][$i][$value] = SecretRedactor::redactText($entry[$value]);
+          }
         }
       }
     }

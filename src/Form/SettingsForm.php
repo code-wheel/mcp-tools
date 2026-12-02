@@ -120,7 +120,7 @@ class SettingsForm extends ConfigFormBase {
     $form['access']['config_only_mode'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Config-only mode'),
-      '#description' => $this->t('When enabled, write tools are restricted to configuration changes (e.g., content types, fields, views). Content mutations (nodes, media, users) and operational actions (cache/cron) are blocked unless explicitly allowed below.'),
+      '#description' => $this->t('When enabled, write tools are restricted to configuration changes (e.g., content types, fields, views). Content mutations (nodes, media, users) and operational actions (cache/cron) are blocked unless explicitly allowed below. Recipes are refused too while content is not allowed: a recipe can bring content and change any setting, this one among them.'),
       '#default_value' => $config->get('access.config_only_mode') ?? FALSE,
     ];
 

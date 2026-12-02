@@ -70,4 +70,39 @@ final class WebformElementsCheckKernelTest extends KernelTestBase {
     $this->assertArrayNotHasKey('city', Webform::load('survey')->getElementsDecoded());
   }
 
+
+  /**
+   * Config-only mode does not set submissions to be purged.
+   */
+  public function testPurgeIsNotSetInConfigOnlyMode(): void {
+    if (!$this->container->get('extension.list.module')->exists('webform')) {
+      $this->markTestSkipped('Needs webform in the codebase (the test sites have it).');
+    }
+    $this->enableModules(['webform', 'mcp_tools_webform']);
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('path_alias');
+    $this->installEntitySchema('webform_submission');
+    $this->installSchema('webform', ['webform']);
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'webform', 'mcp_tools']);
+    $this->setUpCurrentUser([], [], TRUE);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $this->config('mcp_tools.settings')->set('access.config_only_mode', TRUE)->set('access.config_only_allowed_write_kinds', ['config'])->save();
+    foreach (['answered', 'unanswered'] as $id) {
+      $webform = Webform::create(['id' => $id, 'title' => $id]);
+      $webform->setElements(['note' => ['#type' => 'textarea', '#title' => 'Note']]);
+      $webform->save();
+    }
+    WebformSubmission::create(['webform_id' => 'answered', 'data' => ['note' => 'Kept']])->save();
+    $service = $this->container->get('mcp_tools_webform.webform');
+
+    $purge = ['settings' => ['purge' => 'all', 'purge_days' => 1]];
+    $result = $service->updateWebform('answered', $purge);
+    $this->assertFalse($result['success'] ?? TRUE, json_encode($result));
+    $this->assertSame('none', Webform::load('answered')->getSetting('purge'));
+    $this->assertFalse($service->deleteWebform('answered')['success'] ?? TRUE);
+    // With no submissions, nothing is at stake.
+    $this->assertTrue($service->updateWebform('unanswered', $purge)['success'] ?? FALSE);
+  }
+
 }

@@ -20,6 +20,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\McpClientBridge;
 use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\mcp_tools\Service\OtherModules;
+use Drupal\mcp_tools\Service\JsonText;
 use Drupal\mcp_tools\Service\SecretRedactor;
 use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\DryRunInterface;
@@ -767,7 +768,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       $message = sprintf('The tool "%s" (%s, from the module %s) says it is destructive. Run it?', (string) $definition->getLabel(), $toolName, (string) $definition->getProvider());
       $shown = $this->sanitizeArguments($arguments);
       if ($shown !== []) {
-        $message .= ' Arguments: ' . mb_substr((string) json_encode($shown, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 0, 600);
+        $message .= ' Arguments: ' . mb_substr(JsonText::of($shown, JSON_UNESCAPED_UNICODE), 0, 600);
       }
       $cannotAsk = "The tool '$toolName' says it is destructive, and this site runs such a tool only after the user confirmed it. This client cannot ask its user, so the tool was not run. No argument changes that: do not call it again. Tell the user what you wanted to run, so a person can do it or allow it.";
       $noAnswer = "The tool '$toolName' says it is destructive. The user was asked to confirm and no answer came back, so the tool was not run.";

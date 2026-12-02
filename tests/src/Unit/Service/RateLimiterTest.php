@@ -413,6 +413,23 @@ class RateLimiterTest extends UnitTestCase {
     $this->assertNotSame($idA, $idB);
   }
 
+  /**
+   * One client id is one bucket, from whichever address it calls.
+   */
+  public function testClientIdentifierOfATrustedIdIgnoresTheAddress(): void {
+    $request = Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => '192.0.2.1']);
+    $request->attributes->set('mcp_tools.client_id', 'remote_key:abc');
+    $this->requestStack->method('getCurrentRequest')->willReturn($request);
+    $limiter = new class($this->configFactory, $this->state, $this->requestStack) extends RateLimiter {
+      public function exposedClientIdentifier(): string {
+        return $this->getClientIdentifier();
+      }
+    };
+    $first = $limiter->exposedClientIdentifier();
+    $request->server->set('REMOTE_ADDR', '198.51.100.7');
+    $this->assertSame($first, $limiter->exposedClientIdentifier());
+  }
+
   public function testClientIdentifierPrefersTrustedRequestAttribute(): void {
     $this->config->method('get')
       ->willReturnMap([

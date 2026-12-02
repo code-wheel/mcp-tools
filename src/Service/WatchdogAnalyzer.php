@@ -194,6 +194,9 @@ class WatchdogAnalyzer {
         $root = defined('DRUPAL_ROOT') ? DRUPAL_ROOT . '/' : NULL;
         $cleanVars = [];
         foreach ($vars as $placeholder => $value) {
+          if (is_object($value)) {
+            $value = self::objectText($value);
+          }
           if ($placeholder === '@backtrace_string') {
             $value = '';
           }
@@ -206,16 +209,44 @@ class WatchdogAnalyzer {
               $value = str_replace($root, '', $value);
             }
           }
+          elseif (!is_scalar($value)) {
+            // An array: strtr() takes none.
+            $value = '';
+          }
           $cleanVars[$placeholder] = $value;
         }
         return trim(strtr($message, $cleanVars));
       }
     }
-    catch (\Exception) {
-      // Return raw message if unserialization fails.
+    catch (\Throwable) {
+      // Return the raw message if the variables cannot be used.
     }
 
     return $message;
+  }
+
+  /**
+   * The text of a logged object, read back with no class allowed.
+   *
+   * Modules log a TranslatableMarkup as a placeholder value. It comes back
+   * as __PHP_Incomplete_Class, which strtr() cannot take, with its text and
+   * arguments in protected properties. Any other object gives ''.
+   */
+  protected static function objectText(object $value): string {
+    $props = (array) $value;
+    $text = $props["\0*\0string"] ?? NULL;
+    if (!is_string($text)) {
+      return '';
+    }
+    $args = [];
+    foreach ((array) ($props["\0*\0arguments"] ?? []) as $key => $arg) {
+      $args[$key] = match (TRUE) {
+        SecretRedactor::isSensitiveKey(ltrim((string) $key, '@%:')) => SecretRedactor::REDACTED,
+        is_scalar($arg) => (string) $arg,
+        default => '',
+      };
+    }
+    return strtr($text, $args);
   }
 
 }
