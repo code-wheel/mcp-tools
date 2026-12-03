@@ -7,6 +7,7 @@ namespace Drupal\mcp_tools_webform\Service;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Render\RendererInterface;
+use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AuditLogger;
@@ -467,12 +468,15 @@ class WebformService {
     try {
       $title = $webform->label();
 
+      // What Drupal deletes with the webform: a block that shows it, and
+      // whatever else depends on it. Asked before the delete.
+      $dependents = ConfigDependents::of($webform);
       $webform->delete();
 
       $this->auditLogger->logSuccess('delete_webform', 'webform', $id, [
         'title' => $title,
         'submissions_deleted' => (int) $submissionCount,
-      ]);
+      ] + ConfigDependents::names($dependents));
 
       return [
         'success' => TRUE,
@@ -480,8 +484,8 @@ class WebformService {
           'id' => $id,
           'title' => $title,
           'submissions_deleted' => (int) $submissionCount,
-          'message' => "Webform '$title' and $submissionCount submission(s) deleted successfully.",
-        ],
+          'message' => "Webform '$title' and $submissionCount submission(s) deleted successfully." . ConfigDependents::after($dependents),
+        ] + ConfigDependents::names($dependents),
       ];
     }
     catch (\Exception $e) {

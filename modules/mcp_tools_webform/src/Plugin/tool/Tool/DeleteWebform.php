@@ -8,6 +8,9 @@ use Drupal\mcp_tools_webform\Service\WebformService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Config\Entity\ConfigEntityInterface;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
+use Drupal\mcp_tools\Tool\AsksWhatGoesWithConfigTrait;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
@@ -46,6 +49,16 @@ use Drupal\tool\TypedData\InputDefinition;
       label: new TranslatableMarkup('Submissions Deleted'),
       description: new TranslatableMarkup('Number of submissions that were permanently deleted with the webform.'),
     ),
+    'also_deleted' => new OutputDefinition(
+      data_type: 'list',
+      label: new TranslatableMarkup('Also deleted'),
+      description: new TranslatableMarkup('Names of other config Drupal deleted because it depended on what was deleted, such as a placed block of a view or a view that lists a content type. Empty where nothing else went.'),
+    ),
+    'changed' => new OutputDefinition(
+      data_type: 'list',
+      label: new TranslatableMarkup('Changed'),
+      description: new TranslatableMarkup('Names of config Drupal changed so that it goes on without what was deleted. Empty where nothing changed.'),
+    ),
     'message' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Result Message'),
@@ -53,7 +66,16 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class DeleteWebform extends McpToolsToolBase {
+class DeleteWebform extends McpToolsToolBase implements AsksFirstInterface {
+
+  use AsksWhatGoesWithConfigTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function configToDelete(array $arguments): ?ConfigEntityInterface {
+    return self::configEntity('webform', $arguments['id'] ?? NULL);
+  }
 
   protected const MCP_CATEGORY = 'webform';
 

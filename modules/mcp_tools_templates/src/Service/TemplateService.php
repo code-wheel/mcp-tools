@@ -281,7 +281,9 @@ class TemplateService {
             'display' => ['block' => TRUE],
             'filters' => ['vid' => 'toc'],
             'sort' => ['weight' => 'ASC', 'name' => 'ASC'],
-            'style' => 'tree',
+            // A list: Views has no "tree" style, and with that name the
+            // view was never made.
+            'style' => 'html_list',
           ],
           'api_reference_list' => [
             'label' => 'API Reference',
@@ -610,13 +612,6 @@ class TemplateService {
     }
 
     // Create roles.
-    if (!empty($components['roles']) && ($componentFilter === NULL || in_array('roles', $componentFilter))) {
-      $result = $this->componentFactory->createRoles($components['roles'], $skipExisting);
-      $created = array_merge($created, $result['created']);
-      $skipped = array_merge($skipped, $result['skipped']);
-      $errors = array_merge($errors, $result['errors']);
-    }
-
     // Create content types.
     if (!empty($components['content_types']) && ($componentFilter === NULL || in_array('content_types', $componentFilter))) {
       $result = $this->componentFactory->createContentTypes($components['content_types'], $skipExisting);
@@ -634,6 +629,17 @@ class TemplateService {
     }
 
     // Create webforms.
+    // Roles after the content types and media types: a role's permissions
+    // are those of the types this template makes ("create article
+    // content"), and they are not there before the types are. Made first,
+    // the role came without them, and the note blamed a missing module.
+    if (!empty($components['roles']) && ($componentFilter === NULL || in_array('roles', $componentFilter))) {
+      $result = $this->componentFactory->createRoles($components['roles'], $skipExisting);
+      $created = array_merge($created, $result['created']);
+      $skipped = array_merge($skipped, $result['skipped']);
+      $errors = array_merge($errors, $result['errors']);
+    }
+
     if (!empty($components['webforms']) && ($componentFilter === NULL || in_array('webforms', $componentFilter))) {
       $result = $this->componentFactory->createWebforms($components['webforms'], $skipExisting);
       $created = array_merge($created, $result['created']);

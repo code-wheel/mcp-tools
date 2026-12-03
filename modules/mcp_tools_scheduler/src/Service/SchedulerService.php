@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\node\NodeInterface;
 
 /**
  * Service for scheduling content publish/unpublish operations.
@@ -170,6 +171,20 @@ class SchedulerService {
   }
 
   /**
+   * Whether a date to be published on takes this node off the site now.
+   *
+   * For the question before the call: only where the call would go on, so
+   * that a call that is refused anyway says why itself.
+   */
+  public function wouldUnpublishNow(object $node, int $timestamp): bool {
+    if (!$node instanceof NodeInterface || !$node->isPublished() || $this->moderated($node) !== NULL || !$this->schedulingEnabled($node, 'publish')) {
+      return FALSE;
+    }
+    $unpublishOn = (int) $node->get('unpublish_on')->value;
+    return $timestamp > $this->time->getCurrentTime() && !($unpublishOn > 0 && $unpublishOn <= $timestamp);
+  }
+
+  /**
    * Schedule content for publication.
    *
    * @param string $entityType
@@ -220,13 +235,27 @@ class SchedulerService {
       return ['success' => FALSE, 'error' => 'Scheduled time must be in the future.'];
     }
 
+    $unpublishOn = (int) $node->get('unpublish_on')->value;
+    if ($unpublishOn > 0 && $unpublishOn <= $timestamp) {
+      return [
+        'success' => FALSE,
+        'error' => sprintf("Content '%s' is to be unpublished on %s, which is not after this date. Scheduler takes a date to publish on only before the date to unpublish on: change or cancel that one first.", $node->getTitle(), date('Y-m-d H:i:s', $unpublishOn)),
+        'code' => 'VALIDATION_ERROR',
+      ];
+    }
+
     try {
+      // Scheduler unpublishes content that has a date to be published on,
+      // at this save: a page that is live goes off the site until then.
+      $wasPublished = $node->isPublished();
       $node->set('publish_on', $timestamp);
       $node->save();
+      $unpublishedNow = $wasPublished && !$node->isPublished();
 
       $this->auditLogger->logSuccess('schedule_publish', 'node', (string) $entityId, [
         'title' => $node->getTitle(),
         'scheduled_date' => date('Y-m-d H:i:s', (int) $timestamp),
+        'unpublished_now' => $unpublishedNow,
       ]);
 
       return [
@@ -236,8 +265,10 @@ class SchedulerService {
           'title' => $node->getTitle(),
           'scheduled_publish' => date('Y-m-d H:i:s', (int) $timestamp),
           'timestamp' => $timestamp,
+          'unpublished_now' => $unpublishedNow,
           'message' => "Content '{$node->getTitle()}' scheduled for publication on "
-            . date('Y-m-d H:i:s', (int) $timestamp) . ".",
+            . date('Y-m-d H:i:s', (int) $timestamp) . "."
+            . ($unpublishedNow ? ' It was published and is unpublished now: Scheduler keeps content off the site until its date.' : ''),
         ],
       ];
     }
@@ -296,6 +327,15 @@ class SchedulerService {
     $currentTime = $this->time->getCurrentTime();
     if ($timestamp <= $currentTime) {
       return ['success' => FALSE, 'error' => 'Scheduled time must be in the future.'];
+    }
+
+    $publishOn = (int) $node->get('publish_on')->value;
+    if ($publishOn > 0 && $timestamp <= $publishOn) {
+      return [
+        'success' => FALSE,
+        'error' => sprintf("Content '%s' is to be published on %s, which is not before this date. Scheduler takes a date to unpublish on only after the date to publish on.", $node->getTitle(), date('Y-m-d H:i:s', $publishOn)),
+        'code' => 'VALIDATION_ERROR',
+      ];
     }
 
     try {

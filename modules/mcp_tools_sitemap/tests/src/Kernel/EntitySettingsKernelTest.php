@@ -92,4 +92,48 @@ final class EntitySettingsKernelTest extends KernelTestBase {
     $this->assertSame(7, $this->config('simple_sitemap.settings')->get('max_links'));
   }
 
+  /**
+   * A global setting of the wrong kind is refused, as the form refuses it.
+   *
+   * The values went into Simple Sitemap's settings as they came: a word
+   * where a number is read, and any text as the address every link of
+   * the sitemap starts with.
+   */
+  public function testAGlobalSettingOfTheWrongKindIsRefused(): void {
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('node');
+    $this->installEntitySchema('path_alias');
+    $this->installEntitySchema('simple_sitemap');
+    $this->installSchema('simple_sitemap', ['simple_sitemap', 'simple_sitemap_entity_overrides']);
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'node', 'simple_sitemap', 'mcp_tools']);
+    $this->setUpCurrentUser([], [], TRUE);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $service = $this->container->get('mcp_tools_sitemap.sitemap');
+    $before = $this->config('simple_sitemap.settings')->getRawData();
+
+    $wrong = [
+      ['max_links' => 'lots'],
+      ['max_links' => -5],
+      ['cron_generate' => 'sometimes'],
+      ['cron_generate_interval' => [1]],
+      ['base_url' => 'not an address'],
+      ['base_url' => 'javascript:alert(1)'],
+      // One wrong value: the right one beside it is not saved either.
+      ['xsl' => FALSE, 'max_links' => 'lots'],
+    ];
+    foreach ($wrong as $global) {
+      $result = $service->updateSettings('default', ['global' => $global]);
+      $this->assertFalse($result['success'], 'Saved: ' . json_encode($global));
+      $this->assertSame($before, $this->config('simple_sitemap.settings')->getRawData(), 'Changed by a refused call: ' . json_encode($global));
+    }
+
+    $result = $service->updateSettings('default', ['global' => ['max_links' => 500, 'base_url' => 'https://www.example.com/', 'xsl' => FALSE]]);
+    $this->assertTrue($result['success'], json_encode($result));
+    $config = $this->config('simple_sitemap.settings');
+    $this->assertSame([500, 'https://www.example.com', FALSE], [$config->get('max_links'), $config->get('base_url'), $config->get('xsl')]);
+    // No address: the site's own, as the form's empty field.
+    $this->assertTrue($service->updateSettings('default', ['global' => ['base_url' => '']])['success']);
+  }
+
 }

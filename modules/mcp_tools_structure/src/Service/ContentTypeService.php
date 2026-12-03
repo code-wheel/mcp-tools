@@ -8,6 +8,7 @@ use Drupal\field\FieldConfigInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
+use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\SummaryType;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
@@ -376,21 +377,25 @@ class ContentTypeService {
           ],
         ];
       }
+      // What Drupal deletes with the type beyond its own fields and
+      // displays: a view that lists this type is deleted with it. Drupal's
+      // own delete form lists that. Asked before the delete.
+      $dependents = ConfigDependents::of($nodeType);
       $nodeType->delete();
 
       $this->auditLogger->logSuccess('delete_content_type', 'node_type', $id, [
         'label' => $label,
         'force' => $force,
         'deleted_content' => $deleted,
-      ]);
+      ] + ConfigDependents::names($dependents));
 
       return [
         'success' => TRUE,
         'data' => [
           'id' => $id,
-          'message' => $deleted > 0 ? "Content type '$label' ($id) deleted, with its $deleted content items." : "Content type '$label' ($id) deleted successfully.",
+          'message' => ($deleted > 0 ? "Content type '$label' ($id) deleted, with its $deleted content items." : "Content type '$label' ($id) deleted successfully.") . ConfigDependents::after($dependents),
           'deleted_content' => $deleted,
-        ],
+        ] + ConfigDependents::names($dependents),
       ];
     }
     catch (\Exception $e) {

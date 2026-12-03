@@ -7,6 +7,7 @@ namespace Drupal\mcp_tools_structure\Service;
 use Drupal\mcp_tools\Mcp\ToolNameSuggester;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AdminRoles;
@@ -360,20 +361,23 @@ class RoleService {
 
     try {
       $label = $role->label();
+      // What Drupal deletes or changes with the role: a view only this
+      // role may see, a block shown to it. Asked before the delete.
+      $dependents = ConfigDependents::of($role);
       $role->delete();
 
       $this->auditLogger->logSuccess('delete_role', 'user_role', $id, [
         'label' => $label,
         'affected_users' => (int) $userCount,
-      ]);
+      ] + ConfigDependents::names($dependents));
 
       return [
         'success' => TRUE,
         'data' => [
           'id' => $id,
-          'message' => "Role '$label' ($id) deleted successfully.",
+          'message' => "Role '$label' ($id) deleted successfully." . ConfigDependents::after($dependents),
           'affected_users' => (int) $userCount,
-        ],
+        ] + ConfigDependents::names($dependents),
       ];
     }
     catch (\Exception $e) {

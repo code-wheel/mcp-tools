@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools_menus\Service;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Menu\MenuLinkManagerInterface;
+use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AuditLogger;
@@ -188,18 +189,21 @@ class MenuManagementService {
 
     try {
       $label = $menu->label();
+      // What Drupal deletes with the menu: the blocks that show it, and
+      // whatever else depends on it. Asked before the delete.
+      $dependents = ConfigDependents::of($menu);
       $menu->delete();
 
       $this->auditLogger->logSuccess('delete_menu', 'menu', $id, [
         'label' => $label,
-      ]);
+      ] + ConfigDependents::names($dependents));
 
       return [
         'success' => TRUE,
         'data' => [
           'id' => $id,
-          'message' => "Menu '$label' ($id) deleted successfully.",
-        ],
+          'message' => "Menu '$label' ($id) deleted successfully." . ConfigDependents::after($dependents),
+        ] + ConfigDependents::names($dependents),
       ];
     }
     catch (\Exception $e) {

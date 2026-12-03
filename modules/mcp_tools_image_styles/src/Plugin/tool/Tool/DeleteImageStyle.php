@@ -10,6 +10,9 @@ use Drupal\mcp_tools_image_styles\Service\ImageStyleService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Config\Entity\ConfigEntityInterface;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
+use Drupal\mcp_tools\Tool\AsksWhatGoesWithConfigTrait;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
@@ -45,6 +48,16 @@ use Drupal\tool\TypedData\InputDefinition;
       label: new TranslatableMarkup('Success status'),
       description: new TranslatableMarkup('True if style was deleted. Derivative images are also removed.'),
     ),
+    'also_deleted' => new OutputDefinition(
+      data_type: 'list',
+      label: new TranslatableMarkup('Also deleted'),
+      description: new TranslatableMarkup('Names of other config Drupal deleted because it depended on what was deleted, such as a placed block of a view or a view that lists a content type. Empty where nothing else went.'),
+    ),
+    'changed' => new OutputDefinition(
+      data_type: 'list',
+      label: new TranslatableMarkup('Changed'),
+      description: new TranslatableMarkup('Names of config Drupal changed so that it goes on without what was deleted. Empty where nothing changed.'),
+    ),
     'message' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Result message'),
@@ -52,7 +65,16 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class DeleteImageStyle extends McpToolsToolBase {
+class DeleteImageStyle extends McpToolsToolBase implements AsksFirstInterface {
+
+  use AsksWhatGoesWithConfigTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function configToDelete(array $arguments): ?ConfigEntityInterface {
+    return self::configEntity('image_style', $arguments['style_id'] ?? NULL);
+  }
 
   protected const MCP_CATEGORY = 'image_styles';
 
@@ -116,6 +138,8 @@ class DeleteImageStyle extends McpToolsToolBase {
     if ($result['success']) {
       $this->auditLogger->log('delete', 'image_style', $styleId, [
         'force' => $force,
+        'also_deleted' => $result['also_deleted'] ?? [],
+        'changed' => $result['changed'] ?? [],
       ]);
     }
 

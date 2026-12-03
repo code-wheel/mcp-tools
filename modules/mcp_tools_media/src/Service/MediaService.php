@@ -17,6 +17,7 @@ use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\file\Entity\File;
 use Drupal\media\Entity\Media;
+use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\LatestRevision;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
@@ -190,17 +191,20 @@ class MediaService {
 
     try {
       $label = $mediaType->label();
+      // What Drupal deletes with the type beyond its own fields and
+      // displays. Asked before the delete.
+      $dependents = ConfigDependents::of($mediaType);
       $mediaType->delete();
 
-      $this->auditLogger->logSuccess('delete_media_type', 'media_type', $id, ['label' => $label]);
+      $this->auditLogger->logSuccess('delete_media_type', 'media_type', $id, ['label' => $label] + ConfigDependents::names($dependents));
 
       return [
         'success' => TRUE,
         'data' => [
           'id' => $id,
           'label' => $label,
-          'message' => "Media type '$label' deleted successfully.",
-        ],
+          'message' => "Media type '$label' deleted successfully." . ConfigDependents::after($dependents),
+        ] + ConfigDependents::names($dependents),
       ];
     }
     catch (\Exception $e) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_views\Service;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\views\ViewsData;
@@ -513,18 +514,22 @@ class ViewsService {
 
     try {
       $label = $view->label();
+      // What Drupal deletes with the view: the blocks of it that are
+      // placed, and whatever else depends on it. Drupal's own delete form
+      // lists that. Asked before the delete.
+      $dependents = ConfigDependents::of($view);
       $view->delete();
 
       $this->auditLogger->logSuccess('delete_view', 'view', $id, [
         'label' => $label,
-      ]);
+      ] + ConfigDependents::names($dependents));
 
       return [
         'success' => TRUE,
         'data' => [
           'id' => $id,
-          'message' => "View '$label' ($id) deleted successfully.",
-        ],
+          'message' => "View '$label' ($id) deleted successfully." . ConfigDependents::after($dependents),
+        ] + ConfigDependents::names($dependents),
       ];
     }
     catch (\Exception $e) {

@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AuditLogger;
@@ -238,18 +239,22 @@ class ParagraphsService {
 
     try {
       $label = $paragraphType->label();
+      // What Drupal deletes or changes with the type beyond its own fields
+      // and displays: a field that takes paragraphs of this type is
+      // changed to go on without it. Asked before the delete.
+      $dependents = ConfigDependents::of($paragraphType);
       $paragraphType->delete();
 
       $this->auditLogger->logSuccess('delete_paragraph_type', 'paragraphs_type', $id, [
         'label' => $label,
-      ]);
+      ] + ConfigDependents::names($dependents));
 
       return [
         'success' => TRUE,
         'data' => [
           'id' => $id,
-          'message' => "Paragraph type '$label' ($id) deleted successfully.",
-        ],
+          'message' => "Paragraph type '$label' ($id) deleted successfully." . ConfigDependents::after($dependents),
+        ] + ConfigDependents::names($dependents),
       ];
     }
     catch (\Exception $e) {

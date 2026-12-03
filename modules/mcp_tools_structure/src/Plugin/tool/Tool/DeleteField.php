@@ -8,6 +8,9 @@ use Drupal\mcp_tools_structure\Service\FieldService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Config\Entity\ConfigEntityInterface;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
+use Drupal\mcp_tools\Tool\AsksWhatGoesWithConfigTrait;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
@@ -49,6 +52,16 @@ use Drupal\tool\TypedData\InputDefinition;
       label: new TranslatableMarkup('Deleted Field Name'),
       description: new TranslatableMarkup('Machine name of the deleted field.'),
     ),
+    'also_deleted' => new OutputDefinition(
+      data_type: 'list',
+      label: new TranslatableMarkup('Also deleted'),
+      description: new TranslatableMarkup('Names of other config Drupal deleted because it depended on what was deleted, such as a placed block of a view or a view that lists a content type. Empty where nothing else went.'),
+    ),
+    'changed' => new OutputDefinition(
+      data_type: 'list',
+      label: new TranslatableMarkup('Changed'),
+      description: new TranslatableMarkup('Names of config Drupal changed so that it goes on without what was deleted. Empty where nothing changed.'),
+    ),
     'message' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Result Message'),
@@ -56,7 +69,17 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class DeleteField extends McpToolsToolBase {
+class DeleteField extends McpToolsToolBase implements AsksFirstInterface {
+
+  use AsksWhatGoesWithConfigTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function configToDelete(array $arguments): ?ConfigEntityInterface {
+    $parts = [$arguments['entity_type'] ?? 'node', $arguments['bundle'] ?? '', $arguments['field_name'] ?? ''];
+    return in_array('', $parts, TRUE) ? NULL : self::configEntity('field_config', implode('.', array_map('strval', $parts)));
+  }
 
   protected const MCP_CATEGORY = 'structure';
 

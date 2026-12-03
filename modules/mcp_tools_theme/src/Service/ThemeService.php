@@ -10,6 +10,7 @@ use Drupal\Core\Extension\ThemeExtensionList;
 use Drupal\Core\Extension\ThemeHandlerInterface;
 use Drupal\Core\Extension\ThemeInstallerInterface;
 use Drupal\Core\Theme\ThemeManagerInterface;
+use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 
@@ -491,17 +492,26 @@ class ThemeService {
 
     try {
       $themeLabel = $installedThemes[$theme]->info['name'] ?? $theme;
+      // What Drupal deletes with the theme: the blocks placed in it, the
+      // layout a person made for it. Asked before the uninstall.
+      $dependents = ConfigDependents::ofExtension('theme', $theme);
+      $also = ConfigDependents::names($dependents);
       $this->themeInstaller->uninstall([$theme]);
 
-      $this->auditLogger->logSuccess('disable_theme', 'theme', $theme, []);
+      $this->auditLogger->logSuccess('disable_theme', 'theme', $theme, [
+        'also_deleted' => $also['also_deleted'],
+        'config_changed' => $also['changed'],
+      ]);
 
       return [
         'success' => TRUE,
         'data' => [
           'theme' => $theme,
           'label' => $themeLabel,
-          'message' => "Theme '$themeLabel' ($theme) uninstalled successfully.",
+          'message' => "Theme '$themeLabel' ($theme) uninstalled successfully." . ConfigDependents::after($dependents),
           'changed' => TRUE,
+          'also_deleted' => $also['also_deleted'],
+          'config_changed' => $also['changed'],
         ],
       ];
     }

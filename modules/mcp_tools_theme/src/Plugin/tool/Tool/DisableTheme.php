@@ -8,6 +8,8 @@ use Drupal\mcp_tools_theme\Service\ThemeService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mcp_tools\Service\ConfigDependents;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
@@ -41,6 +43,16 @@ use Drupal\tool\TypedData\InputDefinition;
       label: new TranslatableMarkup('Theme Label'),
       description: new TranslatableMarkup('Human-readable name of the disabled theme.'),
     ),
+    'also_deleted' => new OutputDefinition(
+      data_type: 'list',
+      label: new TranslatableMarkup('Also deleted'),
+      description: new TranslatableMarkup('Names of the config Drupal deleted because it depended on the theme: the blocks placed in it. Empty where nothing went.'),
+    ),
+    'config_changed' => new OutputDefinition(
+      data_type: 'list',
+      label: new TranslatableMarkup('Config changed'),
+      description: new TranslatableMarkup('Names of config Drupal changed so that it goes on without the theme. Empty where nothing changed.'),
+    ),
     'message' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Result Message'),
@@ -53,7 +65,31 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class DisableTheme extends McpToolsToolBase {
+class DisableTheme extends McpToolsToolBase implements AsksFirstInterface {
+
+  /**
+   * Why this call needs a yes from a person, if it does.
+   *
+   * @param array<string, mixed> $arguments
+   *   The arguments of the call.
+   *
+   * @return string|null
+   *   What goes with the theme, or NULL where nothing does.
+   */
+  public function reasonToAsk(array $arguments): ?string {
+    $theme = $arguments['theme'] ?? NULL;
+    if (!is_string($theme) || $theme === '' || !\Drupal::service('theme_handler')->themeExists($theme)) {
+      return NULL;
+    }
+    // The default and the admin theme are not uninstalled: the call says
+    // so itself, and nobody is asked about what will not happen.
+    $system = \Drupal::config('system.theme');
+    if (in_array($theme, [$system->get('default'), $system->get('admin')], TRUE)) {
+      return NULL;
+    }
+    $words = ConfigDependents::words(ConfigDependents::ofExtension('theme', $theme), FALSE);
+    return $words === '' ? NULL : "This uninstalls the theme '$theme'. $words";
+  }
 
   protected const MCP_CATEGORY = 'theme';
 

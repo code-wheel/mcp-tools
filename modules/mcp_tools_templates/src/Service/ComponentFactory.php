@@ -158,6 +158,8 @@ class ComponentFactory {
         }
 
         // Create content type.
+        // One that is there and is not to be skipped fails at the save, as
+        // it always did: its fields are not added to and called created.
         $nodeType = $nodeTypeStorage->create([
           'type' => $typeId,
           'name' => $config['label'],
@@ -166,8 +168,24 @@ class ComponentFactory {
         $nodeType->save();
 
         // Create fields.
-        if (!empty($config['fields'])) {
-          $this->createFields('node', $typeId, $config['fields']);
+        try {
+          if (!empty($config['fields'])) {
+            $this->createFields('node', $typeId, $config['fields']);
+          }
+        }
+        catch (\Throwable $e) {
+          // A type made here that did not get all its fields is taken back:
+          // it stayed half made, and a second apply skipped it as there, so
+          // the fields that were missing never came.
+          try {
+            $nodeType->delete();
+            $kept = ' The type was not kept: apply again once this is put right.';
+          }
+          catch (\Throwable) {
+            $kept = ' The type is there without all its fields.';
+          }
+          $errors[] = ['type' => 'content_type', 'id' => $typeId, 'error' => $e->getMessage() . $kept];
+          continue;
         }
 
         $created[] = ['type' => 'content_type', 'id' => $typeId, 'label' => $config['label']];

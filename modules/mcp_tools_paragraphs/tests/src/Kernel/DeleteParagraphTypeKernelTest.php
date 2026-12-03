@@ -85,4 +85,31 @@ final class DeleteParagraphTypeKernelTest extends KernelTestBase {
     $this->assertNull(ParagraphsType::load('unused'));
   }
 
+  /**
+   * A field that takes paragraphs of the type is changed, and it says so.
+   *
+   * Drupal takes the type out of the field's allowed types when the type
+   * is deleted. The answer said "deleted successfully" and no more.
+   */
+  public function testAFieldThatTakesTheTypeIsNamed(): void {
+    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_parts', 'entity_type' => 'node', 'type' => 'entity_reference_revisions', 'settings' => ['target_type' => 'paragraph']])->save();
+    \Drupal\field\Entity\FieldConfig::create([
+      'field_name' => 'field_parts',
+      'entity_type' => 'node',
+      'bundle' => 'page',
+      'label' => 'Parts',
+      'settings' => ['handler' => 'default:paragraph', 'handler_settings' => ['target_bundles' => ['unused' => 'unused', 'text' => 'text']]],
+    ])->save();
+
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_paragraphs_delete_type');
+    $this->assertStringContainsString('field.field.node.page.field_parts', (string) $tool->reasonToAsk(['id' => 'unused']), 'The question before the delete does not name the field that takes the type.');
+
+    $result = $this->container->get('mcp_tools_paragraphs.paragraphs')->deleteParagraphType('unused');
+    $this->assertTrue($result['success'], json_encode($result));
+    $this->assertContains('field.field.node.page.field_parts', array_merge($result['data']['changed'], $result['data']['also_deleted']), 'The field that took the type was changed with it, and the answer does not say so: ' . json_encode($result));
+    $field = \Drupal\field\Entity\FieldConfig::loadByName('node', 'page', 'field_parts');
+    $this->assertNotNull($field);
+    $this->assertArrayNotHasKey('unused', $field->getSetting('handler_settings')['target_bundles'] ?? []);
+  }
+
 }

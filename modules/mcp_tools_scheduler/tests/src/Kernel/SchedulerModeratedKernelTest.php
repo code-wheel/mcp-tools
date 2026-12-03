@@ -115,4 +115,71 @@ final class SchedulerModeratedKernelTest extends KernelTestBase {
     $this->assertGreaterThan(time(), (int) $storage->load($node->id())->get('publish_on')->value);
   }
 
+  /**
+   * A page that is live goes off the site when its publication is scheduled.
+   *
+   * Scheduler unpublishes content that has a date to be published on, at
+   * the save. The tool said "scheduled for publication" of a live page,
+   * and the page was gone from the site with no word.
+   */
+  public function testALivePageGoesOffAndItSaysSo(): void {
+    $this->withScheduler();
+    $node = Node::create(['type' => 'page', 'title' => 'Live page', 'status' => 1]);
+    $node->save();
+    $draft = Node::create(['type' => 'page', 'title' => 'Not out yet', 'status' => 0]);
+    $draft->save();
+    $when = time() + 86400;
+
+    // The person who is asked sees it first; for a page that is not out
+    // there is nothing to ask.
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_scheduler_publish');
+    $reason = (string) $tool->reasonToAsk(['entity_type' => 'node', 'entity_id' => (int) $node->id(), 'timestamp' => $when]);
+    $this->assertStringContainsString('Live page', $reason, 'Nobody is asked before a live page is taken off the site.');
+    $this->assertNull($tool->reasonToAsk(['entity_type' => 'node', 'entity_id' => (int) $draft->id(), 'timestamp' => $when]));
+    // A call that is refused anyway says why itself: a date in the past.
+    $this->assertNull($tool->reasonToAsk(['entity_type' => 'node', 'entity_id' => (int) $node->id(), 'timestamp' => time() - 60]));
+
+    $result = $this->container->get('mcp_tools_scheduler.scheduler')->schedulePublish('node', (int) $node->id(), $when);
+    $this->assertTrue($result['success'], json_encode($result));
+    $storage = $this->container->get('entity_type.manager')->getStorage('node');
+    $storage->resetCache();
+    $this->assertFalse($storage->load($node->id())->isPublished(), 'Scheduler no longer unpublishes a page that gets a date: this test no longer shows what it is for.');
+    $this->assertTrue($result['data']['unpublished_now'] ?? NULL, 'The live page went off the site, and the answer does not say so: ' . json_encode($result));
+    $this->assertStringContainsString('unpublished now', $result['data']['message']);
+
+    $result = $this->container->get('mcp_tools_scheduler.scheduler')->schedulePublish('node', (int) $draft->id(), $when);
+    $this->assertFalse($result['data']['unpublished_now']);
+  }
+
+  /**
+   * A date to unpublish on that is not after the date to publish on: no.
+   *
+   * Scheduler's own form refuses it. The tool saved it.
+   */
+  public function testUnpublishBeforePublishIsRefused(): void {
+    $this->withScheduler();
+    $node = Node::create(['type' => 'page', 'title' => 'Page', 'status' => 0, 'publish_on' => time() + 7 * 86400]);
+    $node->save();
+    $service = $this->container->get('mcp_tools_scheduler.scheduler');
+    $result = $service->scheduleUnpublish('node', (int) $node->id(), time() + 86400);
+    $this->assertFalse($result['success'], 'A page is to be unpublished before it is published: ' . json_encode($result));
+    $storage = $this->container->get('entity_type.manager')->getStorage('node');
+    $storage->resetCache();
+    $this->assertEmpty($storage->load($node->id())->get('unpublish_on')->value);
+
+    // The other way round too: published after it is unpublished.
+    $node = Node::create(['type' => 'page', 'title' => 'Other', 'status' => 1, 'unpublish_on' => time() + 86400]);
+    $node->save();
+    $result = $service->schedulePublish('node', (int) $node->id(), time() + 7 * 86400);
+    $this->assertFalse($result['success'], 'A page is to be published after it is unpublished: ' . json_encode($result));
+    $storage->resetCache();
+    $this->assertTrue($storage->load($node->id())->isPublished());
+
+    // After it: yes.
+    $third = Node::create(['type' => 'page', 'title' => 'Third', 'status' => 0, 'publish_on' => time() + 86400]);
+    $third->save();
+    $result = $service->scheduleUnpublish('node', (int) $third->id(), time() + 7 * 86400);
+    $this->assertTrue($result['success'], json_encode($result));
+  }
+
 }

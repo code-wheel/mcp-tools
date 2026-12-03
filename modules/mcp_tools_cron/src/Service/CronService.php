@@ -154,11 +154,12 @@ class CronService {
     $requeued = 0;
     $suspended = NULL;
     $errors = [];
+    $putBack = [];
     $startTime = microtime(TRUE);
     // Workers run as cron runs them: as the anonymous user.
     $this->accountSwitcher?->switchTo(new AnonymousUserSession());
     try {
-      while ($processed + $failed < $limit && microtime(TRUE) < $end && ($item = $queue->claimItem(max(1, $seconds)))) {
+      while ($processed + $failed + $requeued < $limit && microtime(TRUE) < $end && ($item = $queue->claimItem(max(1, $seconds)))) {
         // As core's cron handles a queue: requeue, delay and suspend are the
         // worker's own answers, not failures.
         try {
@@ -173,7 +174,7 @@ class CronService {
           $requeued++;
         }
         catch (RequeueException) {
-          $queue->releaseItem($item);
+          $putBack[] = $item;
           $requeued++;
         }
         catch (SuspendQueueException $e) {
@@ -183,7 +184,7 @@ class CronService {
         }
         catch (\Throwable $e) {
           // An \Error too: it left the item claimed for its lease before.
-          $queue->releaseItem($item);
+          $putBack[] = $item;
           $failed++;
           $errors[] = $e->getMessage();
           if ($failed >= 10) {
@@ -193,6 +194,17 @@ class CronService {
       }
     }
     finally {
+      // Put back when the run is over, not at once: the queue gives a
+      // released item out again as the next one, so one item that fails
+      // was tried ten times and held up every item behind it.
+      foreach ($putBack as $item) {
+        try {
+          $queue->releaseItem($item);
+        }
+        catch (\Throwable) {
+          // It stays claimed for its lease, as after Drupal's cron.
+        }
+      }
       $this->accountSwitcher?->switchBack();
     }
 

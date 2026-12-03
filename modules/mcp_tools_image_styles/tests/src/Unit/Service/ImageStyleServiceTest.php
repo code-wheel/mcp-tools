@@ -45,35 +45,29 @@ final class ImageStyleServiceTest extends UnitTestCase {
     $styleStorage = $this->createMock(EntityStorageInterface::class);
     $styleStorage->method('load')->with('test')->willReturn($style);
 
-    $fieldConfig = new class() {
-      public function id(): string { return 'node.article.field_image'; }
-      public function getSettings(): array { return ['preview_image_style' => 'test']; }
-    };
-    $fieldConfigStorage = $this->createStub(EntityStorageInterface::class);
-    $fieldConfigStorage->method('loadMultiple')->willReturn([$fieldConfig]);
-
-    $display = new class() {
-      public function id(): string { return 'node.article.default'; }
-      public function getComponents(): array {
-        return ['field_image' => ['settings' => ['image_style' => 'test']]];
-      }
-    };
-    $displayStorage = $this->createStub(EntityStorageInterface::class);
-    $displayStorage->method('loadMultiple')->willReturn([$display]);
+    // What depends on the style is asked of Drupal's config manager, as
+    // Drupal's own delete form asks, as a dry run: a display that shows the style is
+    // changed to go on without it.
+    $style->method('getConfigDependencyName')->willReturn('image.style.test');
+    $display = $this->createStub(\Drupal\Core\Config\Entity\ConfigEntityInterface::class);
+    $display->method('getConfigDependencyName')->willReturn('core.entity_view_display.node.article.default');
+    $display->method('label')->willReturn('Article, default');
+    $configManager = $this->createMock(\Drupal\Core\Config\ConfigManagerInterface::class);
+    $configManager->method('getConfigEntitiesToChangeOnDependencyRemoval')
+      ->with('config', ['image.style.test'], TRUE)
+      ->willReturn(['update' => [$display], 'delete' => [], 'unchanged' => []]);
 
     $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->willReturnMap([
       ['image_style', $styleStorage],
-      ['field_config', $fieldConfigStorage],
-      ['entity_view_display', $displayStorage],
     ]);
 
-    $service = new ImageStyleService($entityTypeManager, $this->createStub(ImageEffectManager::class));
+    $service = new ImageStyleService($entityTypeManager, $this->createStub(ImageEffectManager::class), $configManager);
 
     $result = $service->deleteImageStyle('test', FALSE);
     $this->assertFalse($result['success']);
     $this->assertSame('ENTITY_IN_USE', $result['code']);
-    $this->assertNotEmpty($result['usage']);
+    $this->assertSame(['core.entity_view_display.node.article.default'], $result['usage']);
 
     $style->expects($this->once())->method('delete');
     $forced = $service->deleteImageStyle('test', TRUE);

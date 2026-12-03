@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_sitemap\Service;
 
+use Drupal\Component\Utility\UrlHelper;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Lock\LockBackendInterface;
@@ -236,6 +237,38 @@ class SitemapService {
             . '. Not: ' . implode(', ', array_merge($unknown, array_map(fn($k) => "global.$k", $unknownGlobal))) . '. Nothing was changed.',
         ];
       }
+
+      // Each value is of the kind Simple Sitemap reads, as its own form
+      // holds: all of them before any is saved.
+      $global = (array) ($settings['global'] ?? []);
+      $wrong = [];
+      foreach ($global as $key => $value) {
+        if (in_array($key, ['cron_generate', 'remove_duplicates', 'skip_untranslated', 'xsl'], TRUE)) {
+          if (!is_bool($value)) {
+            $wrong[] = "global.$key takes true or false";
+          }
+        }
+        elseif ($key === 'base_url') {
+          $value = is_string($value) ? rtrim(trim($value), '/') : $value;
+          if (!is_string($value) || ($value !== '' && (!UrlHelper::isValid($value, TRUE) || !preg_match('#^https?://#i', $value)))) {
+            $wrong[] = 'global.base_url takes an address that starts with http:// or https://, or an empty text for the site\'s own';
+          }
+          else {
+            $global[$key] = $value;
+          }
+        }
+        elseif (!is_int($value) || $value < ($key === 'max_links' ? 1 : 0)) {
+          $wrong[] = "global.$key takes a whole number, " . ($key === 'max_links' ? '1 or more' : '0 or more');
+        }
+      }
+      if ($wrong !== []) {
+        return [
+          'success' => FALSE,
+          'error' => implode('; ', $wrong) . '. Nothing was changed.',
+          'code' => 'VALIDATION_ERROR',
+        ];
+      }
+      $settings['global'] = $global;
 
       // Update global settings if provided.
       if (!empty($settings['global'])) {

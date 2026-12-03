@@ -4,6 +4,74 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta41] - 2026-12-02
+
+### Fixed
+
+- **A role a site template makes has its permissions.** The roles were
+  made before the content types, so a permission of a type the template
+  itself makes ("create article content") was not there yet: the blog
+  template's Author role came without its content permissions, and the
+  note said a module was missing. Roles are made after the types now.
+- **The documentation template makes its table of contents.** Its view
+  asked for a "tree" style, which Views does not have, so the view was
+  never made and every apply of the template ended in part.
+- **A tool that deletes config says what other config goes with it.**
+  Config that depends on what is deleted is deleted too, or changed, and
+  Drupal's own delete forms list it before a person says yes. The tools
+  said "deleted successfully": a view's placed block went with the view,
+  a menu's block with the menu, and a view that lists a content type was
+  deleted with the content type. Now the answer of `mcp_delete_view`,
+  `mcp_menus_delete_menu`, `mcp_structure_delete_content_type`,
+  `mcp_structure_delete_field`, `mcp_structure_delete_role`,
+  `mcp_delete_media_type`, `mcp_image_styles_delete`,
+  `mcp_paragraphs_delete_type` and `mcp_delete_webform` has
+  `also_deleted` and `changed`, and the question before the delete names
+  both. A type's
+  own fields and displays are not listed: they are what deleting it means.
+  A view of a field is named too where the field is the last of its
+  storage: the view goes with the storage.
+- **Two tools ask a person first where they did not.** `mcp_theme_disable`
+  where the theme has placed blocks, and `mcp_scheduler_publish` for a
+  page that is live. With `confirm_destructive_tools` on, a client that
+  cannot ask is refused for these calls.
+- **`mcp_sitemap_update_settings` refuses a value of the wrong kind.**
+  The global settings went into Simple Sitemap's config as they came: a
+  word where a number is read, any text as the address every link of the
+  sitemap starts with. They are held as Simple Sitemap's own form holds
+  them, all before any is saved.
+- **A clone is unpublished in every language.** `mcp_entity_clone_clone`
+  and the clone with references made the clone unpublished in the page's
+  first language only: the clone of a page with a translation was live
+  in the other language, under the same title.
+- **`mcp_scheduler_publish` says when it takes a live page off the
+  site.** Scheduler unpublishes content that gets a date to be published
+  on. The tool said "scheduled for publication" of a published page, and
+  the page was gone until its date. The answer has `unpublished_now` and
+  says so, and a person is asked first. A date to unpublish on that is
+  not after the date to publish on is refused, as Scheduler's own form
+  refuses it.
+- **`mcp_cron_run_queue`: one item that fails no longer holds up the
+  queue.** A failed item was put back at once and given out again as the
+  next item: the run tried it ten times, did none of the items behind
+  it, and said that every item failed. It is put back when the run is
+  over. An item the worker asks to requeue counts toward the limit, so
+  it is not tried again and again until the time is up.
+- **`mcp_theme_disable` says which blocks go with the theme.** The blocks
+  placed in a theme are deleted when it is uninstalled. The answer has
+  `also_deleted` and `config_changed`, and the question before the
+  uninstall names them.
+- **`mcp_image_styles_delete` asks Drupal what uses the style.** It looked
+  in the displays itself, so a responsive image style made of the style
+  was deleted with it with no word, and it failed on a site without the
+  Field module. Without `force` a style that config depends on is refused,
+  with the names.
+- **A content type that could not get all its fields is not kept.** A
+  field type the site lacks stopped the type's fields; the type stayed
+  half made, and a second apply skipped it as there, so the missing fields
+  never came. A type made in the call is taken back now, and a second
+  apply makes it whole.
+
 ## [1.0.0-beta40] - 2026-12-02
 
 ### Changed

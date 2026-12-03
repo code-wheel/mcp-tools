@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\Core\Field\FormatterPluginManager;
 use Drupal\Core\Field\WidgetPluginManager;
+use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\SummaryType;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
@@ -657,18 +658,22 @@ class FieldService {
 
     try {
       $label = $field->label();
+      // What Drupal deletes or changes with the field beyond its place in
+      // the displays: a view that shows or filters by it. Asked before the
+      // delete.
+      $dependents = ConfigDependents::of($field);
       $field->delete();
 
       $this->auditLogger->logSuccess('delete_field', 'field_config', $fieldConfigId, [
         'label' => $label,
-      ]);
+      ] + ConfigDependents::names($dependents));
 
       return [
         'success' => TRUE,
         'data' => [
           'field_name' => $fieldName,
-          'message' => "Field '$label' ($fieldName) deleted from $entityType.$bundle.",
-        ],
+          'message' => "Field '$label' ($fieldName) deleted from $entityType.$bundle." . ConfigDependents::after($dependents),
+        ] + ConfigDependents::names($dependents),
       ];
     }
     catch (\Exception $e) {

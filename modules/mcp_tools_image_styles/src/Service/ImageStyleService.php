@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_image_styles\Service;
 
+use Drupal\Core\Config\ConfigManagerInterface;
+use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\image\ImageEffectManager;
 use Drupal\image\ImageStyleInterface;
@@ -16,6 +18,7 @@ class ImageStyleService {
   public function __construct(
     protected EntityTypeManagerInterface $entityTypeManager,
     protected ImageEffectManager $imageEffectManager,
+    protected ?ConfigManagerInterface $configManager = NULL,
   ) {}
 
   /**
@@ -161,11 +164,16 @@ class ImageStyleService {
     }
 
     // Check for usage in fields.
-    $usage = $this->checkImageStyleUsage($styleId);
-    if (!empty($usage) && !$force) {
+    // What Drupal deletes or changes with the style, asked the way its own
+    // delete form asks. The tool looked in the displays itself (and for the
+    // widget's preview style in the wrong place), so a responsive image
+    // style made of this one was deleted with it, with no word.
+    $dependents = ConfigDependents::of($style, $this->configManager);
+    $usage = array_column(array_merge($dependents['delete'], $dependents['update']), 'name');
+    if ($usage !== [] && !$force) {
       return [
         'success' => FALSE,
-        'error' => "Image style '$styleId' is used in " . count($usage) . " field(s). Use force=true to delete anyway.",
+        'error' => "Image style '$styleId' is in use. " . ConfigDependents::words($dependents, FALSE) . ' Use force=true to delete anyway.',
         'code' => 'ENTITY_IN_USE',
         'usage' => $usage,
       ];
@@ -176,7 +184,9 @@ class ImageStyleService {
 
     return [
       'success' => TRUE,
-      'message' => "Image style '$label' deleted successfully.",
+      'message' => trim("Image style '$label' deleted successfully. " . ConfigDependents::words($dependents, TRUE)),
+      'also_deleted' => array_column($dependents['delete'], 'name'),
+      'changed' => array_column($dependents['update'], 'name'),
     ];
   }
 
@@ -317,46 +327,6 @@ class ImageStyleService {
       'total' => count($effects),
       'effects' => $effects,
     ];
-  }
-
-  /**
-   * Check if an image style is used in any field configurations.
-   *
-   * @param string $styleId
-   *   The image style ID.
-   *
-   * @return array
-   *   List of fields using this style.
-   */
-  protected function checkImageStyleUsage(string $styleId): array {
-    $usage = [];
-
-    // Check field formatters and widgets.
-    $fieldConfigStorage = $this->entityTypeManager->getStorage('field_config');
-    $fieldConfigs = $fieldConfigStorage->loadMultiple();
-
-    foreach ($fieldConfigs as $fieldConfig) {
-      $settings = $fieldConfig->getSettings();
-      // Check for image_style in settings.
-      if (!empty($settings['preview_image_style']) && $settings['preview_image_style'] === $styleId) {
-        $usage[] = $fieldConfig->id();
-      }
-    }
-
-    // Check entity view displays.
-    $viewDisplayStorage = $this->entityTypeManager->getStorage('entity_view_display');
-    $viewDisplays = $viewDisplayStorage->loadMultiple();
-
-    foreach ($viewDisplays as $display) {
-      $components = $display->getComponents();
-      foreach ($components as $fieldName => $component) {
-        if (isset($component['settings']['image_style']) && $component['settings']['image_style'] === $styleId) {
-          $usage[] = $display->id() . ':' . $fieldName;
-        }
-      }
-    }
-
-    return array_unique($usage);
   }
 
 }

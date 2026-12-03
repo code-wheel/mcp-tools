@@ -8,7 +8,9 @@ use Drupal\mcp_tools_scheduler\Service\SchedulerService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
+use Drupal\node\NodeInterface;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
@@ -63,6 +65,11 @@ use Drupal\tool\TypedData\InputDefinition;
       label: new TranslatableMarkup('Unix Timestamp'),
       description: new TranslatableMarkup('Unix timestamp of scheduled publication.'),
     ),
+    'unpublished_now' => new OutputDefinition(
+      data_type: 'boolean',
+      label: new TranslatableMarkup('Unpublished now'),
+      description: new TranslatableMarkup('TRUE where the content was published and went off the site with this call: Scheduler unpublishes content that has a date to be published on.'),
+    ),
     'message' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Result Message'),
@@ -70,7 +77,36 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class SchedulePublish extends McpToolsToolBase {
+class SchedulePublish extends McpToolsToolBase implements AsksFirstInterface {
+
+  /**
+   * Why this call needs a yes from a person, if it does.
+   *
+   * Scheduler unpublishes content that gets a date to be published on: a
+   * page that is live goes off the site at once.
+   *
+   * @param array<string, mixed> $arguments
+   *   The arguments of the call.
+   *
+   * @return string|null
+   *   What happens to a live page, or NULL for content that is not out.
+   */
+  public function reasonToAsk(array $arguments): ?string {
+    $id = $arguments['entity_id'] ?? NULL;
+    if (($arguments['entity_type'] ?? 'node') !== 'node' || !is_numeric($id)) {
+      return NULL;
+    }
+    try {
+      $node = \Drupal::entityTypeManager()->getStorage('node')->load((int) $id);
+    }
+    catch (\Throwable) {
+      return NULL;
+    }
+    if (!$node instanceof NodeInterface || !$node->access('update') || !$this->schedulerService->wouldUnpublishNow($node, (int) ($arguments['timestamp'] ?? 0))) {
+      return NULL;
+    }
+    return sprintf("'%s' (node %d) is published. Scheduler unpublishes content that has a date to be published on: this takes it off the site now, until that date.", $node->label(), $node->id());
+  }
 
   protected const MCP_CATEGORY = 'scheduler';
 

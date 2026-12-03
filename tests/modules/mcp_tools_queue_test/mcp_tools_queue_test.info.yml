@@ -1,0 +1,6 @@
+name: 'MCP Tools queue test'
+type: module
+description: 'A queue worker that fails for one item, for tests.'
+package: Testing
+core_version_requirement: ^11 || ^12
+hidden: true

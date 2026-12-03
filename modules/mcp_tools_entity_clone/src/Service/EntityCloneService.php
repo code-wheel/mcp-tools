@@ -9,6 +9,7 @@ use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\Entity\TranslatableInterface;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
@@ -108,9 +109,7 @@ class EntityCloneService {
       }
 
       // Set as unpublished if applicable.
-      if ($clone->hasField('status')) {
-        $clone->set('status', 0);
-      }
+      $this->unpublish($clone);
 
       $clone->save();
 
@@ -259,9 +258,7 @@ class EntityCloneService {
             $this->cloneChildParagraphs($refClone);
             // Unpublished, as the clone itself: a referenced page went live
             // a second time, under the same title.
-            if ($refClone->hasField('status')) {
-              $refClone->set('status', 0);
-            }
+            $this->unpublish($refClone);
           }
 
           $refClone->save();
@@ -322,9 +319,7 @@ class EntityCloneService {
       $this->cloneChildParagraphs($clone, $referenceFields);
 
       // Set as unpublished if applicable.
-      if ($clone->hasField('status')) {
-        $clone->set('status', 0);
-      }
+      $this->unpublish($clone);
 
       $clone->save();
 
@@ -527,6 +522,24 @@ class EntityCloneService {
 
           $entity->set($fieldName, $newParagraphs);
         }
+      }
+    }
+  }
+
+  /**
+   * Makes a clone unpublished, in every language it has.
+   *
+   * Set for the entity alone, the status is that of its first language:
+   * the clone of a page with a translation was live in the other one.
+   */
+  protected function unpublish(object $clone): void {
+    if (!$clone instanceof FieldableEntityInterface || !$clone->hasField('status')) {
+      return;
+    }
+    $clone->set('status', 0);
+    if ($clone instanceof TranslatableInterface) {
+      foreach (array_keys($clone->getTranslationLanguages(FALSE)) as $langcode) {
+        $clone->getTranslation($langcode)->set('status', 0);
       }
     }
   }
