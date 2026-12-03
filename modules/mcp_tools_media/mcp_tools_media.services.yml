@@ -10,5 +10,4 @@ services:
       - '@mcp_tools.client_bridge'
       - '@entity_display.repository'
       - '@current_user'
-      - '@entity_field.manager'
-      - '@?inline_block.usage'
+      - '@mcp_tools.where_used'

@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_media\Service;
 
-use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\RevisionableInterface;
-use Drupal\Core\Entity\FieldableEntityInterface;
-use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\RevisionLogInterface;
-use Drupal\Core\Entity\RevisionableStorageInterface;
 use Drupal\Core\Entity\TranslatableInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\media\MediaInterface;
@@ -20,12 +16,12 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\file\Entity\File;
-use Drupal\layout_builder\InlineBlockUsageInterface;
 use Drupal\media\Entity\Media;
 use Drupal\mcp_tools\Service\LatestRevision;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\WhereUsed;
 use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\MediaTypeBuilder;
 use Drupal\mcp_tools\Service\McpClientBridge;
@@ -75,8 +71,7 @@ class MediaService {
     protected ?McpClientBridge $clientBridge = NULL,
     protected ?EntityDisplayRepositoryInterface $displayRepository = NULL,
     protected ?AccountInterface $currentUser = NULL,
-    protected ?EntityFieldManagerInterface $entityFieldManager = NULL,
-    protected ?InlineBlockUsageInterface $inlineBlockUsage = NULL,
+    protected ?WhereUsed $whereUsed = NULL,
   ) {}
 
   /**
@@ -91,239 +86,18 @@ class MediaService {
   }
 
   /**
-   * How much content is looked at to say where an item is used.
-   *
-   * An item a whole site uses (a logo) must not load the whole site: each
-   * search stops here, and no more than this many pieces are loaded.
-   */
-  private const USAGE_CAP = 500;
-
-  /**
-   * What uses a media item: content that points at it or embeds it.
-   *
-   * Looked for in every field that points at media (core's reference
-   * field, Entity Reference Revisions, any type that names its target the
-   * same way), in formatted text (an embed names the item by its UUID) and
-   * in link fields. What is
-   * live is looked at, and revisions newer than what is live: a draft that
-   * waits goes live later with a hole in it. Older revisions are not.
-   *
-   * What is found inside a paragraph is reported as the content the
-   * paragraph is in, when that content still holds the paragraph. A block
-   * of a page's layout is reported as the page.
-   *
-   * Content this user may not see is counted and not listed (where the
-   * tools follow entity access): its id would say that it is there.
+   * What uses a media item: see WhereUsed::of().
    *
    * @param \Drupal\media\MediaInterface $media
    *   The media item.
    * @param int $limit
    *   How many to name.
    *
-   * @return array{count: int, capped: bool, hidden: int, items: list<array{entity_type: string, id: int|string, label: string, field: string, draft: bool}>}
-   *   count: how many pieces of content use it, "at least" when capped.
-   *   hidden: how many of them this user may not see. items: the first of
-   *   those the user may see; draft is TRUE where only a draft uses it.
+   * @return array{count: int, capped: bool, hidden: int, items: list<array<string, mixed>>}
+   *   What WhereUsed::of() gives; nothing where the service is not given.
    */
   public function usedBy(MediaInterface $media, int $limit = 20): array {
-    $nothing = ['count' => 0, 'capped' => FALSE, 'hidden' => 0, 'items' => []];
-    if ($this->entityFieldManager === NULL) {
-      return $nothing;
-    }
-    $capped = FALSE;
-    // What is live: "type:id" => [type, id, field]. And the newest revision
-    // that uses the item, for content it is not live in.
-    $live = [];
-    $newest = [];
-    foreach ($this->usageSearches($media) as [$entityTypeId, $field, $column, $value, $operator]) {
-      try {
-        $storage = $this->entityTypeManager->getStorage($entityTypeId);
-        $type = $this->entityTypeManager->getDefinition($entityTypeId);
-        $ids = $storage->getQuery()->accessCheck(FALSE)->condition($column, $value, $operator)->range(0, self::USAGE_CAP + 1)->execute();
-        $capped = $capped || count($ids) > self::USAGE_CAP;
-        foreach ($ids as $id) {
-          $live["$entityTypeId:$id"] ??= [$entityTypeId, $id, $field];
-        }
-        if ($type->isRevisionable()) {
-          $revisions = $storage->getQuery()->accessCheck(FALSE)->allRevisions()->condition($column, $value, $operator)
-            ->sort((string) $type->getKey('revision'), 'DESC')->range(0, self::USAGE_CAP + 1)->execute();
-          $capped = $capped || count($revisions) > self::USAGE_CAP;
-          foreach ($revisions as $revisionId => $id) {
-            if (!isset($newest[$entityTypeId][$id]) || $revisionId > $newest[$entityTypeId][$id][0]) {
-              $newest[$entityTypeId][$id] = [$revisionId, $field];
-            }
-          }
-        }
-      }
-      catch (\Throwable) {
-        // A field of an entity type that cannot be asked this way.
-        continue;
-      }
-    }
-
-    // A draft: a revision that uses the item and is newer than what is
-    // live, of content that does not use it live. Asked of each revision,
-    // not of the newest one only: with more than one language the newest
-    // revision may be another language's.
-    $hits = [];
-    foreach ($live as $key => [$entityTypeId, $id, $field]) {
-      $hits[$key] = [$entityTypeId, $id, $field, NULL];
-    }
-    foreach ($newest as $entityTypeId => $byId) {
-      $waiting = array_filter($byId, static fn($id): bool => !isset($live["$entityTypeId:$id"]), ARRAY_FILTER_USE_KEY);
-      if ($waiting === []) {
-        continue;
-      }
-      try {
-        $type = $this->entityTypeManager->getDefinition($entityTypeId);
-        $defaults = array_flip($this->entityTypeManager->getStorage($entityTypeId)->getQuery()->accessCheck(FALSE)
-          ->condition((string) $type->getKey('id'), array_keys($waiting), 'IN')->execute());
-      }
-      catch (\Throwable) {
-        continue;
-      }
-      foreach ($waiting as $id => [$revisionId, $field]) {
-        if (isset($defaults[$id]) && $revisionId > $defaults[$id]) {
-          $hits["$entityTypeId:$id"] = [$entityTypeId, $id, $field, $revisionId];
-        }
-      }
-    }
-
-    $items = [];
-    $hidden = [];
-    $loaded = 0;
-    foreach ($hits as [$entityTypeId, $id, $field, $draftRevision]) {
-      if (++$loaded > self::USAGE_CAP) {
-        $capped = TRUE;
-        break;
-      }
-      $storage = $this->entityTypeManager->getStorage($entityTypeId);
-      $entity = $draftRevision !== NULL && $storage instanceof RevisionableStorageInterface ? $storage->loadRevision($draftRevision) : $storage->load($id);
-      $draft = $draftRevision !== NULL;
-      $entity = $entity !== NULL ? $this->holder($entity, $draft) : NULL;
-      if ($entity === NULL) {
-        continue;
-      }
-      $key = $entity->getEntityTypeId() . ':' . $entity->id();
-      if (EntityAccess::denied($entity, 'view') !== NULL) {
-        $hidden[$key] = TRUE;
-        continue;
-      }
-      // Live through one field or paragraph is live, whatever a draft
-      // holds through another.
-      $items[$key] = [
-        'entity_type' => $entity->getEntityTypeId(),
-        'id' => $entity->id(),
-        'label' => (string) $entity->label(),
-        'field' => $items[$key]['field'] ?? $field,
-        'draft' => ($items[$key]['draft'] ?? TRUE) && $draft,
-      ];
-    }
-    $hidden = array_diff_key($hidden, $items);
-    return [
-      'count' => count($items) + count($hidden),
-      'capped' => $capped,
-      'hidden' => count($hidden),
-      'items' => array_slice(array_values($items), 0, $limit),
-    ];
-  }
-
-  /**
-   * The count as words: "12 pieces of content (3 of them you may not see)".
-   *
-   * @param array{count: int, capped: bool, hidden: int} $usage
-   *   What usedBy() found.
-   */
-  public static function usageWords(array $usage): string {
-    $words = ($usage['capped'] ? 'At least ' : '') . $usage['count'] . ($usage['count'] === 1 ? ' piece of content' : ' pieces of content');
-    return $usage['hidden'] > 0 ? "$words ({$usage['hidden']} of them you may not see)" : $words;
-  }
-
-  /**
-   * Where a use of a media item is looked for.
-   *
-   * @return list<array{0: string, 1: string, 2: string, 3: mixed, 4: string}>
-   *   Entity type, field, the column to ask, the value, the operator.
-   */
-  private function usageSearches(MediaInterface $media): array {
-    $searches = [];
-    try {
-      // Every field whose storage says it points at media, of whatever
-      // field type: core's reference field, Entity Reference Revisions,
-      // and any other that names its target the same way.
-      foreach ($this->entityFieldManager->getFieldMap() as $entityTypeId => $fields) {
-        $storages = $this->entityFieldManager->getFieldStorageDefinitions($entityTypeId);
-        foreach (array_keys($fields) as $field) {
-          if (isset($storages[$field]) && $storages[$field]->getSetting('target_type') === 'media') {
-            $searches[] = [$entityTypeId, $field, "$field.target_id", $media->id(), '='];
-          }
-        }
-      }
-      foreach (['text', 'text_long', 'text_with_summary'] as $type) {
-        foreach ($this->entityFieldManager->getFieldMapByFieldType($type) as $entityTypeId => $fields) {
-          foreach (array_keys($fields) as $field) {
-            $searches[] = [$entityTypeId, $field, "$field.value", $media->uuid(), 'CONTAINS'];
-            if ($type === 'text_with_summary') {
-              $searches[] = [$entityTypeId, $field, "$field.summary", $media->uuid(), 'CONTAINS'];
-            }
-          }
-        }
-      }
-      foreach ($this->entityFieldManager->getFieldMapByFieldType('link') as $entityTypeId => $fields) {
-        foreach (array_keys($fields) as $field) {
-          $searches[] = [$entityTypeId, $field, "$field.uri", 'entity:media/' . $media->id(), '='];
-        }
-      }
-    }
-    catch (\Throwable) {
-      // A field map that names something that is gone: what was found so
-      // far is searched.
-    }
-    return $searches;
-  }
-
-  /**
-   * The content a person knows a use by: the page a paragraph is in.
-   *
-   * A paragraph that its page no longer holds stays in the database when it
-   * is taken off the page. It is no use of the item: NULL then.
-   *
-   * @param \Drupal\Core\Entity\EntityInterface $entity
-   *   What uses the item.
-   * @param bool $draft
-   *   Set to TRUE where only a draft of the content holds it.
-   */
-  private function holder(EntityInterface $entity, bool &$draft): ?EntityInterface {
-    // A block of a page's layout (Layout Builder keeps it as a block of its
-    // own, and knows the page): the page. A block of the library is itself.
-    if ($entity->getEntityTypeId() === 'block_content' && $this->inlineBlockUsage !== NULL) {
-      $usage = $this->inlineBlockUsage->getUsage($entity->id());
-      $page = is_object($usage) && $this->entityTypeManager->hasDefinition((string) $usage->layout_entity_type)
-        ? $this->entityTypeManager->getStorage((string) $usage->layout_entity_type)->load($usage->layout_entity_id)
-        : NULL;
-      if ($page !== NULL) {
-        return $page;
-      }
-    }
-    for ($depth = 0; $depth < 10 && method_exists($entity, 'getParentEntity'); $depth++) {
-      $parent = $entity->getParentEntity();
-      $field = $entity->hasField('parent_field_name') ? (string) $entity->get('parent_field_name')->value : '';
-      if (!$parent instanceof FieldableEntityInterface || $field === '' || !$parent->hasField($field)) {
-        return NULL;
-      }
-      $holds = static fn(FieldableEntityInterface $host): bool => in_array((string) $entity->id(), array_map('strval', array_column($host->get($field)->getValue(), 'target_id')), TRUE);
-      if (!$holds($parent)) {
-        $storage = $this->entityTypeManager->getStorage($parent->getEntityTypeId());
-        $latest = $storage instanceof RevisionableStorageInterface ? $storage->loadRevision((int) $storage->getLatestRevisionId($parent->id())) : NULL;
-        if (!$latest instanceof FieldableEntityInterface || !$latest->hasField($field) || !$holds($latest)) {
-          return NULL;
-        }
-        $parent = $latest;
-        $draft = TRUE;
-      }
-      $entity = $parent;
-    }
-    return $entity;
+    return $this->whereUsed?->of($media, $limit) ?? ['count' => 0, 'capped' => FALSE, 'hidden' => 0, 'items' => []];
   }
 
   /**
@@ -635,13 +409,14 @@ class MediaService {
       $bundle = $media->bundle();
       // Asked before the delete: Drupal deletes an item that content uses
       // and says nothing, and the content then shows nothing in its place.
-      $usage = $this->usedBy($media);
+      $left = $this->whereUsed?->left($media) ?? WhereUsed::NOTHING;
       $media->delete();
 
       $this->auditLogger->logSuccess('delete_media', 'media', (string) $mid, [
         'name' => $name,
         'bundle' => $bundle,
-        'used_by_count' => $usage['count'],
+        'used_by_count' => $left['used_by_count'],
+        'goes_with_it' => $left['goes_with_it'],
       ]);
 
       return [
@@ -650,11 +425,12 @@ class MediaService {
           'mid' => $mid,
           'name' => $name,
           'bundle' => $bundle,
-          'used_by' => $usage['items'],
-          'used_by_count' => $usage['count'],
-          'message' => $usage['count'] === 0
+          'used_by' => $left['used_by'],
+          'used_by_count' => $left['used_by_count'],
+          'goes_with_it' => $left['goes_with_it'],
+          'message' => $left['sentence'] === ''
             ? "Media '$name' deleted successfully. No content used it."
-            : "Media '$name' deleted. " . self::usageWords($usage) . ' used it and now show nothing in its place: see used_by.',
+            : "Media '$name' deleted. " . $left['sentence'],
         ],
       ];
     }

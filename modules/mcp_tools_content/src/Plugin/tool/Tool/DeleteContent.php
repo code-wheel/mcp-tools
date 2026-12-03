@@ -9,6 +9,8 @@ use Drupal\mcp_tools_translate\Service\ContentTranslationAccess;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
@@ -70,6 +72,21 @@ use Drupal\tool\TypedData\InputDefinition;
       label: new TranslatableMarkup('Remaining languages'),
       description: new TranslatableMarkup('Language codes still present on the node after the call.'),
     ),
+    'used_by' => new OutputDefinition(
+      data_type: 'list',
+      label: new TranslatableMarkup('Used by'),
+      description: new TranslatableMarkup('The content that pointed at what was deleted and that you may see, up to 20: entity_type, id, label, field, and draft (true where only a draft that waits used it). It now shows nothing, or a link to nowhere, in its place.'),
+    ),
+    'used_by_count' => new OutputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Used by, count'),
+      description: new TranslatableMarkup('How many pieces of content used it, those you may not see included.'),
+    ),
+    'goes_with_it' => new OutputDefinition(
+      data_type: 'map',
+      label: new TranslatableMarkup('Went with it'),
+      description: new TranslatableMarkup('A count for each kind of thing Drupal deleted along the way: menu_links, path_aliases, comments, replies, child_terms, redirects. Only the kinds there were; empty where nothing went, and where the Trash module keeps the content.'),
+    ),
     'message' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Result Message'),
@@ -77,7 +94,21 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class DeleteContent extends McpToolsToolBase {
+class DeleteContent extends McpToolsToolBase implements AsksFirstInterface {
+
+  /**
+   * {@inheritdoc}
+   *
+   * What uses the page and what goes with it, for the person who is asked.
+   * Not for a delete of one language: the page stays.
+   */
+  public function reasonToAsk(array $arguments): ?string {
+    if (trim((string) ($arguments['language'] ?? '')) !== '') {
+      return NULL;
+    }
+    $node = \Drupal::entityTypeManager()->getStorage('node')->load((int) ($arguments['nid'] ?? 0));
+    return $node instanceof ContentEntityInterface ? \Drupal::service('mcp_tools.where_used')->question($node) : NULL;
+  }
 
   protected const MCP_CATEGORY = 'content';
 

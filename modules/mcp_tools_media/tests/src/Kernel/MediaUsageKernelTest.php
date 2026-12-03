@@ -265,8 +265,7 @@ final class MediaUsageKernelTest extends KernelTestBase {
       Node::create(['type' => 'page', 'title' => "Page $n", 'status' => 1, 'field_picture' => $other->id()])->save();
     }
     $service = $this->container->get('mcp_tools_media.media');
-    $cap = new \ReflectionClassConstant($service, 'USAGE_CAP');
-    $this->assertLessThanOrEqual(1000, $cap->getValue(), 'Nothing caps how much content is loaded to say where an item is used.');
+    $this->assertLessThanOrEqual(1000, \Drupal\mcp_tools\Service\WhereUsed::CAP, 'Nothing caps how much content is loaded to say where an item is used.');
     $usage = $service->usedBy($other, 5);
     $this->assertSame(30, $usage['count']);
     $this->assertFalse($usage['capped']);

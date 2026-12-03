@@ -1006,6 +1006,12 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
     }
 
     $message = strtr($confirmation['message'], ['@nid' => (string) ($arguments['nid'] ?? '?')]);
+    // What the tool itself has to say first: what uses the page, and what
+    // goes with it. The person saw the page's number and no more.
+    $reason = $this->reasonToAsk($pluginId, $arguments);
+    if ($reason !== NULL) {
+      $message = $reason . ' ' . $message;
+    }
     try {
       $result = $gateway->elicit($message, new ElicitationSchema(
         properties: [

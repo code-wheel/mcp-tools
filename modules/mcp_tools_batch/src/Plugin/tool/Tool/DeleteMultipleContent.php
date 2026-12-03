@@ -8,6 +8,8 @@ use Drupal\mcp_tools_batch\Service\BatchService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mcp_tools\Service\EntityAccess;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
@@ -60,7 +62,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'deleted' => new OutputDefinition(
       data_type: 'list',
       label: new TranslatableMarkup('Deleted Items'),
-      description: new TranslatableMarkup('Array of deleted items with nid and title.'),
+      description: new TranslatableMarkup('Array of deleted items with nid, title, type and used_by_count: how many reference fields of other content pointed at it (links in text are not looked for in a batch).'),
     ),
     'skipped' => new OutputDefinition(
       data_type: 'list',
@@ -79,7 +81,39 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class DeleteMultipleContent extends McpToolsToolBase {
+class DeleteMultipleContent extends McpToolsToolBase implements AsksFirstInterface {
+
+  /**
+   * {@inheritdoc}
+   *
+   * How many of the pages other content points at, for the person who is
+   * asked. Of the pages this user may delete only.
+   */
+  public function reasonToAsk(array $arguments): ?string {
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($arguments['ids'] ?? [])))));
+    if ($ids === [] || count($ids) > BatchService::BATCH_LIMIT) {
+      return NULL;
+    }
+    // The pages this call would delete: those that are there, that this
+    // user may delete, and without force only the unpublished ones.
+    $force = !empty($arguments['force']);
+    $mine = [];
+    foreach (\Drupal::entityTypeManager()->getStorage('node')->loadMultiple($ids) as $node) {
+      if (EntityAccess::denied($node, 'delete') === NULL && ($force || !$node->isPublished())) {
+        $mine[$node->id()] = (string) $node->label();
+      }
+    }
+    $counts = array_intersect_key(\Drupal::service('mcp_tools.where_used')->countsOf('node', array_keys($mine)), $mine);
+    if ($counts === []) {
+      return NULL;
+    }
+    arsort($counts);
+    $named = [];
+    foreach (array_slice($counts, 0, 5, TRUE) as $nid => $count) {
+      $named[] = sprintf("'%s' (node %s, %d times)", mb_substr((string) preg_replace('/\s+/u', ' ', $mine[$nid]), 0, 80), $nid, $count);
+    }
+    return sprintf('This deletes %d pages. Other content points at %d of these %d and would show nothing in their place: %s%s. Only reference fields were asked, not links in text.', count($mine), count($counts), count($mine), implode(', ', $named), count($counts) > 5 ? ', and ' . (count($counts) - 5) . ' more' : '');
+  }
 
   protected const MCP_CATEGORY = 'batch';
 

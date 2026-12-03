@@ -4,6 +4,51 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta40] - 2026-12-02
+
+### Changed
+
+- **The tools that delete content say what the delete leaves behind.**
+  Drupal deletes a page that other pages point at and says nothing: the
+  id stays in their fields, and they show nothing there, or a link to
+  nowhere. It also deletes things with the page that nobody named.
+  `mcp_delete_content`, `mcp_jsonapi_delete_entity` and `mcp_delete_media`
+  now answer with `used_by` and `used_by_count` (what pointed at it) and
+  `goes_with_it` (what Drupal deleted with it), and the question a person
+  is asked before the delete names both.
+- **What counts as pointing at it:** every field that names its type as
+  what it points at, a link field, a link in formatted text by the path
+  Drupal gives it (`/node/5`, also with a language in front) or by its
+  UUID, an embed, and the site's front page. A comment on another page
+  that links to it is found too. Not looked for: a link by a path alias
+  (an alias changes), a link with the site's address in front, and a
+  field of Dynamic Entity Reference.
+- **What goes with it** is what Drupal deletes, asked the way Drupal asks:
+  the menu links to it (also one by its alias), its path aliases, its
+  comments, a comment's replies, the terms a term leaves with no parent,
+  and the Redirect module's redirects to it. Where the Trash module keeps
+  the content, the delete is a move to the trash and nothing goes with it:
+  the answer then says nothing went.
+- **The rules of the media delete hold** (1.0.0-beta38): drafts count and
+  are marked, a paragraph or a block of a layout is its page, content the
+  user may not see is counted and not listed, and a user who may not
+  delete is told nothing. For the JSON:API delete that is its own rule:
+  writing on, a type it takes, and Drupal's yes to the delete. At most 500
+  rows of a field are asked and 200 pieces of content looked at, and the
+  count then says "at least". A title is cut to 80 characters.
+- **The question is limited:** 30 a minute and client
+  (`rate_limits.where_used.max_per_minute`). It is asked before the
+  delete's own limit is counted. Past the limit the question is the plain
+  one. The delete that follows a question does not search again.
+- **`mcp_batch_delete_content` gives a count for each page,**
+  `used_by_count`: how many reference fields of other content point at
+  it, from one count for all the pages. Links in text and drafts are not
+  looked for in a batch, and the answer always says so.
+- **What it costs,** measured on a test site with 10,000 pages of five
+  long text fields and three revisions each (SQLite): 222 ms for a page
+  nothing points at, 378 ms for one that 49 pages point at, and 1 ms for
+  the counts of a batch of 50.
+
 ## [1.0.0-beta39] - 2026-12-02
 
 ### Changed

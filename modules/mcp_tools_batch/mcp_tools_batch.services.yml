@@ -10,3 +10,4 @@ services:
       - '@datetime.time'
       - '@mcp_tools.client_bridge'
       - '@?content_moderation.moderation_information'
+      - '@mcp_tools.where_used'

@@ -9,7 +9,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\media\MediaInterface;
-use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
@@ -59,6 +58,11 @@ use Drupal\tool\TypedData\InputDefinition;
       label: new TranslatableMarkup('Used by, count'),
       description: new TranslatableMarkup('How many pieces of content used the item, those you may not see included. At least this many where the message says so.'),
     ),
+    'goes_with_it' => new OutputDefinition(
+      data_type: 'map',
+      label: new TranslatableMarkup('Went with it'),
+      description: new TranslatableMarkup('A count for each kind of thing Drupal deleted along the way: menu_links, path_aliases, comments, replies, child_terms, redirects. Only the kinds there were; empty where nothing went, and where the Trash module keeps the content.'),
+    ),
     'message' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Result Message'),
@@ -76,22 +80,7 @@ class DeleteMedia extends McpToolsToolBase implements AsksFirstInterface {
    */
   public function reasonToAsk(array $arguments): ?string {
     $media = \Drupal::entityTypeManager()->getStorage('media')->load((int) ($arguments['mid'] ?? 0));
-    // Made before the call is let in, so it tells nothing to a user the
-    // delete would refuse: not the item's name, not what uses it.
-    if (!$media instanceof MediaInterface || EntityAccess::denied($media, 'delete') !== NULL) {
-      return NULL;
-    }
-    $usage = $this->mediaService->usedBy($media, 5);
-    if ($usage['count'] === 0) {
-      return NULL;
-    }
-    $named = [];
-    foreach ($usage['items'] as $item) {
-      $named[] = sprintf("'%s' (%s %s%s)", $item['label'], $item['entity_type'], $item['id'], $item['draft'] ? ', a draft' : '');
-    }
-    $more = $usage['count'] - $usage['hidden'] - count($named);
-    $list = $named === [] ? '' : ': ' . implode(', ', $named) . ($more > 0 ? ", and $more more" : '');
-    return sprintf("This deletes the media item '%s'. %s use it and would show nothing in its place%s.", $media->label(), MediaService::usageWords($usage), $list);
+    return $media instanceof MediaInterface ? \Drupal::service('mcp_tools.where_used')->question($media) : NULL;
   }
 
   protected const MCP_CATEGORY = 'media';

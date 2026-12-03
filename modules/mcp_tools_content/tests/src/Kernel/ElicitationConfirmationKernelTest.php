@@ -164,6 +164,30 @@ class ElicitationConfirmationKernelTest extends KernelTestBase {
   }
 
   /**
+   * The question says what uses the page.
+   *
+   * The person who is asked saw the page's number and that all languages
+   * go. Not that other pages point at it.
+   */
+  public function testTheQuestionSaysWhatUsesThePage(): void {
+    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_related', 'entity_type' => 'node', 'type' => 'entity_reference', 'settings' => ['target_type' => 'node']])->save();
+    \Drupal\field\Entity\FieldConfig::create(['field_name' => 'field_related', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Related'])->save();
+    $node = Node::create(['type' => 'article', 'title' => 'Pointed at', 'langcode' => 'en']);
+    $node->save();
+    Node::create(['type' => 'article', 'title' => 'The page that points', 'langcode' => 'en', 'status' => 1, 'field_related' => $node->id()])->save();
+
+    $handler = $this->buildHandler();
+    $request = (new CallToolRequest('mcp_delete_content', ['nid' => (int) $node->id()]))->withId(1);
+    $fiber = new \Fiber(fn() => $handler->handle($request, $this->buildSession(TRUE)));
+    $suspended = $this->pumpToElicit($fiber);
+
+    $this->assertInstanceOf(ElicitRequest::class, $suspended);
+    $this->assertStringContainsString('The page that points', $suspended->message, 'The question before a delete does not say what uses the page.');
+    $this->assertStringContainsString('ALL of its language versions', $suspended->message);
+    $this->finish($fiber, new Response(1, ['action' => 'decline']));
+  }
+
+  /**
    * A declined elicitation cancels without deleting.
    */
   public function testDeclinedElicitationCancels(): void {

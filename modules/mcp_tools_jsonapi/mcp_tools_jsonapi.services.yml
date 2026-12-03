@@ -10,3 +10,4 @@ services:
       - '@mcp_tools.audit_logger'
       - '@current_user'
       - '@datetime.time'
+      - '@mcp_tools.where_used'

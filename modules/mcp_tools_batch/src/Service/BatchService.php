@@ -15,6 +15,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ActiveWorkspace;
 use Drupal\mcp_tools\Service\AdminRoles;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\WhereUsed;
 use Drupal\mcp_tools\Service\EntityReferences;
 use Drupal\mcp_tools\Service\FieldValue;
 use Drupal\mcp_tools\Service\LatestRevision;
@@ -49,6 +50,7 @@ class BatchService {
     protected TimeInterface $time,
     protected ?McpClientBridge $clientBridge = NULL,
     protected ?ModerationInformationInterface $moderationInformation = NULL,
+    protected ?WhereUsed $whereUsed = NULL,
   ) {}
 
   /**
@@ -390,6 +392,10 @@ class BatchService {
     $deleted = [];
     $skipped = [];
     $errors = [];
+    // Asked once for all of them, before any is deleted: what points at
+    // each page. Reference fields of what is live only: a search of every
+    // text for every page of a batch would cost fifty deletes' worth.
+    $pointedAt = $this->whereUsed?->countsOf('node', $ids) ?? [];
 
     foreach ($ids as $index => $nid) {
       $this->clientBridge?->progress($index + 1, count($ids), sprintf('Processing node %d of %d', $index + 1, count($ids)));
@@ -428,6 +434,7 @@ class BatchService {
           'nid' => (int) $nid,
           'title' => $title,
           'type' => $type,
+          'used_by_count' => (int) ($pointedAt[$nid] ?? 0),
         ];
       }
       catch (\Exception $e) {
@@ -460,8 +467,26 @@ class BatchService {
         count($deleted),
         count($skipped),
         count($errors)
-      ),
+      ) . self::pointedAtWords($deleted),
     ]);
+  }
+
+  /**
+   * A sentence on the deleted pages that other content pointed at.
+   *
+   * @param list<array<string, mixed>> $deleted
+   *   The deleted pages, each with used_by_count.
+   */
+  private static function pointedAtWords(array $deleted): string {
+    if ($deleted === []) {
+      return '';
+    }
+    $pointedAt = count(array_filter($deleted, static fn(array $item): bool => ($item['used_by_count'] ?? 0) > 0));
+    // Said also where the count is none: "0" is of reference fields only.
+    $asked = ' Only reference fields were asked: links in text are not looked for in a batch.';
+    return $pointedAt === 0
+      ? ' No reference field of other content pointed at a deleted page.' . $asked
+      : sprintf(' %d of the deleted pages %s pointed at by other content, which now shows nothing in its place: see used_by_count of each.', $pointedAt, $pointedAt === 1 ? 'was' : 'were') . $asked;
   }
 
   /**

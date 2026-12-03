@@ -228,6 +228,14 @@ class RateLimiter implements RateLimiterInterface {
       $windowSeconds = 3600;
       $limit = (int) ($config->get('rate_limits.broken_link_scan.max_per_hour') ?? 10);
     }
+    elseif ($operation === 'where_used') {
+      // The search a question before a delete makes (WhereUsed). It runs
+      // before the delete is counted, and a question that is declined
+      // counts for nothing.
+      $window = 'minute';
+      $windowSeconds = 60;
+      $limit = (int) ($config->get('rate_limits.where_used.max_per_minute') ?? 30);
+    }
     elseif ($operation === 'content_search') {
       $window = 'minute';
       $windowSeconds = 60;

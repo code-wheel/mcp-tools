@@ -16,6 +16,7 @@ use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ActiveWorkspace;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\WhereUsed;
 use Drupal\mcp_tools\Service\EntityReferences;
 use Drupal\mcp_tools\Service\TextLoss;
 use Drupal\node\NodeInterface;
@@ -34,6 +35,7 @@ class ContentService {
     protected TimeInterface $time,
     protected ModuleHandlerInterface $moduleHandler,
     protected ?object $moderationInformation = NULL,
+    protected ?WhereUsed $whereUsed = NULL,
   ) {}
 
   /**
@@ -593,7 +595,13 @@ class ContentService {
     $sourceLangcode = $node->getUntranslated()->language()->getId();
 
     if ($langcode !== NULL) {
-      return $this->deleteTranslation($node, $langcode, $languages, $sourceLangcode);
+      // The page stays, so nothing is left behind: the answer has the
+      // fields of a delete, empty.
+      $result = $this->deleteTranslation($node, $langcode, $languages, $sourceLangcode);
+      if (!empty($result['success']) && isset($result['data'])) {
+        $result['data'] += ['used_by' => [], 'used_by_count' => 0, 'goes_with_it' => []];
+      }
+      return $result;
     }
 
     if (!$confirmDeleteAll) {
@@ -613,13 +621,20 @@ class ContentService {
     try {
       $title = $node->getTitle();
       $type = $node->bundle();
+      // Asked before the delete: what uses the page, and what Drupal
+      // deletes with it. Drupal says neither.
+      $left = $this->whereUsed?->left($node) ?? WhereUsed::NOTHING;
       $node->delete();
 
       $restorable = $this->moduleHandler->moduleExists('trash');
+      $after = ($restorable ? ' It was moved to the trash and can be restored.' : ' This is permanent and cannot be undone.')
+        . ($left['sentence'] !== '' ? ' ' . $left['sentence'] : '');
       $this->auditLogger->logSuccess('delete_content', 'node', (string) $nid, [
         'title' => $title,
         'type' => $type,
         'languages' => $languages,
+        'used_by_count' => $left['used_by_count'],
+        'goes_with_it' => $left['goes_with_it'],
       ]);
 
       return [
@@ -629,13 +644,14 @@ class ContentService {
           'title' => $title,
           'languages_deleted' => $languages,
           'remaining_languages' => [],
+          'used_by' => $left['used_by'],
+          'used_by_count' => $left['used_by_count'],
+          'goes_with_it' => $left['goes_with_it'],
           'message' => sprintf(
             "Content '%s' deleted, including all language versions (%s).",
             $title,
             implode(', ', $languages),
-          ) . ($restorable
-            ? ' It was moved to the trash and can be restored.'
-            : ' This is permanent and cannot be undone.'),
+          ) . $after,
         ],
       ];
     }

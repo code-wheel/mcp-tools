@@ -21,6 +21,7 @@ use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\jsonapi\ResourceType\ResourceTypeRepositoryInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\WhereUsed;
 use Drupal\mcp_tools\Service\EntityValidation;
 use Drupal\mcp_tools\Service\TextLoss;
 
@@ -47,6 +48,7 @@ class JsonApiService {
     protected AuditLogger $auditLogger,
     protected AccountProxyInterface $currentUser,
     protected ?TimeInterface $time = NULL,
+    protected ?WhereUsed $whereUsed = NULL,
   ) {}
 
   /**
@@ -570,15 +572,37 @@ class JsonApiService {
   }
 
   /**
-   * Delete an entity.
+   * The content a delete would reach, or NULL where it would be refused.
+   *
+   * The rules of deleteEntity() that need no count: writing is on for the
+   * JSON:API tools, the type is one they take, the entity is there and
+   * this user may delete it. For the question before the delete, which is
+   * asked before the delete itself: it must name nothing of what the
+   * delete then refuses.
+   */
+  public function deletable(string $entityType, string $uuid): ?ContentEntityInterface {
+    if (!$this->configFactory->get('mcp_tools_jsonapi.settings')->get('allow_write_operations') || $this->isEntityTypeBlocked($entityType)) {
+      return NULL;
+    }
+    try {
+      $entity = $this->entityRepository->loadEntityByUuid($entityType, $uuid);
+    }
+    catch (\Throwable) {
+      return NULL;
+    }
+    return $entity instanceof ContentEntityInterface && $entity->access('delete', $this->currentUser) ? $entity : NULL;
+  }
+
+  /**
+   * Deletes an entity.
    *
    * @param string $entityType
-   *   Entity type ID.
+   *   The entity type.
    * @param string $uuid
-   *   Entity UUID.
+   *   The UUID of the entity.
    *
-   * @return array
-   *   Success status or error.
+   * @return array<string, mixed>
+   *   The result.
    */
   public function deleteEntity(string $entityType, string $uuid): array {
     if (!$this->accessManager->canWrite('delete')) {
@@ -620,11 +644,18 @@ class JsonApiService {
 
       $id = $entity->id();
       $label = $entity->label();
+      // Asked before the delete: what uses it, and what Drupal deletes
+      // with it. Drupal says neither.
+      $left = $entity instanceof ContentEntityInterface && $this->whereUsed !== NULL
+        ? $this->whereUsed->left($entity)
+        : WhereUsed::NOTHING;
       $entity->delete();
 
       $this->auditLogger->logSuccess('jsonapi_delete', $entityType, $uuid, [
         'id' => $id,
         'label' => $label,
+        'used_by_count' => $left['used_by_count'],
+        'goes_with_it' => $left['goes_with_it'],
       ]);
 
       return [
@@ -635,8 +666,11 @@ class JsonApiService {
           'uuid' => $uuid,
           'id' => $id,
           'label' => $label,
+          'used_by' => $left['used_by'],
+          'used_by_count' => $left['used_by_count'],
+          'goes_with_it' => $left['goes_with_it'],
         ],
-        'message' => "Deleted $entityType entity: $label",
+        'message' => "Deleted $entityType entity: $label." . ($left['sentence'] !== '' ? ' ' . $left['sentence'] : ''),
       ];
     }
     catch (\Exception $e) {
