@@ -62,6 +62,27 @@ final class MediaUsageParagraphsKernelTest extends KernelTestBase {
   }
 
   /**
+   * A field of another type that points at media is a use too.
+   *
+   * Only core's reference field type was asked. A field of Entity Reference
+   * Revisions can point at media as well, and so can any field type whose
+   * storage names media as what it points at.
+   */
+  public function testAReferenceFieldOfAnotherType(): void {
+    FieldStorageConfig::create(['field_name' => 'field_pinned', 'entity_type' => 'node', 'type' => 'entity_reference_revisions', 'settings' => ['target_type' => 'media']])->save();
+    FieldConfig::create(['field_name' => 'field_pinned', 'entity_type' => 'node', 'bundle' => 'page', 'label' => 'Pinned'])->save();
+    $media = Media::create(['bundle' => 'image', 'name' => 'Pinned to a revision']);
+    $media->save();
+    $node = Node::create(['type' => 'page', 'title' => 'Pins an item', 'status' => 1, 'field_pinned' => ['target_id' => $media->id(), 'target_revision_id' => $media->getRevisionId()]]);
+    $node->save();
+
+    $usage = $this->container->get('mcp_tools_media.media')->usedBy($media);
+    $this->assertSame(1, $usage['count'], 'A reference field of another type than core\'s is not asked: ' . json_encode($usage));
+    $this->assertSame('field_pinned', $usage['items'][0]['field']);
+    $this->assertSame('Pins an item', $usage['items'][0]['label']);
+  }
+
+  /**
    * On its page it is the page's use; taken off the page it is none.
    */
   public function testThePageNotTheParagraph(): void {

@@ -2,7 +2,7 @@ name: 'MCP Tools - Config Management'
 type: module
 description: 'Configuration diff, export and change tracking, and a preview of what an operation would change.'
 package: MCP Tools
-core_version_requirement: ^10.5 || ^11 || ^12
+core_version_requirement: ^11 || ^12
 lifecycle: experimental
 dependencies:
   - mcp_tools:mcp_tools

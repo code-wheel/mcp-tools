@@ -32,12 +32,12 @@ and Update Manager.)
 
 | You want | Enable | Then |
 |----------|--------|------|
-| MCP Tools' own MCP server, with tools (Drupal 10, 11 and 12) | `mcp_tools`, `mcp_tools_stdio` (or `mcp_tools_remote` for HTTP), and the tool submodules you need | [Install](#install) |
+| MCP Tools' own MCP server, with tools (Drupal 11 and 12) | `mcp_tools`, `mcp_tools_stdio` (or `mcp_tools_remote` for HTTP), and the tool submodules you need | [Install](#install) |
 | A third-party integration: MCP Server 2.x takes the connections, with our rules on its endpoint | `mcp_tools`, `mcp_tools_policy` | Pick the tools in the bridge's settings. [More](#other-ways-to-run-the-tools) |
 | Tools for Drupal AI agents | `mcp_tools`, `mcp_tools_ai` | `modules/mcp_tools_ai/README.md` |
 | The tools in ECA or your own code | `mcp_tools` and the tool submodules | No server needed |
 
-MCP Tools' own server runs on Drupal 10, 11 and 12. It needs no other
+MCP Tools' own server runs on Drupal 11 and 12. It needs no other
 server module. On Drupal 12 it needs the Tool API patch of
 [Drupal 12](#drupal-12) until Tool API allows Drupal 12. STDIO and HTTP
 passed there with the official JavaScript and Python clients.
@@ -75,8 +75,9 @@ A workflow that fits:
 
 ## Requirements
 
-- Drupal 10.5+, 11 or 12. Tested on 10.6 and 11.4. Drupal 12 needs a
-  patch of Tool API for now: see [Drupal 12](#drupal-12).
+- Drupal 11 or 12. Tested on 11.4. Drupal 12 needs a patch of Tool API
+  for now: see [Drupal 12](#drupal-12). The last release for Drupal 10
+  is 1.0.0-beta38.
 - PHP 8.3+. Tested on 8.3, 8.4 and 8.5.
 - [Tool API](https://www.drupal.org/project/tool) 1.0.0-beta12 or later
 - `mcp/sdk` 0.6 to 0.7.1, 0.9 or 0.10. Composer picks it. 0.8 is

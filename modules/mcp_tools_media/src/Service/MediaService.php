@@ -20,6 +20,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\file\Entity\File;
+use Drupal\layout_builder\InlineBlockUsageInterface;
 use Drupal\media\Entity\Media;
 use Drupal\mcp_tools\Service\LatestRevision;
 use Drupal\mcp_tools\Service\EntityAccess;
@@ -75,6 +76,7 @@ class MediaService {
     protected ?EntityDisplayRepositoryInterface $displayRepository = NULL,
     protected ?AccountInterface $currentUser = NULL,
     protected ?EntityFieldManagerInterface $entityFieldManager = NULL,
+    protected ?InlineBlockUsageInterface $inlineBlockUsage = NULL,
   ) {}
 
   /**
@@ -99,13 +101,16 @@ class MediaService {
   /**
    * What uses a media item: content that points at it or embeds it.
    *
-   * Looked for in every reference field that points at media, in formatted
-   * text (an embed names the item by its UUID) and in link fields. What is
+   * Looked for in every field that points at media (core's reference
+   * field, Entity Reference Revisions, any type that names its target the
+   * same way), in formatted text (an embed names the item by its UUID) and
+   * in link fields. What is
    * live is looked at, and revisions newer than what is live: a draft that
    * waits goes live later with a hole in it. Older revisions are not.
    *
    * What is found inside a paragraph is reported as the content the
-   * paragraph is in, when that content still holds the paragraph.
+   * paragraph is in, when that content still holds the paragraph. A block
+   * of a page's layout is reported as the page.
    *
    * Content this user may not see is counted and not listed (where the
    * tools follow entity access): its id would say that it is there.
@@ -243,11 +248,14 @@ class MediaService {
   private function usageSearches(MediaInterface $media): array {
     $searches = [];
     try {
-      foreach ($this->entityFieldManager->getFieldMapByFieldType('entity_reference') as $entityTypeId => $fields) {
+      // Every field whose storage says it points at media, of whatever
+      // field type: core's reference field, Entity Reference Revisions,
+      // and any other that names its target the same way.
+      foreach ($this->entityFieldManager->getFieldMap() as $entityTypeId => $fields) {
         $storages = $this->entityFieldManager->getFieldStorageDefinitions($entityTypeId);
         foreach (array_keys($fields) as $field) {
           if (isset($storages[$field]) && $storages[$field]->getSetting('target_type') === 'media') {
-            $searches[] = [$entityTypeId, $field, $field, $media->id(), '='];
+            $searches[] = [$entityTypeId, $field, "$field.target_id", $media->id(), '='];
           }
         }
       }
@@ -286,6 +294,17 @@ class MediaService {
    *   Set to TRUE where only a draft of the content holds it.
    */
   private function holder(EntityInterface $entity, bool &$draft): ?EntityInterface {
+    // A block of a page's layout (Layout Builder keeps it as a block of its
+    // own, and knows the page): the page. A block of the library is itself.
+    if ($entity->getEntityTypeId() === 'block_content' && $this->inlineBlockUsage !== NULL) {
+      $usage = $this->inlineBlockUsage->getUsage($entity->id());
+      $page = is_object($usage) && $this->entityTypeManager->hasDefinition((string) $usage->layout_entity_type)
+        ? $this->entityTypeManager->getStorage((string) $usage->layout_entity_type)->load($usage->layout_entity_id)
+        : NULL;
+      if ($page !== NULL) {
+        return $page;
+      }
+    }
     for ($depth = 0; $depth < 10 && method_exists($entity, 'getParentEntity'); $depth++) {
       $parent = $entity->getParentEntity();
       $field = $entity->hasField('parent_field_name') ? (string) $entity->get('parent_field_name')->value : '';

@@ -16,7 +16,7 @@
     },
     "require": {
         "php": ">=8.3",
-        "drupal/core": "^10.5 || ^11 || ^12",
+        "drupal/core": "^11 || ^12",
         "drupal/tool": "^1.0.0-beta12",
         "mcp/sdk": "^0.6 || ^0.7.1 || ^0.9 || ^0.10",
         "code-wheel/mcp-http-security": "^1.0",

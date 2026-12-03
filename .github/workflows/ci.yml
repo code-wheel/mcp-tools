@@ -64,7 +64,9 @@ jobs:
           # mcp/sdk 0.10 is what a new install gets and speaks the 2026-07-28
           # protocol; 0.7.1 is the newest of the older line. One leg each.
           # 0.9 runs in the Bridge Compat job, next to MCP Server.
-          - drupal-version: '10'
+          # The older SDK runs on PHP 8.3, the oldest PHP we allow. Drupal 10
+          # ran here until 1.0.0-beta38.
+          - drupal-version: '11'
             php-version: '8.3'
             sdk-version: '^0.7.1'
           - drupal-version: '11'
@@ -264,12 +266,12 @@ jobs:
       - name: Install Drupal
         run: |
           composer config --global policy.advisories.block false
-          composer create-project drupal/recommended-project:^10.3 drupal --no-interaction
+          composer create-project drupal/recommended-project:^11 drupal --no-interaction
           cd drupal
           # consolidation/robo 5.2.1 to 5.2.3 (2026-11-12) call
           # Application::addCommand(), which Symfony Console 6.4 (Drupal 10)
           # lacks, so every drush command fatals. Remove once fixed upstream.
-          composer require --dev drupal/core-dev:^10.3 phpspec/prophecy-phpunit:^2 drush/drush "consolidation/robo:<5.2.1" --with-all-dependencies --no-interaction
+          composer require --dev drupal/core-dev:^11 phpspec/prophecy-phpunit:^2 drush/drush "consolidation/robo:<5.2.1" --with-all-dependencies --no-interaction
           composer require drupal/tool:^1.0.0-beta12 mcp/sdk:^0.10 code-wheel/mcp-http-security:^1.0 code-wheel/mcp-error-codes:^1.3 code-wheel/mcp-events:^2.0 code-wheel/mcp-schema-builder:^1.1 code-wheel/mcp-tool-gateway:^1.2.1 -W --no-interaction
 
       - name: Copy MCP Tools module
@@ -407,12 +409,12 @@ jobs:
       - name: Install Drupal
         run: |
           composer config --global policy.advisories.block false
-          composer create-project drupal/recommended-project:^10.3 drupal --no-interaction
+          composer create-project drupal/recommended-project:^11 drupal --no-interaction
           cd drupal
           # consolidation/robo 5.2.1 to 5.2.3 (2026-11-12) call
           # Application::addCommand(), which Symfony Console 6.4 (Drupal 10)
           # lacks, so every drush command fatals. Remove once fixed upstream.
-          composer require --dev drupal/core-dev:^10.3 phpspec/prophecy-phpunit:^2 drush/drush "consolidation/robo:<5.2.1" --with-all-dependencies --no-interaction
+          composer require --dev drupal/core-dev:^11 phpspec/prophecy-phpunit:^2 drush/drush "consolidation/robo:<5.2.1" --with-all-dependencies --no-interaction
 
       - name: Install Tool API dependency
         run: |
@@ -504,7 +506,10 @@ jobs:
                 <exclude>web/modules/contrib/mcp_tools/modules/mcp_tools_ai/tests</exclude>
               </testsuite>
             </testsuites>
-            <coverage>
+            <!-- PHPUnit 11 (Drupal 11) reads what to measure from <source>.
+                 Under <coverage>, as PHPUnit 9 read it, nothing was measured:
+                 "No filter is configured", and the run failed on that warning. -->
+            <source>
               <include>
                 <directory suffix=".php">web/modules/contrib/mcp_tools/src</directory>
                 <directory suffix=".php">web/modules/contrib/mcp_tools/modules/*/src</directory>
@@ -531,7 +536,7 @@ jobs:
                 <directory>web/modules/contrib/mcp_tools/tests</directory>
                 <directory>web/modules/contrib/mcp_tools/modules/*/tests</directory>
               </exclude>
-            </coverage>
+            </source>
           </phpunit>
           EOF
 
@@ -672,7 +677,7 @@ jobs:
       - name: Create test Drupal project
         run: |
           composer config --global policy.advisories.block false
-          composer create-project drupal/recommended-project:^10.3 drupal --no-interaction
+          composer create-project drupal/recommended-project:^11 drupal --no-interaction
 
       - name: Check for security vulnerabilities
         run: |
@@ -694,7 +699,7 @@ jobs:
           cd drupal
           echo "=== Drupal Security Advisories ==="
           # Check if there are any security updates available
-          composer require --dev drupal/core-dev:^10.3 --with-all-dependencies --no-interaction 2>/dev/null || true
+          composer require --dev drupal/core-dev:^11 --with-all-dependencies --no-interaction 2>/dev/null || true
           ./vendor/bin/drush pm:security 2>/dev/null || echo "Drush not available for security check"
         continue-on-error: true
 

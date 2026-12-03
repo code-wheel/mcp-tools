@@ -2,7 +2,7 @@ name: 'MCP Tools - Remote Server'
 type: module
 description: 'Expose MCP Tools over HTTP with API key authentication (experimental; intended for trusted internal networks).'
 package: MCP Tools
-core_version_requirement: ^10.5 || ^11 || ^12
+core_version_requirement: ^11 || ^12
 lifecycle: experimental
 
 dependencies:

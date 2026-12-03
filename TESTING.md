@@ -4,7 +4,7 @@ This document describes how to test the MCP Tools module locally and in CI.
 
 ## Running the tests
 
-You need a Drupal site (10.5 or later, or 11) with this module in
+You need a Drupal site (11 or 12) with this module in
 `web/modules/contrib/mcp_tools` and `drupal/core-dev` installed.
 
 ```bash
@@ -75,12 +75,11 @@ See `.github/workflows/ci.yml` for configuration.
 
 ## Writing New Tests
 
-The tests run on Drupal 10 with PHPUnit 9 and on Drupal 11 with PHPUnit 11.
-PHPUnit 9 does not read PHP attributes. So a test with a data provider needs
-the `@dataProvider` annotation, or it fails on Drupal 10. You can add the
-`#[DataProvider]` attribute next to it: PHPUnit 11 then uses the attribute.
-The group and the covered class are attributes, as in the templates below.
-PHPUnit 9 ignores them, and no test run here depends on them.
+The tests run on Drupal 11 with PHPUnit 11 and on Drupal 12 with PHPUnit 12.
+A data provider, the group and the covered class are attributes, as in the
+templates below. Tests written while Drupal 10 was supported carry the
+`@dataProvider` annotation next to the attribute: PHPUnit 11 uses the
+attribute, and the annotation can go when the test is touched.
 
 ### Unit Test Template
 

@@ -236,8 +236,8 @@ jobs:
 
           ### Compatibility
 
-          - Drupal 10.5 or later, 11.x
-          - PHP 8.3, 8.4
+          - Drupal 11.x, 12.x (12 with the Tool API patch the README names)
+          - PHP 8.3, 8.4, 8.5
 
           ### Links
 

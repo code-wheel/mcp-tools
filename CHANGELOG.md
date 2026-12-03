@@ -4,6 +4,20 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta39] - 2026-12-02
+
+### Changed
+
+- **Drupal 10 is no longer supported.** MCP Tools needs Drupal 11 or 12.
+  Drupal 10's own support ended on 2026-12-09. A site on Drupal 10 stays
+  on 1.0.0-beta38: Composer does not offer it this release. Nothing
+  changes for a site on Drupal 11 or 12. PHP 8.3 is still the oldest PHP
+  allowed, and is still tested, on Drupal 11.
+- **`mcp_delete_media` finds more of what uses an item.** Every field that
+  points at media is asked, of whatever field type (a field of Entity
+  Reference Revisions was not). A media item in a block of a page's layout
+  (Layout Builder) is reported as the page, not as the block.
+
 ## [1.0.0-beta38] - 2026-12-02
 
 ### Changed
