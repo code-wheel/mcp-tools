@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_views\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -22,6 +23,8 @@ use Drupal\views\Entity\View;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_views')]
 final class ViewUpdateKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   use UserCreationTrait;
 
@@ -43,8 +46,8 @@ final class ViewUpdateKernelTest extends KernelTestBase {
     $this->installEntitySchema('user');
     $this->installEntitySchema('node');
     $this->installConfig(['system', 'mcp_tools']);
-    // The first user is uid 1, who may see all content.
-    $this->setUpCurrentUser();
+    // A user who may see all content and change views (ActsAsSiteAdminTrait).
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     foreach (['news' => 3, 'event' => 2] as $type => $count) {
       NodeType::create(['type' => $type, 'name' => ucfirst($type)])->save();

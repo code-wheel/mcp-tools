@@ -6,6 +6,7 @@ namespace Drupal\Tests\mcp_tools_structure\Kernel;
 
 use Drupal\field\Entity\FieldConfig;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\node\Entity\NodeType;
 
 /**
@@ -18,6 +19,8 @@ use Drupal\node\Entity\NodeType;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
 final class TargetBundlesKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -36,6 +39,8 @@ final class TargetBundlesKernelTest extends KernelTestBase {
     NodeType::create(['type' => 'news', 'name' => 'News'])->save();
     NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
   }
 
   /**

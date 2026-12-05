@@ -4,6 +4,98 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta42] - 2026-12-03
+
+### Security
+
+- **`mcp_get_webform_submissions` leaves out the elements the user may not
+  view.** Webform hides an element marked private from anyone who may not
+  view every submission, and an element can be shown to some roles only.
+  The tool gave every element of each submission it listed, so a user who
+  may read their own submissions read the private staff note on them
+  too. The data now holds what Webform would show that user. Which
+  submissions are listed was right before: Webform's access holds there.
+- **The webform tools ask Drupal whether the user may make the change.**
+  `mcp_delete_webform_submission`, `mcp_delete_webform`,
+  `mcp_update_webform` and `mcp_create_webform` checked the connection's
+  scope and nothing of the webform or submission: a user who may only
+  read their own submissions deleted another person's, and could delete,
+  change or make a webform. They now hold to Drupal's access, as the
+  content tools do on a site with `access.entity_access` (on for new
+  sites since 1.0.0-beta23; a site that updated from before keeps the old
+  way until it is ticked).
+
+- **Every tool that writes a menu, redirect, view, image style, block,
+  role, field, content type, vocabulary, term, paragraph type, Pathauto
+  pattern, media type, Layout Builder display or Ultimate Cron job asks
+  Drupal's own permission.** They asked the connection's scope and the
+  tool permission ("mcp_tools use menus") only, so a role with the tool
+  permission changed things it may not touch on the site. Where the tools
+  follow entity access (`access.entity_access`), each write now asks what
+  Drupal asks: "administer menu", "administer redirects", "administer
+  views", "administer image styles", "administer blocks", "administer
+  permissions", "administer node fields", "administer node display" or
+  "form display", "administer content types", "administer taxonomy" or
+  "create terms in" a vocabulary, "administer paragraphs types",
+  "administer pathauto", "administer media types", "configure any
+  layout", "administer ultimate cron" and "run cron jobs". **Check this:**
+  a role that has the tool permission without Drupal's own loses these
+  tools; give it Drupal's permission if it should keep them. The tools
+  that change settings rather than an entity (themes, the sitemap's
+  settings, cache, cron, config, site templates) are next.
+- **Three more of Drupal's own rules, from a review of the above.**
+  Webform elements given as properties are Webform's source: they need
+  "edit webform source", and a Twig template "edit webform twig", as
+  Webform's source editor does (taking an element away stays an
+  update). `mcp_pathauto_generate` needs "bulk update aliases" or
+  "administer pathauto", as Pathauto's bulk form. A menu link goes only
+  where the user may link: "link to any page", or access to the page, as
+  core's link field asks. A refused delete no longer tells the caller
+  how many items or users it would have touched.
+
+### Changed
+
+- **Drupal 12: `mcp_tools_ai` needs no lenient step any more.**
+  `field_validation`, a dependency of Drupal AI, allows Drupal 12 since
+  3.0.1. The README and the project page no longer tell you to add it to
+  `drupal-lenient`'s list. A new Drupal 12 site built with the README's
+  steps, with Drupal AI 1.6.0-beta1, `field_validation` 3.0.1 and only
+  Tool API on the lenient list, enables `mcp_tools_ai` and offers its
+  function calls. Tool API still needs the lenient step and the patch.
+
+### Fixed
+
+- **A link by a page's path alias counts as a use of the page.** An
+  editor pastes the address they see, and that is the alias
+  (`/about-us`, not `/node/5`). The deletes of 1.0.0-beta40 did not look
+  for it, so a page linked only that way was deleted with "nothing points
+  at it". The page's current aliases are looked for now, at most five, as
+  its path is: in text, with a language in front or a query after, and
+  in link fields. A longer alias (`/about-us-team`), a page under it
+  (`/blog/post-x` for `/blog`), a path that only ends in it
+  (`/about/team` for `/team`) and another site's page with the same
+  alias are no hit. Only the site's own languages count as a prefix in
+  front of a path or an alias.
+- **`mcp_paragraphs_delete_field` says what goes with the field,** as the
+  other config deletes do since 1.0.0-beta41. A view of a paragraph field
+  depends on the field's storage, and Drupal deletes it with the
+  storage's last field. The answer has `also_deleted` and `changed`, and
+  the question before the delete names them. The other deletes that have
+  none (a placed block, a Pathauto pattern) take no other config with
+  them.
+- **`mcp_search_api_search` no longer says there are more results after
+  the last one.** `has_more` was counted on the results shown, so a
+  result the user may not see (an unpublished page, say) made it say
+  "more" on the last page, and a client that follows it asked again for
+  nothing. It is counted on what the search returned. `total` is a number
+  from the service too: the database backend gave it as text. Found by a
+  test on a real index (a database server, pages, a user who reads).
+- **`mcp_ultimate_cron_logs` reads a job's log through Ultimate Cron.**
+  It read the database logger's table, so a job set to Ultimate Cron's
+  cache logger had run and the answer said it had no runs. It asks the
+  job's own logger now, and `limit` is held to the 1 to 500 the tool
+  says.
+
 ## [1.0.0-beta41] - 2026-12-02
 
 ### Fixed

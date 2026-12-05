@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools\Service;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityInterface;
@@ -44,11 +45,14 @@ use Drupal\layout_builder\InlineBlockUsageInterface;
  *   limit a client and minute, because it runs before the delete's own
  *   limit is counted.
  *
- * Not looked for: a link by its path alias (an alias changes, and a text
- * search for it matches other paths), a link with the site's address in
- * front, revisions older than what is live, content in the trash, a field
- * of Dynamic Entity Reference, and config that names content, but for the
- * site's front page.
+ * A link by the content's path alias is looked for as its path is, for
+ * the aliases it has now (at most ALIASES): an old alias goes nowhere
+ * already, and a longer one or another site's is no hit.
+ *
+ * Not looked for: a link with the site's address in front, revisions
+ * older than what is live, content in the trash, a field of Dynamic Entity
+ * Reference, and config that names content, but for the site's front
+ * page.
  */
 final class WhereUsed {
 
@@ -56,6 +60,11 @@ final class WhereUsed {
    * How many rows one search of one field asks for.
    */
   public const CAP = 500;
+
+  /**
+   * How many of the content's path aliases are looked for in links.
+   */
+  public const ALIASES = 5;
 
   /**
    * How many pieces of content are loaded to say what they are.
@@ -114,6 +123,7 @@ final class WhereUsed {
     private readonly ?MenuLinkManagerInterface $menuLinkManager = NULL,
     private readonly ?RateLimiter $rateLimiter = NULL,
     private readonly ?object $trashManager = NULL,
+    private readonly ?LanguageManagerInterface $languageManager = NULL,
   ) {}
 
   /**
@@ -679,15 +689,25 @@ final class WhereUsed {
     // links there.
     $path = $this->path($target);
     $path = $path !== NULL && !str_ends_with($path, '/edit') ? $path : NULL;
+    // And by its path aliases: an editor pastes the address they see, and
+    // that is the alias. What an alias is now is what a link has to hit.
+    $aliases = $path === NULL ? [] : $this->aliasesOf($path);
+    $paths = $path === NULL ? [] : array_merge([$path], $aliases);
     $searches = [];
     foreach ($this->pointing($typeId) as [$entityTypeId, $field]) {
       $searches[] = [$entityTypeId, $field, [["$field.target_id", $id, '=']], NULL];
     }
     // "/node/5" as an address in text: after a quote or an equals sign,
-    // with or without a language in front ("/en/node/5"), and then the end
-    // of the address. So "/node/50", "/group/3/node/5" and
-    // "https://elsewhere/node/5" are no hit.
-    $inText = $path === NULL ? NULL : '~["\'=]\s*(?:/[A-Za-z][A-Za-z-]{1,11})?' . preg_quote($path, '~') . '(?=["\'?#/\s<>&]|$)~';
+    // with or without one of the site's languages in front ("/en/node/5"),
+    // and then the end of the address. So "/node/50", "/group/3/node/5",
+    // "/about/team" for "/team" and "https://elsewhere/node/5" are no hit.
+    // After the path a "/" is a page of it ("/node/5/edit"); after an alias
+    // it is another page: "/blog/post-x" is no link to "/blog".
+    $quote = static fn(array $list): string => implode('|', array_map(static fn(string $p): string => preg_quote($p, '~'), $list));
+    $languages = $this->languagePrefixes();
+    $prefix = $languages === [] ? '' : '(?:/(?:' . $quote($languages) . '))?';
+    $any = $path === NULL ? '' : preg_quote($path, '~') . '(?=["\'?#/\s<>&]|$)' . ($aliases === [] ? '' : '|(?:' . $quote($aliases) . ')(?=["\'?#\s<>&]|$)');
+    $inText = $paths === [] ? NULL : '~["\'=]\s*' . $prefix . '(?:' . $any . ')~';
     foreach (['text', 'text_long', 'text_with_summary'] as $type) {
       foreach ($this->fieldsOfType($type) as [$entityTypeId, $field]) {
         foreach ($type === 'text_with_summary' ? ['value', 'summary'] : ['value'] as $column) {
@@ -695,8 +715,12 @@ final class WhereUsed {
           $conditions = [["$field.$column", $uuid, 'CONTAINS']];
           // The database asks for the path and what follows it. What
           // stands before it is read in verify.
-          foreach ($path !== NULL ? ['"', "'", '?', '#', '/', ' ', '<', '>', '&'] : [] as $end) {
-            $conditions[] = ["$field.$column", $path . $end, 'CONTAINS'];
+          foreach ($paths as $each) {
+            foreach (['"', "'", '?', '#', '/', ' ', '<', '>', '&'] as $end) {
+              if ($end !== '/' || $each === $path) {
+                $conditions[] = ["$field.$column", $each . $end, 'CONTAINS'];
+              }
+            }
           }
           $verify = static function (EntityInterface $entity) use ($field, $column, $uuid, $inText): bool {
             if (!$entity instanceof FieldableEntityInterface || !$entity->hasField($field)) {
@@ -717,10 +741,10 @@ final class WhereUsed {
     foreach ($this->fieldsOfType('link') as [$entityTypeId, $field]) {
       $entityUri = "entity:$typeId/$id";
       $conditions = [["$field.uri", $entityUri, '=']];
-      if ($path !== NULL) {
-        $conditions[] = ["$field.uri", "internal:$path", 'STARTS_WITH'];
+      foreach ($paths as $each) {
+        $conditions[] = ["$field.uri", "internal:$each", 'STARTS_WITH'];
       }
-      $internal = $path === NULL ? NULL : '~^internal:' . preg_quote($path, '~') . '(?:[?#/]|$)~';
+      $internal = $path === NULL ? NULL : '~^internal:(?:' . preg_quote($path, '~') . '(?:[?#/]|$)' . ($aliases === [] ? '' : '|(?:' . $quote($aliases) . ')(?:[?#]|$)') . ')~';
       $verify = static function (EntityInterface $entity) use ($field, $entityUri, $internal): bool {
         if (!$entity instanceof FieldableEntityInterface || !$entity->hasField($field)) {
           return FALSE;
@@ -776,6 +800,52 @@ final class WhereUsed {
       $any->condition(...$condition);
     }
     return $query->condition($any);
+  }
+
+  /**
+   * The content's path aliases now ("/about-us"), at most ALIASES of them.
+   *
+   * @return list<string>
+   *   Aliases, in every language.
+   */
+  private function aliasesOf(string $path): array {
+    if (!$this->entityTypeManager->hasDefinition('path_alias')) {
+      return [];
+    }
+    try {
+      $storage = $this->entityTypeManager->getStorage('path_alias');
+      $ids = $storage->getQuery()->accessCheck(FALSE)->condition('path', $path)->sort('id')->range(0, self::ALIASES)->execute();
+      $aliases = [];
+      foreach ($storage->loadMultiple($ids) as $alias) {
+        $value = (string) $alias->get('alias')->value;
+        // "/" and the path itself are no alias to look for.
+        if ($value !== '' && $value !== '/' && $value !== $path) {
+          $aliases[] = $value;
+        }
+      }
+      return array_values(array_unique($aliases));
+    }
+    catch (\Throwable) {
+      return [];
+    }
+  }
+
+  /**
+   * The path prefixes of the site's languages.
+   *
+   * Their codes, and the prefix each has in the URL where the language
+   * module sets one.
+   *
+   * @return list<string>
+   *   Prefixes, without slashes.
+   */
+  private function languagePrefixes(): array {
+    $prefixes = $this->languageManager === NULL ? ['en'] : array_keys($this->languageManager->getLanguages());
+    $configured = $this->configFactory?->get('language.negotiation')->get('url.prefixes');
+    foreach (is_array($configured) ? $configured : [] as $prefix) {
+      $prefixes[] = (string) $prefix;
+    }
+    return array_values(array_unique(array_filter($prefixes, static fn(string $p): bool => $p !== '' && !str_contains($p, '/'))));
   }
 
   /**

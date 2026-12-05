@@ -8,6 +8,7 @@ use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\EntityContext;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\node\Entity\NodeType;
 
 /**
@@ -20,6 +21,8 @@ use Drupal\node\Entity\NodeType;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_layout_builder')]
 final class UnsavedLayoutKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -36,6 +39,8 @@ final class UnsavedLayoutKernelTest extends KernelTestBase {
     $this->installEntitySchema('node');
     $this->installConfig(['system', 'filter', 'node', 'mcp_tools']);
     NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     $service = $this->container->get('mcp_tools_layout_builder.layout_builder');
     $this->assertTrue($service->enableLayoutBuilder('node', 'page')['success']);

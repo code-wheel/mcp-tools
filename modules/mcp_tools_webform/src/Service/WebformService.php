@@ -10,6 +10,7 @@ use Drupal\Core\Render\RendererInterface;
 use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AuditLogger;
 
 /**
@@ -191,9 +192,14 @@ class WebformService {
 
     $submissions = $submissionStorage->loadMultiple($sids);
 
+    // The elements this user may view, as Webform shows a submission: one
+    // marked private needs "view any submission", and one can be for some
+    // roles only. Every element went out before, so a user who may read
+    // their own submissions read the private notes on them.
+    $visible = array_flip(array_keys($webform->getElementsInitializedFlattenedAndHasValue('view')));
     $result = [];
     foreach ($submissions as $submission) {
-      $data = $submission->getData();
+      $data = array_intersect_key($submission->getData(), $visible);
 
       $result[] = [
         'sid' => $submission->id(),
@@ -250,6 +256,14 @@ class WebformService {
     $existing = $this->entityTypeManager->getStorage('webform')->load($id);
     if ($existing) {
       return ['success' => FALSE, 'error' => "Webform with ID '$id' already exists."];
+    }
+    // What the user may do in Drupal: the webform tools asked only the
+    // connection's scope (see EntityAccess).
+    if (($denied = EntityAccess::createDenied('webform')) !== NULL) {
+      return $denied;
+    }
+    if (($denied = $this->sourceDenied($elements)) !== NULL) {
+      return $denied;
     }
 
     $encoded = $this->elementProperties($elements, '');
@@ -315,6 +329,12 @@ class WebformService {
 
     if (!$webform) {
       return ['success' => FALSE, 'error' => "Webform '$id' not found."];
+    }
+    if (($denied = EntityAccess::denied($webform, 'update')) !== NULL) {
+      return $denied;
+    }
+    if (($denied = $this->sourceDenied(array_merge((array) ($updates['elements'] ?? []), (array) ($updates['set_elements'] ?? [])))) !== NULL) {
+      return $denied;
     }
 
     // A purge setting has webform's cron delete submissions: not in
@@ -457,6 +477,9 @@ class WebformService {
     if (!$webform) {
       return ['success' => FALSE, 'error' => "Webform '$id' not found."];
     }
+    if (($denied = EntityAccess::denied($webform, 'delete')) !== NULL) {
+      return $denied;
+    }
 
     // The webform module deletes every submission with it, whoever may see
     // them: so they are counted whoever may see them.
@@ -512,6 +535,10 @@ class WebformService {
 
     if (!$submission) {
       return ['success' => FALSE, 'error' => "Submission with ID $sid not found."];
+    }
+    // A user who may read only their own submissions deleted anyone's.
+    if (($denied = EntityAccess::denied($submission, 'delete')) !== NULL) {
+      return $denied;
     }
 
     try {
@@ -577,6 +604,38 @@ class WebformService {
     }
 
     return $processed;
+  }
+
+  /**
+   * The refusal when the user may not write these elements, or NULL.
+   *
+   * Elements given as properties are Webform's source: any type and any
+   * property. Webform's own source editor needs "edit webform source", a
+   * Twig template "edit webform twig" too, and its View element "edit
+   * webform source" or "administer views". The tools asked only create or
+   * update access. Taking an element away is an update, as in Webform's UI.
+   */
+  private function sourceDenied(array $elements): ?array {
+    if ($elements === []) {
+      return NULL;
+    }
+    if (($denied = EntityAccess::permissionDenied('edit webform source', 'write the elements of a webform as source')) !== NULL) {
+      return $denied;
+    }
+    $twig = FALSE;
+    $look = static function (array $properties) use (&$look, &$twig): void {
+      foreach ($properties as $key => $value) {
+        $key = ltrim((string) $key, '#');
+        if ($key === 'template' || ($key === 'type' && is_string($value) && str_contains($value, 'twig'))) {
+          $twig = TRUE;
+        }
+        if (is_array($value)) {
+          $look($value);
+        }
+      }
+    };
+    $look($elements);
+    return $twig ? EntityAccess::permissionDenied('edit webform twig', 'write a Twig template into a webform') : NULL;
   }
 
   /**

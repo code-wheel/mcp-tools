@@ -17,6 +17,7 @@ use Drupal\Core\Layout\LayoutDefinition;
 use Drupal\Core\Layout\LayoutPluginManagerInterface;
 use Drupal\layout_builder\Section;
 use Drupal\layout_builder\SectionComponent;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AuditLogger;
@@ -115,6 +116,11 @@ class LayoutBuilderService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($display, 'update')) !== NULL) {
+      return $denied;
+    }
+
     try {
       // Enable Layout Builder on the display.
       $display->enableLayoutBuilder();
@@ -166,6 +172,11 @@ class LayoutBuilderService {
     $display = $this->loadDisplay($entityType, $bundle);
     if (!$display) {
       return $this->noLayout($entityType, $bundle, TRUE);
+    }
+    // Drupal's access, as on the site itself (EntityAccess): before anything
+    // else is said of the layout.
+    if (($denied = EntityAccess::denied($display, 'update')) !== NULL) {
+      return $denied;
     }
 
     if (($unsaved = $this->unsavedByAnEditor($display)) !== NULL) {
@@ -252,6 +263,11 @@ class LayoutBuilderService {
     $display = $this->loadDisplay($entityType, $bundle);
     if (!$display) {
       return $this->noLayout($entityType, $bundle);
+    }
+    // Drupal's access, as on the site itself (EntityAccess): before anything
+    // else is said of the layout.
+    if (($denied = EntityAccess::denied($display, 'update')) !== NULL) {
+      return $denied;
     }
 
     if (!$display->isLayoutBuilderEnabled()) {
@@ -388,6 +404,11 @@ class LayoutBuilderService {
     if (!$display) {
       return $this->noLayout($entityType, $bundle);
     }
+    // Drupal's access, as on the site itself (EntityAccess): before anything
+    // else is said of the layout.
+    if (($denied = EntityAccess::denied($display, 'update') ?? EntityAccess::permissionDenied('configure any layout', 'change a layout')) !== NULL) {
+      return $denied;
+    }
 
     if (!$display->isLayoutBuilderEnabled()) {
       return $this->noLayout($entityType, $bundle);
@@ -474,6 +495,11 @@ class LayoutBuilderService {
     if (!$display) {
       return $this->noLayout($entityType, $bundle);
     }
+    // Drupal's access, as on the site itself (EntityAccess): before anything
+    // else is said of the layout.
+    if (($denied = EntityAccess::denied($display, 'update') ?? EntityAccess::permissionDenied('configure any layout', 'change a layout')) !== NULL) {
+      return $denied;
+    }
 
     if (!$display->isLayoutBuilderEnabled()) {
       return $this->noLayout($entityType, $bundle);
@@ -547,6 +573,11 @@ class LayoutBuilderService {
     $display = $this->loadDisplay($entityType, $bundle);
     if (!$display) {
       return $this->noLayout($entityType, $bundle);
+    }
+    // Drupal's access, as on the site itself (EntityAccess): before anything
+    // else is said of the layout.
+    if (($denied = EntityAccess::denied($display, 'update') ?? EntityAccess::permissionDenied('configure any layout', 'change a layout')) !== NULL) {
+      return $denied;
     }
 
     if (!$display->isLayoutBuilderEnabled()) {
@@ -645,6 +676,11 @@ class LayoutBuilderService {
     $display = $this->loadDisplay($entityType, $bundle);
     if (!$display) {
       return $this->noLayout($entityType, $bundle);
+    }
+    // Drupal's access, as on the site itself (EntityAccess): before anything
+    // else is said of the layout.
+    if (($denied = EntityAccess::denied($display, 'update') ?? EntityAccess::permissionDenied('configure any layout', 'change a layout')) !== NULL) {
+      return $denied;
     }
 
     if (!$display->isLayoutBuilderEnabled()) {
@@ -839,9 +875,9 @@ class LayoutBuilderService {
   protected function getOrCreateDisplay(string $entityType, string $bundle, string $viewMode = 'default') {
     $display = $this->loadDisplay($entityType, $bundle, $viewMode);
     if (!$display) {
-      // Create the display if it doesn't exist.
+      // A new display, not saved: the caller saves it with its change, once
+      // it is allowed to. It was saved here, before the access check.
       $display = $this->entityDisplayRepository->getViewDisplay($entityType, $bundle, $viewMode);
-      $display->save();
     }
     return $display;
   }

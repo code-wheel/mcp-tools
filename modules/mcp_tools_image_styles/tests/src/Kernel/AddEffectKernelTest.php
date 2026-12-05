@@ -6,6 +6,7 @@ namespace Drupal\Tests\mcp_tools_image_styles\Kernel;
 
 use Drupal\image\Entity\ImageStyle;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
 /**
  * An effect is added the way Drupal's image style form adds one.
@@ -16,6 +17,8 @@ use Drupal\KernelTests\KernelTestBase;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_image_styles')]
 final class AddEffectKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -28,6 +31,8 @@ final class AddEffectKernelTest extends KernelTestBase {
   public function testEffectsAreAddedInOrder(): void {
     $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'image', 'mcp_tools']);
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     ImageStyle::create(['name' => 'probe', 'label' => 'Probe'])->save();
     $service = $this->container->get('mcp_tools_image_styles.image_style_service');
@@ -60,6 +65,8 @@ final class AddEffectKernelTest extends KernelTestBase {
   public function testASettingTheEffectDoesNotHaveIsRefused(): void {
     $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'image', 'mcp_tools']);
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     ImageStyle::create(['name' => 'probe', 'label' => 'Probe'])->save();
 
@@ -78,6 +85,8 @@ final class AddEffectKernelTest extends KernelTestBase {
   public function testTheCreateToolGivesTheId(): void {
     $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'image', 'mcp_tools']);
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_image_styles_create');
     $tool->setInputValue('id', 'hero');

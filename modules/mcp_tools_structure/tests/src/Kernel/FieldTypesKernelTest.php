@@ -6,6 +6,7 @@ namespace Drupal\Tests\mcp_tools_structure\Kernel;
 
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\mcp_tools\Service\FieldInput;
 use Drupal\node\Entity\NodeType;
 
@@ -19,6 +20,8 @@ use Drupal\node\Entity\NodeType;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
 final class FieldTypesKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -82,6 +85,8 @@ final class FieldTypesKernelTest extends KernelTestBase {
   public function testListOfNumbers(): void {
     // Enabling a module gives a new container, with new services.
     $this->enableModules(['options']);
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     $service = $this->container->get('mcp_tools_structure.field');
 
@@ -105,6 +110,8 @@ final class FieldTypesKernelTest extends KernelTestBase {
    */
   public function testOptionsGivenAsItems(): void {
     $this->enableModules(['options']);
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     $service = $this->container->get('mcp_tools_structure.field');
 
@@ -147,6 +154,8 @@ final class FieldTypesKernelTest extends KernelTestBase {
    */
   public function testOptionsOnATypeWithoutOptions(): void {
     $this->enableModules(['options']);
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     $service = $this->container->get('mcp_tools_structure.field');
 
@@ -205,6 +214,8 @@ final class FieldTypesKernelTest extends KernelTestBase {
    * entity id ..." or "Getting the base fields is not supported ...".
    */
   public function testAnUnknownBundleNamesTheOnesThereAre(): void {
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $service = $this->container->get('mcp_tools_structure.field');
 
     $unknown = $service->addField('node', 'no_such_type', 'subtitle', 'string', 'Subtitle');

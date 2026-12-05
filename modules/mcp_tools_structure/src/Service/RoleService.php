@@ -7,6 +7,7 @@ namespace Drupal\mcp_tools_structure\Service;
 use Drupal\mcp_tools\Mcp\ToolNameSuggester;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
@@ -255,6 +256,11 @@ class RoleService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::createDenied('user_role')) !== NULL) {
+      return $denied;
+    }
+
     try {
       $role = Role::create([
         'id' => $id,
@@ -343,6 +349,11 @@ class RoleService {
         'error' => "Role '$id' not found. Use mcp_structure_list_roles to see available roles.",
       ];
     }
+    // Drupal's access, as on the site itself (EntityAccess): before any
+    // count, which a refused caller is not told.
+    if (($denied = EntityAccess::denied($role, 'delete')) !== NULL) {
+      return $denied;
+    }
 
     // Count users with this role.
     // SECURITY NOTE: accessCheck(FALSE) is intentional here.
@@ -426,6 +437,11 @@ class RoleService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($role, 'update')) !== NULL) {
+      return $denied;
+    }
+
     try {
       $granted = [];
       $alreadyHad = [];
@@ -496,6 +512,11 @@ class RoleService {
         'success' => FALSE,
         'error' => "Role '$roleId' not found. Use mcp_structure_list_roles to see available roles.",
       ];
+    }
+
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($role, 'update')) !== NULL) {
+      return $denied;
     }
 
     try {

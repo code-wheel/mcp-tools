@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_structure\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\Tests\mcp_tools\Traits\DeclaredOutputTypesTrait;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools_structure\Service\ContentTypeService;
@@ -15,6 +16,8 @@ use Drupal\taxonomy\Entity\Vocabulary;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
 final class StructureServicesKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   use DeclaredOutputTypesTrait;
 
@@ -61,6 +64,8 @@ final class StructureServicesKernelTest extends KernelTestBase {
   }
 
   public function testCreateAndDeleteContentType(): void {
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $create = $this->contentTypeService->createContentType('foo', 'Foo', [
       'create_body' => TRUE,
     ]);
@@ -74,6 +79,8 @@ final class StructureServicesKernelTest extends KernelTestBase {
   }
 
   public function testAddAndDeleteField(): void {
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $create = $this->contentTypeService->createContentType('bar', 'Bar', [
       'create_body' => FALSE,
     ]);

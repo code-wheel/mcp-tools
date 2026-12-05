@@ -8,6 +8,7 @@ use Drupal\block\Entity\Block;
 use Drupal\Core\Block\BlockManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ThemeHandlerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 
@@ -87,6 +88,11 @@ class BlockService {
     $regions = $this->visibleRegions($theme);
     if (!isset($regions[$region])) {
       return ['success' => FALSE, 'error' => "Region '$region' not found in theme '$theme'."];
+    }
+
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::createDenied('block')) !== NULL) {
+      return $denied;
     }
 
     try {
@@ -189,6 +195,11 @@ class BlockService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($block, 'delete')) !== NULL) {
+      return $denied;
+    }
+
     try {
       $pluginId = $block->getPluginId();
       $region = $block->getRegion();
@@ -248,6 +259,11 @@ class BlockService {
         'success' => FALSE,
         'error' => "Block '$blockId' not found. Use mcp_list_regions to see the placed blocks.",
       ];
+    }
+
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($block, 'update')) !== NULL) {
+      return $denied;
     }
 
     try {

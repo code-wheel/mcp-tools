@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_ultimate_cron\Service;
 
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 
@@ -126,6 +127,10 @@ class UltimateCronService {
           'code' => 'NOT_FOUND',
         ];
       }
+      // Drupal's access, as on the site itself (EntityAccess).
+      if (($denied = EntityAccess::permissionDenied('run cron jobs', 'run a cron job')) !== NULL) {
+        return $denied;
+      }
 
       /** @var \Drupal\ultimate_cron\Entity\CronJob $job */
       if (!$job->status()) {
@@ -204,6 +209,10 @@ class UltimateCronService {
           'code' => 'NOT_FOUND',
         ];
       }
+      // Drupal's access, as on the site itself (EntityAccess).
+      if (($denied = EntityAccess::denied($job, 'update')) !== NULL) {
+        return $denied;
+      }
 
       /** @var \Drupal\ultimate_cron\Entity\CronJob $job */
       if ($job->status()) {
@@ -261,6 +270,10 @@ class UltimateCronService {
           'error' => "Ultimate Cron job '$id' not found.",
           'code' => 'NOT_FOUND',
         ];
+      }
+      // Drupal's access, as on the site itself (EntityAccess).
+      if (($denied = EntityAccess::denied($job, 'update')) !== NULL) {
+        return $denied;
       }
 
       /** @var \Drupal\ultimate_cron\Entity\CronJob $job */
@@ -325,15 +338,14 @@ class UltimateCronService {
 
       /** @var \Drupal\ultimate_cron\Entity\CronJob $job */
       $logs = [];
+      $limit = max(1, min($limit, 500));
 
-      // Get log entries from the database.
-      $logEntries = $this->database->select('ultimate_cron_log', 'ucl')
-        ->fields('ucl')
-        ->condition('name', $id)
-        ->orderBy('start_time', 'DESC')
-        ->range(0, $limit)
-        ->execute()
-        ->fetchAll();
+      // Through the job's own logger: the database logger's table was read
+      // here, and a job set to Ultimate Cron's cache logger had runs the
+      // answer did not have. -1 is ULTIMATE_CRON_LOG_TYPE_ALL.
+      $logEntries = method_exists($job, 'getLogEntries')
+        ? $job->getLogEntries(defined('ULTIMATE_CRON_LOG_TYPE_ALL') ? ULTIMATE_CRON_LOG_TYPE_ALL : -1, $limit)
+        : [];
 
       foreach ($logEntries as $entry) {
         $logs[] = [

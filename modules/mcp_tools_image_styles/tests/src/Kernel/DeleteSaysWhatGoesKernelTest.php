@@ -6,6 +6,7 @@ namespace Drupal\Tests\mcp_tools_image_styles\Kernel;
 
 use Drupal\image\Entity\ImageStyle;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\responsive_image\Entity\ResponsiveImageStyle;
 
 /**
@@ -20,6 +21,8 @@ use Drupal\responsive_image\Entity\ResponsiveImageStyle;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_image_styles')]
 final class DeleteSaysWhatGoesKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -45,6 +48,8 @@ final class DeleteSaysWhatGoesKernelTest extends KernelTestBase {
       'image_mapping_type' => 'image_style',
       'image_mapping' => 'hero',
     ])->save();
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $service = $this->container->get('mcp_tools_image_styles.image_style_service');
 
     $refused = $service->deleteImageStyle('hero');

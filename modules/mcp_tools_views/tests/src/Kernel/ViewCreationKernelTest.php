@@ -7,6 +7,7 @@ namespace Drupal\Tests\mcp_tools_views\Kernel;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -24,6 +25,8 @@ use Drupal\views\Plugin\views\field\Broken;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_views')]
 final class ViewCreationKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   use UserCreationTrait;
 
@@ -65,6 +68,8 @@ final class ViewCreationKernelTest extends KernelTestBase {
     $this->installConfig(['system', 'mcp_tools']);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     $this->service = $this->container->get('mcp_tools_views.views');
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
   }
 
   /**
@@ -228,8 +233,8 @@ final class ViewCreationKernelTest extends KernelTestBase {
    */
   private function publishedNews(int $count): void {
     $this->installSchema('node', ['node_access']);
-    // The first user is uid 1, who may see all content.
-    $this->setUpCurrentUser();
+    // A user who may see all content and make views (ActsAsSiteAdminTrait).
+    $this->actAsSiteAdmin();
     NodeType::create(['type' => 'news', 'name' => 'News'])->save();
     for ($i = 1; $i <= $count; $i++) {
       Node::create(['type' => 'news', 'title' => "News $i", 'status' => 1])->save();
@@ -240,6 +245,10 @@ final class ViewCreationKernelTest extends KernelTestBase {
    * Runs a tool the way a model calls it and says whether it worked.
    */
   private function callTool(string $name, array $input): void {
+    // Not about who may: see ActsAsSiteAdminTrait.
+    if ($this->container->get('current_user')->isAnonymous()) {
+      $this->actAsSiteAdmin();
+    }
     $tool = $this->container->get('plugin.manager.tool')->createInstance($name);
     foreach ($input as $key => $value) {
       $tool->setInputValue($key, $value);

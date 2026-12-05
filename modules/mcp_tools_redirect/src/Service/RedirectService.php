@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_redirect\Service;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\LinkTarget;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
@@ -138,6 +139,11 @@ class RedirectService {
       return ['success' => FALSE, 'error' => 'Destination cannot be empty.'];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::createDenied('redirect', 'redirect')) !== NULL) {
+      return $denied;
+    }
+
     try {
       // Check if redirect already exists for this source.
       $existing = $this->findBySourceInternal($source, $language);
@@ -205,6 +211,10 @@ class RedirectService {
 
       if (!$redirect) {
         return ['success' => FALSE, 'error' => "Redirect with ID $id not found."];
+      }
+      // Drupal's access, as on the site itself (EntityAccess).
+      if (($denied = EntityAccess::denied($redirect, 'update')) !== NULL) {
+        return $denied;
       }
 
       $updatedFields = [];
@@ -292,6 +302,10 @@ class RedirectService {
       if (!$redirect) {
         return ['success' => FALSE, 'error' => "Redirect with ID $id not found."];
       }
+      // Drupal's access, as on the site itself (EntityAccess).
+      if (($denied = EntityAccess::denied($redirect, 'delete')) !== NULL) {
+        return $denied;
+      }
 
       $redirectData = $this->formatRedirect($redirect);
       $redirect->delete();
@@ -376,6 +390,10 @@ class RedirectService {
 
     if (empty($redirects)) {
       return ['success' => FALSE, 'error' => 'No redirects provided for import.'];
+    }
+    // Drupal's access, as on the site itself (EntityAccess): once for all.
+    if (($denied = EntityAccess::createDenied('redirect', 'redirect')) !== NULL) {
+      return $denied;
     }
 
     $created = [];

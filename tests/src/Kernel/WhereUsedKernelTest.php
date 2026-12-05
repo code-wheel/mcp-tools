@@ -140,6 +140,60 @@ final class WhereUsedKernelTest extends KernelTestBase {
   }
 
   /**
+   * A link by the page's path alias is a use of it.
+   *
+   * An editor pastes the address they see, and that is the alias. Such a
+   * link was not looked for: the page was deleted with "nothing points at
+   * it", and every link by its alias went to a page not found. The same
+   * care as for "/node/5": a longer alias, and another site's page with
+   * the same alias, are no link to this page.
+   */
+  public function testALinkByItsAlias(): void {
+    $target = $this->page('The target');
+    PathAlias::create(['path' => '/node/' . $target->id(), 'alias' => '/about-us', 'langcode' => 'en'])->save();
+    $text = static fn(string $html): array => ['field_text' => ['value' => $html, 'format' => 'plain_text']];
+    $this->page('By its alias', $text('<a href="/about-us">us</a>'));
+    $this->page('By its alias, with a query', $text("<a href='/about-us?tab=2'>us</a>"));
+    $this->page('By its alias in a link field', ['field_more' => ['uri' => 'internal:/about-us']]);
+    $this->page('A longer alias', $text('<a href="/about-us-team">team</a>'));
+    $this->page('Another site', $text('<a href="https://other.example/about-us">them</a>'));
+    $this->page('A link field to a longer alias', ['field_more' => ['uri' => 'internal:/about-us-team']]);
+
+    $usage = $this->container->get('mcp_tools.where_used')->of($target);
+    $titles = array_column($usage['items'], 'label');
+    sort($titles);
+    $this->assertSame(['By its alias', 'By its alias in a link field', 'By its alias, with a query'], $titles, 'A link by the alias was missed, or an address that only looks like it was taken: ' . json_encode($usage));
+  }
+
+  /**
+   * An alias is the whole address, and only a language goes in front.
+   *
+   * A landing page with the alias "/blog" was used by every post under
+   * "/blog/", and a page "/team" by "/about/team": a "/" after an alias
+   * was taken for a page of it, and any short word in front for a
+   * language (found by the review of 2026-12-02).
+   */
+  public function testAnAliasIsTheWholeAddress(): void {
+    $blog = $this->page('The blog');
+    PathAlias::create(['path' => '/node/' . $blog->id(), 'alias' => '/blog', 'langcode' => 'en'])->save();
+    $team = $this->page('The team');
+    PathAlias::create(['path' => '/node/' . $team->id(), 'alias' => '/team', 'langcode' => 'en'])->save();
+    $text = static fn(string $html): array => ['field_text' => ['value' => $html, 'format' => 'plain_text']];
+    $this->page('A post under the blog', $text('<a href="/blog/post-x">post</a>'));
+    $this->page('A link field to a post', ['field_more' => ['uri' => 'internal:/blog/post-x']]);
+    $this->page('Another section', $text('<a href="/about/team">them</a>'));
+    $this->page('The team in English', $text('<a href="/en/team">us</a>'));
+    $this->page('The blog itself', $text('<a href="/blog#latest">blog</a>'));
+
+    $where = $this->container->get('mcp_tools.where_used');
+    $this->assertSame(['The blog itself'], array_column($where->of($blog)['items'], 'label'), 'A page under the alias was taken for a link to it.');
+    $this->assertSame(['The team in English'], array_column($where->of($team)['items'], 'label'), 'A path that ends in the alias was taken for a link to it.');
+    // The page's own path keeps its pages: "/node/5/edit" links to it.
+    $this->page('Its edit form', $text('<a href="/node/' . $blog->id() . '/edit">edit</a>'));
+    $this->assertContains('Its edit form', array_column($where->of($blog)['items'], 'label'));
+  }
+
+  /**
    * The question keeps to a limit, and the delete does not search again.
    */
   public function testTheQuestionIsLimitedAndFoundOnce(): void {

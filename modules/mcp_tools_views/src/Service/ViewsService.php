@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_views\Service;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
@@ -190,6 +191,11 @@ class ViewsService {
     $options['fields'] = $fields;
     $options['sorts'] = $sort;
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::createDenied('view')) !== NULL) {
+      return $denied;
+    }
+
     try {
       // Build view configuration.
       $viewConfig = [
@@ -349,6 +355,10 @@ class ViewsService {
         'success' => FALSE,
         'error' => "There is no view '$id'. mcp_tools_list_config with prefix \"views.view.\" lists them.",
       ];
+    }
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($view, 'update')) !== NULL) {
+      return $denied;
     }
     $baseTable = (string) $view->get('base_table');
     $default = &$view->getDisplay('default');
@@ -512,6 +522,11 @@ class ViewsService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($view, 'delete')) !== NULL) {
+      return $denied;
+    }
+
     try {
       $label = $view->label();
       // What Drupal deletes with the view: the blocks of it that are
@@ -576,6 +591,11 @@ class ViewsService {
         'success' => FALSE,
         'error' => 'Invalid display type. Valid options: ' . implode(', ', array_keys(self::DISPLAY_TYPES)),
       ];
+    }
+
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($view, 'update')) !== NULL) {
+      return $denied;
     }
 
     try {
@@ -661,6 +681,11 @@ class ViewsService {
         'success' => FALSE,
         'error' => "View '$id' not found. Use mcp_tools_list_config with the prefix views.view to see the views.",
       ];
+    }
+
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($view, 'update')) !== NULL) {
+      return $denied;
     }
 
     try {

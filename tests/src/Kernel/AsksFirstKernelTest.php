@@ -73,7 +73,9 @@ final class AsksFirstKernelTest extends KernelTestBase {
     Role::create(['id' => 'builder', 'label' => 'Builder'])->save();
     // The first user is uid 1 and passes every permission check.
     $this->createUser();
-    $this->setUpCurrentUser([], ['mcp_tools use structure', 'mcp_tools use recipes']);
+    // And Drupal's own permission for roles: the tools ask it since
+    // 1.0.0-beta42; this test is about the question, not who may.
+    $this->setUpCurrentUser([], ['mcp_tools use structure', 'mcp_tools use recipes', 'administer permissions']);
     $this->config('mcp_tools.settings')
       ->set('access.allowed_scopes', ['read', 'write', 'admin'])
       ->set('access.read_only_mode', FALSE)

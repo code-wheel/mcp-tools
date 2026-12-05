@@ -6,6 +6,8 @@ namespace Drupal\mcp_tools_menus\Service;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Menu\MenuLinkManagerInterface;
+use Drupal\Core\Url;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
@@ -118,6 +120,11 @@ class MenuManagementService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::createDenied('menu')) !== NULL) {
+      return $denied;
+    }
+
     try {
       $menu = Menu::create([
         'id' => $id,
@@ -181,6 +188,11 @@ class MenuManagementService {
         'success' => FALSE,
         'error' => "Menu '$id' not found. Use mcp_tools_get_menus to see available menus.",
       ];
+    }
+    // Drupal's access, as on the site itself (EntityAccess): before any
+    // count, which a refused caller is not told.
+    if (($denied = EntityAccess::denied($menu, 'delete')) !== NULL) {
+      return $denied;
     }
 
     if (($refusal = ContentAtStake::refusal($this->accessManager, ContentAtStake::count($this->entityTypeManager, $menu), 'menu links')) !== NULL) {
@@ -253,6 +265,14 @@ class MenuManagementService {
       ];
     }
     $uri = $uriValidation['uri'];
+    if (($denied = $this->linkTargetDenied($uri)) !== NULL) {
+      return $denied;
+    }
+
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::createDenied('menu_link_content', 'menu_link_content')) !== NULL) {
+      return $denied;
+    }
 
     try {
       $linkData = [
@@ -347,6 +367,11 @@ class MenuManagementService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($menuLink, 'update')) !== NULL) {
+      return $denied;
+    }
+
     try {
       if (isset($updates['title'])) {
         $menuLink->set('title', $updates['title']);
@@ -373,6 +398,9 @@ class MenuManagementService {
             'success' => FALSE,
             'error' => 'Invalid URI: ' . $uriValidation['reason'],
           ];
+        }
+        if (($denied = $this->linkTargetDenied($uriValidation['uri'])) !== NULL) {
+          return $denied;
         }
         $menuLink->set('link', ['uri' => $uriValidation['uri']]);
       }
@@ -437,6 +465,11 @@ class MenuManagementService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($menuLink, 'delete')) !== NULL) {
+      return $denied;
+    }
+
     try {
       $title = $menuLink->getTitle();
       $menuName = $menuLink->getMenuName();
@@ -462,6 +495,31 @@ class MenuManagementService {
         'error' => 'Failed to delete menu link: ' . $e->getMessage(),
       ];
     }
+  }
+
+  /**
+   * The refusal when the user may not link to this page, or NULL.
+   *
+   * What core's link field asks on the menu link form (LinkAccess): the
+   * permission "link to any page", or access to the page linked to. The
+   * tools set any target a valid URI named.
+   */
+  private function linkTargetDenied(string $uri): ?array {
+    $denied = EntityAccess::permissionDenied('link to any page', "link to $uri");
+    if ($denied === NULL) {
+      return NULL;
+    }
+    try {
+      if (Url::fromUri($uri)->access()) {
+        return NULL;
+      }
+    }
+    catch (\Throwable) {
+      // A URI core cannot make a URL of is refused by validateMenuUri().
+      return NULL;
+    }
+    $denied['error'] = str_replace('that needs the permission "link to any page"', 'that needs the permission "link to any page", or access to that page', $denied['error']);
+    return $denied;
   }
 
   /**

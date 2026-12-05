@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_image_styles\Service;
 
 use Drupal\Core\Config\ConfigManagerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\image\ImageEffectManager;
@@ -126,6 +127,10 @@ class ImageStyleService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::createDenied('image_style')) !== NULL) {
+      return $denied;
+    }
     $style = $storage->create([
       'name' => $id,
       'label' => $label,
@@ -161,6 +166,10 @@ class ImageStyleService {
         'error' => "Image style '$styleId' not found.",
         'code' => 'NOT_FOUND',
       ];
+    }
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($style, 'delete')) !== NULL) {
+      return $denied;
     }
 
     // Check for usage in fields.
@@ -213,6 +222,10 @@ class ImageStyleService {
         'error' => "Image style '$styleId' not found.",
         'code' => 'NOT_FOUND',
       ];
+    }
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($style, 'update')) !== NULL) {
+      return $denied;
     }
 
     // Validate effect exists.
@@ -283,6 +296,10 @@ class ImageStyleService {
         'error' => "Image style '$styleId' not found.",
         'code' => 'NOT_FOUND',
       ];
+    }
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($style, 'update')) !== NULL) {
+      return $denied;
     }
 
     // Check effect exists.

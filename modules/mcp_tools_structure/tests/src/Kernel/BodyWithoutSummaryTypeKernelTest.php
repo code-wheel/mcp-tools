@@ -7,6 +7,7 @@ namespace Drupal\Tests\mcp_tools_structure\Kernel;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
 /**
  * A body field on a site that has no text_with_summary field type.
@@ -19,6 +20,8 @@ use Drupal\KernelTests\KernelTestBase;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
 final class BodyWithoutSummaryTypeKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -58,6 +61,8 @@ final class BodyWithoutSummaryTypeKernelTest extends KernelTestBase {
   public function testBodyIsALongText(): void {
     $this->assertFalse($this->container->get('plugin.manager.field.field_type')->hasDefinition('text_with_summary'));
 
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $result = $this->container->get('mcp_tools_structure.content_type')->createContentType('plain', 'Plain', ['create_body' => TRUE]);
     $this->assertTrue($result['success'], (string) ($result['error'] ?? ''));
 
@@ -73,6 +78,8 @@ final class BodyWithoutSummaryTypeKernelTest extends KernelTestBase {
    * A field asked for with a summary is a long text, and the answer says so.
    */
   public function testAFieldWithSummaryBecomesALongText(): void {
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools_structure.content_type')->createContentType('plain', 'Plain', ['create_body' => FALSE]);
     $this->container->get('entity_field.manager')->clearCachedFieldDefinitions();
     $this->container->get('entity_type.bundle.info')->clearCachedBundles();

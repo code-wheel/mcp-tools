@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools_pathauto\Service;
 
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\pathauto\PathautoGeneratorInterface;
@@ -143,6 +144,10 @@ class PathautoService {
       if ($storage->load($id)) {
         return ['success' => FALSE, 'error' => "Pattern with ID '$id' already exists."];
       }
+      // Drupal's access, as on the site itself (EntityAccess).
+      if (($denied = EntityAccess::createDenied('pathauto_pattern')) !== NULL) {
+        return $denied;
+      }
 
       // Validate entity type.
       $entityTypeDefinition = $this->entityTypeManager->getDefinition($entityType, FALSE);
@@ -222,6 +227,10 @@ class PathautoService {
 
       if (!$pattern) {
         return ['success' => FALSE, 'error' => "Pattern '$id' not found."];
+      }
+      // Drupal's access, as on the site itself (EntityAccess).
+      if (($denied = EntityAccess::denied($pattern, 'update')) !== NULL) {
+        return $denied;
       }
 
       $updated = [];
@@ -319,6 +328,10 @@ class PathautoService {
       if (!$pattern) {
         return ['success' => FALSE, 'error' => "Pattern '$id' not found."];
       }
+      // Drupal's access, as on the site itself (EntityAccess).
+      if (($denied = EntityAccess::denied($pattern, 'delete')) !== NULL) {
+        return $denied;
+      }
 
       $label = $pattern->label();
       $pattern->delete();
@@ -361,6 +374,13 @@ class PathautoService {
    */
   public function generateAliases(string $entityType, ?string $bundle = NULL, bool $update = FALSE, int $after = 0, int $size = self::GENERATE_SIZE): array {
     $size = max(1, min($size, self::GENERATE_SIZE));
+    // What Pathauto's own bulk form asks: "administer pathauto" or "bulk
+    // update aliases" (EntityAccess). Before anything is read.
+    $denied = EntityAccess::permissionDenied('bulk update aliases', 'generate aliases in bulk');
+    if ($denied !== NULL && EntityAccess::permissionDenied('administer pathauto', 'generate aliases in bulk') !== NULL) {
+      $denied['error'] = str_replace('the permission "bulk update aliases"', 'the permission "bulk update aliases" or "administer pathauto"', $denied['error']);
+      return $denied;
+    }
     try {
       // Validate entity type.
       $entityTypeDefinition = $this->entityTypeManager->getDefinition($entityType, FALSE);

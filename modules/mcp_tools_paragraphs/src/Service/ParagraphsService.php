@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
@@ -150,6 +151,11 @@ class ParagraphsService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::createDenied('paragraphs_type')) !== NULL) {
+      return $denied;
+    }
+
     try {
       $paragraphType = ParagraphsType::create([
         'id' => $id,
@@ -211,6 +217,11 @@ class ParagraphsService {
         'success' => FALSE,
         'error' => "Paragraph type '$id' not found.",
       ];
+    }
+    // Drupal's access, as on the site itself (EntityAccess): before any
+    // count, which a refused caller is not told.
+    if (($denied = EntityAccess::denied($paragraphType, 'delete')) !== NULL) {
+      return $denied;
     }
 
     // Check for existing paragraphs using this type.
@@ -350,6 +361,11 @@ class ParagraphsService {
     $allowedValues = NULL;
     $targetBundles = [];
     $targetType = FieldInput::referenceTarget($typeConfig, $settings['target_type'] ?? NULL);
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied('administer paragraph fields', 'add a field to a paragraph type')) !== NULL) {
+      return $denied;
+    }
+
     try {
       if (in_array($typeConfig['type'], ['list_string', 'list_integer'], TRUE) && isset($settings['allowed_values'])) {
         $allowedValues = $this->formatAllowedValues($settings['allowed_values']);
@@ -490,6 +506,11 @@ class ParagraphsService {
         'error' => "Field '$fieldName' not found on paragraph.$bundle. Use mcp_paragraphs_get_type to see available fields.",
       ];
     }
+    // Drupal's access, as on the site itself (EntityAccess): before any
+    // count, which a refused caller is not told.
+    if (($denied = EntityAccess::denied($field, 'delete')) !== NULL) {
+      return $denied;
+    }
 
     if (($refusal = ContentAtStake::refusal($this->accessManager, ContentAtStake::count($this->entityTypeManager, $field), 'paragraphs with a value in this field')) !== NULL) {
       return $refusal;
@@ -497,19 +518,23 @@ class ParagraphsService {
 
     try {
       $label = $field->label();
+      // What Drupal deletes or changes with the field beyond its place in
+      // the displays: a view of it goes with its storage, when this is the
+      // storage's last field. Asked before the delete.
+      $dependents = ConfigDependents::of($field);
       $field->delete();
 
       $this->auditLogger->logSuccess('delete_paragraph_field', 'field_config', $fieldConfigId, [
         'label' => $label,
-      ]);
+      ] + ConfigDependents::names($dependents));
 
       return [
         'success' => TRUE,
         'data' => [
           'field_name' => $fieldName,
           'bundle' => $bundle,
-          'message' => "Field '$label' ($fieldName) deleted from paragraph.$bundle.",
-        ],
+          'message' => "Field '$label' ($fieldName) deleted from paragraph.$bundle." . ConfigDependents::after($dependents),
+        ] + ConfigDependents::names($dependents),
       ];
     }
     catch (\Exception $e) {

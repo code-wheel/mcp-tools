@@ -47,7 +47,9 @@ final class RoleRulesKernelTest extends KernelTestBase {
     Role::create(['id' => 'site_owner', 'label' => 'Site owner', 'is_admin' => TRUE])->save();
     // The first user is uid 1 and passes every permission check.
     $this->createUser();
-    $this->setUpCurrentUser([], ['mcp_tools use structure']);
+    // And Drupal's own permission for roles: the tools ask it since
+    // 1.0.0-beta42. The rules here are the ones on top of it.
+    $this->setUpCurrentUser([], ['mcp_tools use structure', 'administer permissions']);
     $this->config('mcp_tools.settings')
       ->set('access.allowed_scopes', ['read', 'write'])
       ->set('access.read_only_mode', FALSE)

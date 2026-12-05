@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\Core\Field\FormatterPluginManager;
 use Drupal\Core\Field\WidgetPluginManager;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\SummaryType;
 use Drupal\mcp_tools\Service\AccessManager;
@@ -177,6 +178,11 @@ class FieldService {
         'success' => FALSE,
         'error' => "Layout Builder is on for $entityType.$bundle, so its layout decides what is shown, not these settings. mcp_layout_get shows the layout, and the other mcp_layout_ tools change it.",
       ];
+    }
+    // Drupal's access, as on the site itself (EntityAccess): "administer
+    // node display" or "administer node form display".
+    if (($denied = EntityAccess::denied($display, 'update')) !== NULL) {
+      return $denied;
     }
 
     if (!empty($settings['hidden'])) {
@@ -499,6 +505,11 @@ class FieldService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied("administer $entityType fields", "add a field to $entityType")) !== NULL) {
+      return $denied;
+    }
+
     try {
       // Check if field storage exists (might be used on other bundles).
       $fieldStorageId = "$entityType.$fieldName";
@@ -650,6 +661,11 @@ class FieldService {
         'success' => FALSE,
         'error' => "Field '$fieldName' not found on $entityType.$bundle. Use mcp_structure_get_content_type to see available fields.",
       ];
+    }
+    // Drupal's access, as on the site itself (EntityAccess): before any
+    // count, which a refused caller is not told.
+    if (($denied = EntityAccess::denied($field, 'delete')) !== NULL) {
+      return $denied;
     }
 
     if (($refusal = ContentAtStake::refusal($this->accessManager, ContentAtStake::count($this->entityTypeManager, $field), 'items with a value in this field')) !== NULL) {

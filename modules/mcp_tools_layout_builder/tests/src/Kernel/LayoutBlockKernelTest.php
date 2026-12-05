@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_layout_builder\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\layout_builder\Entity\LayoutBuilderEntityViewDisplay;
 use Drupal\node\Entity\NodeType;
 
@@ -18,6 +19,8 @@ use Drupal\node\Entity\NodeType;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_layout_builder')]
 final class LayoutBlockKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -47,6 +50,8 @@ final class LayoutBlockKernelTest extends KernelTestBase {
     $this->installEntitySchema('node');
     $this->installConfig(['system', 'filter', 'node', 'mcp_tools']);
     NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     $service = $this->container->get('mcp_tools_layout_builder.layout_builder');
 

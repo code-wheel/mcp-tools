@@ -118,6 +118,11 @@ class MediaService {
     // used to document the short names, so they stay accepted.
     $sourcePlugin = ['audio' => 'audio_file', 'video' => 'video_file'][$sourcePlugin] ?? $sourcePlugin;
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::createDenied('media_type')) !== NULL) {
+      return $denied;
+    }
+
     try {
       // The type, its source field and the displays, as the media type form
       // makes them; undone when a step fails.
@@ -187,6 +192,11 @@ class MediaService {
         'success' => FALSE,
         'error' => "Cannot delete media type '$id': $trashed media entities of this type are in the trash. A person has to restore them or empty the trash first.",
       ];
+    }
+
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::denied($mediaType, 'delete')) !== NULL) {
+      return $denied;
     }
 
     try {

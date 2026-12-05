@@ -489,6 +489,8 @@ class SearchApiService {
 
       // Execute search.
       $results = $query->execute();
+      // The database backend counts as a string.
+      $total = (int) $results->getResultCount();
 
       $items = [];
       $notShown = 0;
@@ -549,11 +551,14 @@ class SearchApiService {
         'success' => TRUE,
         'data' => [
           'items' => $items,
-          'total' => $results->getResultCount(),
+          'total' => $total,
           'not_shown' => $notShown,
           'limit' => $limit,
           'offset' => $offset,
-          'has_more' => ($offset + count($items)) < $results->getResultCount(),
+          // Counted on what the backend gave, not on what is shown: with a
+          // result the user may not see, it said there was more after the
+          // last page.
+          'has_more' => ($offset + count($results->getResultItems())) < $total,
           'index' => $indexId,
           'keywords' => $keywords,
         ],

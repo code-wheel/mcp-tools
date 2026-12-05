@@ -120,23 +120,26 @@ only, so keep Tool API at beta12. When a Tool API release allows Drupal
 12, remove the patch, the `drupal-lenient` entry and the pin.
 
 For `mcp_tools_ai` on Drupal 12 you need Drupal AI 1.6 or later (1.5
-does not allow 12). Its dependency `field_validation` does not allow 12
-yet, so let it in the same way:
+does not allow 12). Its dependency `field_validation` allows 12 since
+3.0.1, so no lenient entry is needed for it:
 
 ```bash
-composer config --merge --json extra.drupal-lenient.allowed-list '["drupal/field_validation"]'
 composer require drupal/ai:^1.6@beta
 ```
+
+If you added `drupal/field_validation` to the lenient list for an
+earlier version of these steps, you can take it out again.
 
 What we ran on Drupal 12.0.0-beta2 and 12.0.0-rc1: a new site built with
 these steps, our server over STDIO and HTTP with the official JavaScript
 and Python clients, and our unit and kernel tests. On rc1 also the tests
-of `mcp_tools_ai` with Drupal AI 1.6.0-beta1, and of the submodules for
+of `mcp_tools_ai` with Drupal AI 1.6.0-beta1 (on a new site with
+`field_validation` 3.0.1 and no lenient entry for it), and of the submodules for
 Pathauto, Migrate Plus, Search API, Trash and Metatag (2.2.8) with their
 Drupal 12 releases. Not yet: every tool on Drupal 12.
 
 Some submodules are third-party integrations with a module that does
-not allow Drupal 12 yet (checked 2026-12-01). They can be enabled there
+not allow Drupal 12 yet (checked 2026-12-02). They can be enabled there
 once it does:
 `mcp_tools_paragraphs` (Paragraphs),
 `mcp_tools_webform` (Webform), `mcp_tools_redirect` (Redirect),
@@ -369,9 +372,17 @@ Drupal permission of its own.
 
 ### 2. Entity access
 
-On a new site a tool may do to a node, a media item or a user what the
-tool user may do on the site: edit a node only with permission to edit
-it, see it only with permission to see it. A site that updated from
+On a new site a tool may do to a node, a media item, a user, a webform
+or a webform submission what the tool user may do on the site: edit a
+node only with permission to edit it, see it only with permission to
+see it. A submission is read as Webform shows it to that user, without
+the elements marked private or kept for other roles. The same holds for
+menus and their links, redirects, views, image styles, blocks, roles,
+fields, content types, vocabularies and terms, paragraph types, Pathauto
+patterns, media types, Layout Builder displays and Ultimate Cron jobs:
+the tool user needs Drupal's own permission for them ("administer menu",
+"administer views", "administer node fields" and so on), not only the
+tool permission ("mcp_tools use menus"). A site that updated from
 1.0.0-beta22 or earlier has the tool permission decide alone until you
 tick "Tools follow Drupal entity access" on the settings form. Give the
 tool user the Drupal permissions it needs first.

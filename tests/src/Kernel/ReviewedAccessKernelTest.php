@@ -124,7 +124,9 @@ final class ReviewedAccessKernelTest extends KernelTestBase {
   public function testARoleOfSuchAnAccountIsNotFilled(): void {
     $users = $this->container->get('mcp_tools_users.user');
     $roles = $this->container->get('mcp_tools_structure.role');
-    $this->session(['administer users'], ['read', 'write', 'admin']);
+    // Drupal's own permission for roles too: the tools ask it since
+    // 1.0.0-beta42, and the refusals below are the rules on top of it.
+    $this->session(['administer users', 'administer permissions'], ['read', 'write', 'admin']);
     $this->assertTrue($roles->createRole('later', 'Later')['success']);
     $made = $users->createUser('puppet', 'p@example.com', ['password' => 'chosen', 'roles' => ['later']]);
     $this->assertTrue($made['success']);
@@ -142,7 +144,8 @@ final class ReviewedAccessKernelTest extends KernelTestBase {
    */
   public function testOwnRolesGetNoPlainPermission(): void {
     $roles = $this->container->get('mcp_tools_structure.role');
-    $me = $this->session(['administer users']);
+    // Drupal's own permission for roles too (see above).
+    $me = $this->session(['administer users', 'administer permissions']);
     $own = $me->getRoles(TRUE)[0];
     foreach ([$own, 'authenticated'] as $role) {
       $this->assertFalse($roles->grantPermissions($role, ['access user profiles'])['success'], $role);

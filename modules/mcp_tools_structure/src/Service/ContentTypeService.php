@@ -219,6 +219,11 @@ class ContentTypeService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::createDenied('node_type')) !== NULL) {
+      return $denied;
+    }
+
     try {
       $nodeType = $this->entityTypeManager->getStorage('node_type')->create([
         'type' => $id,
@@ -289,6 +294,11 @@ class ContentTypeService {
         'success' => FALSE,
         'error' => "Content type '$id' not found.",
       ];
+    }
+    // Drupal's access, as on the site itself (EntityAccess): before any
+    // count, which a refused caller is not told.
+    if (($denied = EntityAccess::denied($nodeType, 'delete')) !== NULL) {
+      return $denied;
     }
 
     // Check for existing content.

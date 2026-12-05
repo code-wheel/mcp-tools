@@ -196,6 +196,11 @@ class TaxonomyManagementService {
       ];
     }
 
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::createDenied('taxonomy_vocabulary')) !== NULL) {
+      return $denied;
+    }
+
     try {
       $vocabulary = $this->entityTypeManager->getStorage('taxonomy_vocabulary')->create([
         'vid' => $id,
@@ -275,6 +280,11 @@ class TaxonomyManagementService {
         'error' => "Term '$name' already exists in vocabulary '$vocabulary'.",
         'existing_tid' => reset($existing),
       ];
+    }
+
+    // Drupal's access, as on the site itself (EntityAccess).
+    if (($denied = EntityAccess::createDenied('taxonomy_term', $vocabulary)) !== NULL) {
+      return $denied;
     }
 
     try {

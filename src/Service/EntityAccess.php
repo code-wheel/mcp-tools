@@ -13,17 +13,30 @@ use Drupal\Core\Entity\FieldableEntityInterface;
  * The content, media, scheduler, metatag, clone, moderation, user and
  * batch tools checked the connection's scope and the tool's permission,
  * not the entity: a user who may not edit a node edited it through a
- * tool. Now a tool may do to an entity what its user may do in Drupal, on a
- * site with access.entity_access (new sites; a site that updates keeps the
- * old way until someone ticks it).
+ * tool. Since 1.0.0-beta42 the webform, menu, redirect, view, image style,
+ * block, role and field tools ask it too: for config Drupal's access is
+ * the admin permission of its type ("administer menu", "administer
+ * views"), which the tool permission ("mcp_tools use menus") stood in
+ * for. Now a tool may do to an entity what its user may do in Drupal, on
+ * a site with access.entity_access (new sites; a site that updates keeps
+ * the old way until someone ticks it).
  */
 final class EntityAccess {
 
   /**
    * The refusal when the current user may not do $operation, or NULL.
    */
-  public static function denied(EntityInterface $entity, string $operation): ?array {
-    if (!self::applies() || $entity->access($operation)) {
+  public static function denied(object $entity, string $operation): ?array {
+    // No site, nothing to ask: a unit test's stand-in goes through, as
+    // before. On a site, what is not an entity is refused: its access
+    // cannot be asked, and a check that cannot be made does not let it by.
+    if (!self::applies()) {
+      return NULL;
+    }
+    if (!$entity instanceof EntityInterface) {
+      return self::refusal(sprintf('Drupal\'s access to this %s cannot be asked.', get_debug_type($entity)));
+    }
+    if ($entity->access($operation)) {
       return NULL;
     }
     return self::refusal(sprintf('This user may not %s %s %s.', $operation, $entity->getEntityTypeId(), $entity->id()));
@@ -41,6 +54,20 @@ final class EntityAccess {
       return NULL;
     }
     return self::refusal(sprintf('This user may not create %s%s.', $entityTypeId, $bundle !== NULL ? " of type $bundle" : ''));
+  }
+
+  /**
+   * The refusal when the current user lacks a permission, or NULL.
+   *
+   * For a write that has no entity to ask yet, where Drupal's own access
+   * for it is that permission: a new field is "administer node fields",
+   * as core's field storage access asks it.
+   */
+  public static function permissionDenied(string $permission, string $doing): ?array {
+    if (!self::applies() || \Drupal::currentUser()->hasPermission($permission)) {
+      return NULL;
+    }
+    return self::refusal(sprintf('This user may not %s: that needs the permission "%s".', $doing, $permission));
   }
 
   /**
