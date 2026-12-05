@@ -9,6 +9,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_tools\Service\ConfigDependents;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
@@ -78,7 +79,10 @@ class DisableTheme extends McpToolsToolBase implements AsksFirstInterface {
    */
   public function reasonToAsk(array $arguments): ?string {
     $theme = $arguments['theme'] ?? NULL;
-    if (!is_string($theme) || $theme === '' || !\Drupal::service('theme_handler')->themeExists($theme)) {
+    // A user who may not change themes is refused by the call itself, and
+    // is told nothing of the theme's blocks first.
+    if (!is_string($theme) || $theme === '' || !\Drupal::service('theme_handler')->themeExists($theme)
+      || EntityAccess::permissionDenied('administer themes', 'change the site\'s themes') !== NULL) {
       return NULL;
     }
     // The default and the admin theme are not uninstalled: the call says

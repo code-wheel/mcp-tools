@@ -379,10 +379,12 @@ see it. A submission is read as Webform shows it to that user, without
 the elements marked private or kept for other roles. The same holds for
 menus and their links, redirects, views, image styles, blocks, roles,
 fields, content types, vocabularies and terms, paragraph types, Pathauto
-patterns, media types, Layout Builder displays and Ultimate Cron jobs:
-the tool user needs Drupal's own permission for them ("administer menu",
-"administer views", "administer node fields" and so on), not only the
-tool permission ("mcp_tools use menus"). A site that updated from
+patterns, media types, Layout Builder displays and Ultimate Cron jobs,
+and for the site's settings: themes, caches, cron, the sitemap, config
+export, recipes, site templates, Search API indexes, migrations and
+undo. The tool user needs Drupal's own permission for them ("administer
+menu", "administer themes", "administer site configuration" and so on),
+not only the tool permission ("mcp_tools use menus"). A site that updated from
 1.0.0-beta22 or earlier has the tool permission decide alone until you
 tick "Tools follow Drupal entity access" on the settings form. Give the
 tool user the Drupal permissions it needs first.

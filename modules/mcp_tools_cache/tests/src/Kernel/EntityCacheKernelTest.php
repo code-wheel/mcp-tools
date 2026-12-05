@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_cache\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
 /**
  * Clearing an entity's cache uses its own tags, and needs the entity.
@@ -15,6 +16,8 @@ use Drupal\KernelTests\KernelTestBase;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_cache')]
 final class EntityCacheKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -29,6 +32,8 @@ final class EntityCacheKernelTest extends KernelTestBase {
     $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'mcp_tools']);
     \Drupal\user\Entity\Role::create(['id' => 'editor', 'label' => 'Editor'])->save();
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $service = $this->container->get('mcp_tools_cache.cache_service');
 
     $missing = $service->clearEntityCache('node', 999999);

@@ -12,6 +12,7 @@ use Drupal\Core\Extension\ThemeExtensionList;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\State\StateInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Psr\Log\LoggerInterface;
@@ -358,6 +359,11 @@ class RecipesService {
         'code' => 'INSUFFICIENT_SCOPE',
       ];
     }
+    // Drupal's own permission for it (EntityAccess): a recipe installs
+    // modules and changes config, as the Extend page does.
+    if (($denied = EntityAccess::permissionDenied('administer modules', 'apply a recipe, which can install modules and change any setting')) !== NULL) {
+      return $denied;
+    }
 
     // A recipe may bring content, itself or in a recipe it includes, and
     // its config actions may change any setting, config-only mode among
@@ -579,6 +585,11 @@ class RecipesService {
         'error' => 'Creating recipes requires admin scope.',
         'code' => 'INSUFFICIENT_SCOPE',
       ];
+    }
+    // Drupal's own permission for it (EntityAccess): a recipe installs
+    // modules and changes config, as the Extend page does.
+    if (($denied = EntityAccess::permissionDenied('administer site configuration', 'write a recipe')) !== NULL) {
+      return $denied;
     }
 
     // Validate recipe name (machine name format).

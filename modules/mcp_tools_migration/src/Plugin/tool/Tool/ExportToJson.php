@@ -62,7 +62,12 @@ use Drupal\tool\TypedData\InputDefinition;
     'total' => new OutputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Total'),
-      description: new TranslatableMarkup('Nodes of the type the user may view.'),
+      description: new TranslatableMarkup('Items of the type the query found. Those the user may not see are among them on a site without node access modules: not_shown counts them on this page.'),
+    ),
+    'not_shown' => new OutputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Not shown'),
+      description: new TranslatableMarkup('Items on this page the user may not see, such as unpublished content of others: counted, not exported.'),
     ),
     'next_offset' => new OutputDefinition(
       data_type: 'integer',

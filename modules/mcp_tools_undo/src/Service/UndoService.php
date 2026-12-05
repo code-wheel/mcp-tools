@@ -12,6 +12,7 @@ use Drupal\Core\Config\Entity\ConfigEntityStorageInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\RevisionLogInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\Core\Session\AccountInterface;
@@ -87,6 +88,18 @@ class UndoService {
     if (isset($record['undone_by'])) {
       return ['success' => FALSE, 'error' => "The call '$callId' was undone already.", 'code' => 'ALREADY_UNDONE'];
     }
+    // Drupal's access for each change, as on the site (EntityAccess): an
+    // undo deletes what a call made, makes again what it deleted, and puts
+    // back what it changed. Undoing one's own "made" deleted it whoever may
+    // delete it. All asked first, before a limit is counted or anything is
+    // put back.
+    foreach (array_reverse($record['changes']) as $change) {
+      if (($denied = $this->deniedChange($change)) !== NULL) {
+        $denied['error'] = 'Nothing was undone. ' . $denied['error'];
+        return $denied;
+      }
+    }
+
     // Another account's call needs the admin scope.
     $mine = (int) $record['uid'] === (int) $this->currentUser->id();
     $allowed = $byPerson || ($mine ? $this->accessManager->canWrite('write', count($record['changes'])) : $this->accessManager->canAdmin('structure', count($record['changes'])));
@@ -182,6 +195,139 @@ class UndoService {
     $same = isset($after['revision']) ? $now['revision'] === $after['revision']
       : (isset($after['changed']) ? $now['changed'] === $after['changed'] : $now['hash'] === $after['hash']);
     return $same ? NULL : "The $what was changed since.";
+  }
+
+  /**
+   * The refusal for one change the user may not undo, or NULL.
+   *
+   * @param array<string, mixed> $change
+   *   One change of the call, as the journal keeps it.
+   */
+  protected function deniedChange(array $change): ?array {
+    if (!EntityAccess::applies()) {
+      return NULL;
+    }
+    if ($change['kind'] === 'entity') {
+      return $this->deniedEntityChange($change);
+    }
+    $name = (string) $change['name'];
+    $entityTypeId = $this->configManager->getEntityTypeIdByName($name);
+    if ($entityTypeId === NULL) {
+      return $this->deniedSetting($name, (array) ($change['data_before'] ?? []));
+    }
+    $entity = $this->configManager->loadConfigEntityByName($name);
+    if ($change['op'] !== 'deleted' && $entity !== NULL) {
+      return EntityAccess::denied($entity, $change['op'] === 'made' ? 'delete' : 'update');
+    }
+    // Made again from what it was. Some config has no create access of its
+    // own (no admin permission): a field and a display ask what Field UI
+    // asks for them.
+    $data = (array) ($change['data_before'] ?? []);
+    $target = (string) ($data['entity_type'] ?? $data['targetEntityType'] ?? '');
+    return match ($entityTypeId) {
+      'field_config', 'field_storage_config', 'base_field_override' => EntityAccess::permissionDenied("administer $target fields", "put back the field $name"),
+      'entity_view_display' => EntityAccess::permissionDenied("administer $target display", "put back the display $name"),
+      'entity_form_display' => EntityAccess::permissionDenied("administer $target form display", "put back the form display $name"),
+      default => $this->entityTypeManager->getDefinition($entityTypeId)->getAdminPermission()
+        ? EntityAccess::createDenied($entityTypeId)
+        : EntityAccess::permissionDenied('administer site configuration', "put back $name"),
+    };
+  }
+
+  /**
+   * The refusal for one change of content the user may not undo, or NULL.
+   *
+   * What was made is deleted: delete access. What was deleted is made
+   * again as it was: create access, and the access to set each field it
+   * had (its owner, its status, its dates). What was changed is put back:
+   * update access, the access to set each field that changes back, and for
+   * a node going back to a revision "revert revision", as the revision tool
+   * asks.
+   *
+   * @param array<string, mixed> $change
+   *   One change of content, as the journal keeps it.
+   */
+  protected function deniedEntityChange(array $change): ?array {
+    if (!$this->entityTypeManager->hasDefinition($change['entity_type'])) {
+      return NULL;
+    }
+    $storage = $this->entityTypeManager->getStorage($change['entity_type']);
+    $type = $storage->getEntityType();
+    $own = array_filter([
+      $type->getKey('id'),
+      $type->getKey('uuid'),
+      $type->getKey('revision'),
+      $type->getKey('bundle'),
+      $type->getKey('langcode'),
+      'default_langcode',
+      'changed',
+    ]);
+    if ($change['op'] === 'deleted') {
+      $bundleKey = (string) $type->getKey('bundle');
+      $bundle = $bundleKey === '' ? NULL : ($change['values_before'][$bundleKey][0]['target_id'] ?? $change['values_before'][$bundleKey][0]['value'] ?? NULL);
+      if (($denied = EntityAccess::createDenied($change['entity_type'], is_string($bundle) ? $bundle : NULL)) !== NULL) {
+        return $denied;
+      }
+      $probe = $storage->create($bundleKey !== '' && is_string($bundle) ? [$bundleKey => $bundle] : []);
+      $fields = array_diff(array_keys((array) $change['values_before']), $own);
+      return EntityAccess::fieldsDenied($probe, array_values(array_filter($fields, static fn($f) => !str_starts_with((string) $f, 'revision_'))));
+    }
+    $entity = $storage->load($change['id']);
+    if ($entity === NULL) {
+      return NULL;
+    }
+    if ($change['op'] === 'made') {
+      return EntityAccess::denied($entity, 'delete');
+    }
+    if (($denied = EntityAccess::denied($entity, 'update')) !== NULL) {
+      return $denied;
+    }
+    if (isset($change['revision_before']) && $change['entity_type'] === 'node' && ($before = $storage->loadRevision($change['revision_before'])) !== NULL
+      && ($denied = EntityAccess::denied($before, 'revert revision')) !== NULL) {
+      return $denied;
+    }
+    // The fields that change back: the ones the change recorded.
+    $back = [];
+    foreach ((array) ($change['values_before'] ?? []) as $field => $items) {
+      if (!in_array($field, $own, TRUE) && !str_starts_with((string) $field, 'revision_') && $entity->hasField($field) && $entity->get($field)->getValue() != $items) {
+        $back[] = $field;
+      }
+    }
+    return EntityAccess::fieldsDenied($entity, $back);
+  }
+
+  /**
+   * The refusal for a plain setting the user may not put back, or NULL.
+   *
+   * The permission the setting's own page asks: themes and their settings
+   * "administer themes", the module list "administer modules" (and themes
+   * for its themes), the sitemap's "administer sitemap settings", the
+   * account settings "administer account settings", the rest "administer
+   * site configuration".
+   *
+   * @param string $name
+   *   The setting's config name.
+   * @param array<string, mixed> $before
+   *   What the setting was.
+   */
+  protected function deniedSetting(string $name, array $before): ?array {
+    $doing = "put back the setting $name";
+    if ($name === 'core.extension') {
+      $now = $this->configFactory->get($name)->getRawData();
+      if (($now['module'] ?? []) != ($before['module'] ?? []) && ($denied = EntityAccess::permissionDenied('administer modules', $doing)) !== NULL) {
+        return $denied;
+      }
+      return ($now['theme'] ?? []) != ($before['theme'] ?? []) ? EntityAccess::permissionDenied('administer themes', $doing) : NULL;
+    }
+    $themes = array_keys((array) $this->configFactory->get('core.extension')->get('theme'));
+    $prefix = explode('.', $name)[0];
+    $permission = match (TRUE) {
+      $name === 'system.theme' || $name === 'system.theme.global' || ($name === "$prefix.settings" && in_array($prefix, $themes, TRUE)) => 'administer themes',
+      $prefix === 'simple_sitemap' => 'administer sitemap settings',
+      $name === 'user.settings' || $name === 'user.mail' => 'administer account settings',
+      default => 'administer site configuration',
+    };
+    return EntityAccess::permissionDenied($permission, $doing);
   }
 
   /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_theme\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
 /**
  * Enabling and disabling a theme, on real services.
@@ -17,6 +18,8 @@ use Drupal\KernelTests\KernelTestBase;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_theme')]
 final class ThemeEnableKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -37,6 +40,8 @@ final class ThemeEnableKernelTest extends KernelTestBase {
   public function testEnableAndDisable(): void {
     $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'mcp_tools']);
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     $service = $this->container->get('mcp_tools_theme.theme');
 

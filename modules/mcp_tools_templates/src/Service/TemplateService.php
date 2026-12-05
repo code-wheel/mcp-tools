@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_templates\Service;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 
@@ -574,6 +575,31 @@ class TemplateService {
     if ($template === NULL) {
       return $this->templateNotFoundError($id);
     }
+    // Drupal's own access for each kind of thing the template makes, as
+    // on the site (EntityAccess): all asked before anything is made.
+    $kinds = [
+      'content_types' => ['node_type', NULL],
+      'vocabularies' => ['taxonomy_vocabulary', NULL],
+      'media_types' => ['media_type', NULL],
+      'views' => ['view', NULL],
+      'roles' => ['user_role', NULL],
+      'webforms' => ['webform', NULL],
+    ];
+    $components = (array) ($template['components'] ?? []);
+    $componentFilter = $options['components'] ?? NULL;
+    foreach ($kinds as $kind => [$entityTypeId, $bundle]) {
+      if (empty($components[$kind]) || ($componentFilter !== NULL && !in_array($kind, (array) $componentFilter, TRUE))) {
+        continue;
+      }
+      if ($this->entityTypeManager->hasDefinition($entityTypeId) && ($denied = EntityAccess::createDenied($entityTypeId, $bundle)) !== NULL) {
+        return $denied;
+      }
+      // A content type comes with its fields: "administer node fields".
+      if ($kind === 'content_types' && ($denied = EntityAccess::permissionDenied('administer node fields', 'add the fields of a template\'s content types')) !== NULL) {
+        return $denied;
+      }
+    }
+
     // Every part a template makes counts against the limits, not the one
     // call: the first counted above, the rest here.
     $parts = 0;

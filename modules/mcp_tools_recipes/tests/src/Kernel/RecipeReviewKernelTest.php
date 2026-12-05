@@ -48,7 +48,9 @@ final class RecipeReviewKernelTest extends KernelTestBase {
     $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['mcp_tools', 'user']);
     $this->createUser();
-    $this->setUpCurrentUser([], ['mcp_tools use recipes']);
+    // And Drupal's own permissions: a recipe installs modules and changes
+    // config, which the tools ask since 1.0.0-beta43.
+    $this->setUpCurrentUser([], ['mcp_tools use recipes', 'administer modules', 'administer site configuration']);
     $this->config('mcp_tools.settings')
       ->set('access.allowed_scopes', ['read', 'write', 'admin'])
       ->set('access.read_only_mode', FALSE)
@@ -328,6 +330,22 @@ final class RecipeReviewKernelTest extends KernelTestBase {
     $applied = $service->applyRecipe('includes_it');
     $this->assertTrue($applied['success'], json_encode($applied));
     $this->assertTrue($made());
+  }
+
+  /**
+   * Applying a recipe needs "administer modules": a recipe can install
+   * modules and change any setting, as the Extend page does.
+   */
+  public function testApplyingNeedsAdministerModules(): void {
+    $service = $this->service();
+    $created = $service->createRecipe('plain', 'Sets the site name.', ['config' => ['actions' => ['system.site' => ['simpleConfigUpdate' => ['name' => 'By a recipe']]]]]);
+    $this->assertTrue($created['success'], json_encode($created));
+    $this->setUpCurrentUser([], ['mcp_tools use recipes', 'administer site configuration']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    $applied = $this->service()->applyRecipe('plain');
+    $this->assertSame('ACCESS_DENIED', $applied['code'] ?? NULL, 'A recipe was applied without "administer modules": ' . json_encode($applied));
+    $this->assertStringContainsString('administer modules', $applied['error']);
+    $this->assertNotSame('By a recipe', $this->config('system.site')->get('name'));
   }
 
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_config\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
 /**
  * The export is what drush config:export writes.
@@ -16,6 +17,8 @@ use Drupal\KernelTests\KernelTestBase;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
 final class ConfigExportKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -29,6 +32,8 @@ final class ConfigExportKernelTest extends KernelTestBase {
     $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'user', 'dblog', 'mcp_tools']);
     $this->setSetting('config_exclude_modules', ['dblog']);
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
     $this->config('system.site')->set('name', 'Exported')->save();
 

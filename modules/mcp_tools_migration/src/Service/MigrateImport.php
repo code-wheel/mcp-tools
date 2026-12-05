@@ -322,6 +322,31 @@ class MigrateImport {
   }
 
   /**
+   * The entities an undo of this import deletes: [entity type, ids].
+   *
+   * The rows it made, not the ones that were there before it (those are
+   * kept on undo).
+   *
+   * @return array{0: string|null, 1: list<string>}
+   *   The destination entity type, and the ids.
+   */
+  public function deletedOnUndo(string $id): array {
+    $migration = $this->migrationManager->createInstance($id);
+    $map = $migration->getIdMap();
+    $plugin = (string) $migration->getDestinationPlugin()->getPluginId();
+    if (!$map instanceof Sql || !str_starts_with($plugin, 'entity:')) {
+      return [NULL, []];
+    }
+    $ids = $map->getDatabase()->select($map->mapTableName(), 'm')
+      ->fields('m', ['destid1'])
+      ->condition('rollback_action', MigrateIdMapInterface::ROLLBACK_DELETE)
+      ->isNotNull('destid1')
+      ->execute()
+      ->fetchCol();
+    return [substr($plugin, strlen('entity:')), array_values(array_filter(array_map('strval', $ids)))];
+  }
+
+  /**
    * The keys whose node (term, redirect) an undo deletes: the import made it.
    *
    * @param \Drupal\migrate\Plugin\MigrationInterface $migration

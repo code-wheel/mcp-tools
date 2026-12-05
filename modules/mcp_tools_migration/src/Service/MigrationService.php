@@ -7,6 +7,7 @@ namespace Drupal\mcp_tools_migration\Service;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\FieldValue;
@@ -281,6 +282,11 @@ class MigrationService {
         'error' => sprintf("%s %s has no field %s. Its fields are: %s.", $entityType, $bundle, implode(', ', $unknown), implode(', ', $fields)),
       ];
     }
+    // Drupal's access, as on the site itself (EntityAccess): an import
+    // makes content of this type, which the user has to be allowed to make.
+    if (($denied = EntityAccess::createDenied($entityType, $bundle)) !== NULL) {
+      return $denied;
+    }
     if (!$this->accessManager->canWrite('write', min(MigrateImport::RUN_SIZE, max(1, count($items))))) {
       return $this->accessManager->getWriteAccessDenied();
     }
@@ -348,6 +354,33 @@ class MigrationService {
         'error' => "Row {$numberOf[$value]}: the $entityType $entityId it would update has a draft that waits, and an import changes what is live. Publish the draft or take it back first (mcp_moderation_set_state), or change the draft with mcp_update_content. This row was left as it is.",
       ];
       unset($byKey[$value], $ids[$value], $made[$value]);
+    }
+
+    // Drupal's access for what the import changes, as on the site
+    // (EntityAccess): each item it would update (made by an earlier run of
+    // this import, by anyone, or matched by uuid), and each field it sets,
+    // on those and on what it makes. An import updated other people's
+    // content and set the published status with create access alone.
+    if (EntityAccess::applies()) {
+      $fieldsSet = array_values(array_unique(array_filter($columns)));
+      $storage = $this->entityTypeManager->getStorage($entityType);
+      $updates = $ids + array_intersect_key($madeIds, $made);
+      foreach (array_chunk(array_values(array_unique(array_map('strval', $updates))), 200) as $chunk) {
+        foreach ($storage->loadMultiple($chunk) as $entity) {
+          if (($denied = EntityAccess::denied($entity, 'update') ?? EntityAccess::fieldsDenied($entity, $fieldsSet)) !== NULL) {
+            $denied['error'] = 'Nothing was imported. ' . $denied['error'];
+            return $denied;
+          }
+        }
+      }
+      if (array_diff_key($byKey, $updates) !== []) {
+        $bundleKey = (string) $info->getKey('bundle');
+        $probe = $storage->create($bundleKey !== '' ? [$bundleKey => $bundle] : []);
+        if (($denied = EntityAccess::fieldsDenied($probe, $fieldsSet)) !== NULL) {
+          $denied['error'] = 'Nothing was imported. ' . $denied['error'];
+          return $denied;
+        }
+      }
     }
 
     // Reference fields to this same type may name other rows by their key.
@@ -710,6 +743,25 @@ class MigrationService {
     if (!$this->migrateImport->exists($importId)) {
       return ['success' => FALSE, 'error' => "No import '$importId'. mcp_migration_import_status lists the imports."];
     }
+    // The undo deletes what the import made: each of it is asked, before
+    // the limit is counted, as a
+    // delete on the site is (EntityAccess). Nothing is undone when one is
+    // the user's to keep.
+    if (EntityAccess::applies()) {
+      [$type, $ids] = $this->migrateImport->deletedOnUndo($importId);
+      if ($type !== NULL && $this->entityTypeManager->hasDefinition($type)) {
+        $storage = $this->entityTypeManager->getStorage($type);
+        foreach (array_chunk($ids, 200) as $chunk) {
+          foreach ($storage->loadMultiple($chunk) as $entity) {
+            if (($denied = EntityAccess::denied($entity, 'delete')) !== NULL) {
+              $denied['error'] = 'Nothing was undone. ' . $denied['error'];
+              return $denied;
+            }
+          }
+          $storage->resetCache($chunk);
+        }
+      }
+    }
     $count = $this->migrateImport->madeCount($importId);
     if (!$this->accessManager->canWrite('delete', max(1, $count))) {
       return $this->accessManager->getWriteAccessDenied();
@@ -928,10 +980,12 @@ class MigrationService {
         'entity_type' => $export['entity_type'],
         'exported_count' => count($export['items']),
         'total' => $export['total'],
+        'not_shown' => $export['not_shown'],
         'next_offset' => $export['next_offset'],
         'fields' => $fields,
         'csv_data' => implode("\n", $rows),
-        'message' => sprintf('Exported %d items of type %s.', count($export['items']), $export['bundle']),
+        'message' => sprintf('Exported %d items of type %s.', count($export['items']), $export['bundle'])
+          . ($export['not_shown'] > 0 ? sprintf(' %d on this page are not shown: this user may not see them.', $export['not_shown']) : ''),
       ],
     ];
   }
@@ -963,9 +1017,11 @@ class MigrationService {
         'entity_type' => $export['entity_type'],
         'exported_count' => count($export['items']),
         'total' => $export['total'],
+        'not_shown' => $export['not_shown'],
         'next_offset' => $export['next_offset'],
         'items' => $export['items'],
-        'message' => sprintf('Exported %d items of type %s.', count($export['items']), $export['bundle']),
+        'message' => sprintf('Exported %d items of type %s.', count($export['items']), $export['bundle'])
+          . ($export['not_shown'] > 0 ? sprintf(' %d on this page are not shown: this user may not see them.', $export['not_shown']) : ''),
       ],
     ];
   }
@@ -1005,7 +1061,15 @@ class MigrationService {
     $custom = array_values(array_filter(array_keys($definitions), fn($f) => str_starts_with($f, 'field_') || ($entityType === 'node' && $f === 'body')));
 
     $items = [];
+    $notShown = 0;
     foreach ($entities as $entity) {
+      // What the user may see, as on the site (EntityAccess): the query's
+      // access check leaves unpublished content in on a site without node
+      // grants, and Drupal leaves that to the content's own view access.
+      if (EntityAccess::denied($entity, 'view') !== NULL) {
+        $notShown++;
+        continue;
+      }
       $item = match ($entityType) {
         'node' => [
           'nid' => $entity->id(),
@@ -1037,6 +1101,10 @@ class MigrationService {
           continue;
         }
         $list = $entity->get($field);
+        // A field the user may not see is left out, as on the site.
+        if (EntityAccess::applies() && !$list->access('view')) {
+          continue;
+        }
         $item[$field] = in_array($list->getFieldDefinition()->getType(), ['entity_reference'], TRUE) && ($names || $flat)
           ? $this->exportReference($list, $names, $flat)
           : $this->extractFieldValue($list, !$flat);
@@ -1051,7 +1119,10 @@ class MigrationService {
       'items' => $items,
       'fields' => $fields,
       'total' => $total,
-      'next_offset' => $offset + count($items) < $total ? $offset + count($items) : NULL,
+      // Content the user may not see is counted, not shown.
+      'not_shown' => $notShown,
+      // Counted on what was read: an item left out is read all the same.
+      'next_offset' => $offset + count($entities) < $total ? $offset + count($entities) : NULL,
     ];
   }
 
@@ -1067,7 +1138,10 @@ class MigrationService {
     if ($names) {
       $labels = [];
       foreach ($items->referencedEntities() as $target) {
-        $labels[] = (string) $target->label();
+        // No name of what the user may not see (EntityAccess).
+        if (EntityAccess::denied($target, 'view') === NULL) {
+          $labels[] = (string) $target->label();
+        }
       }
       return implode('|', $labels);
     }

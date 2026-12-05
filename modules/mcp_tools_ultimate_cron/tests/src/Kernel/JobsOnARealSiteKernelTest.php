@@ -91,14 +91,21 @@ final class JobsOnARealSiteKernelTest extends KernelTestBase {
    * Without Ultimate Cron's permissions a job is neither run nor switched.
    */
   public function testWithoutThePermissionsNothingIsDone(): void {
-    $this->setUpCurrentUser([], ['access content']);
     $service = $this->container->get('mcp_tools_ultimate_cron.ultimate_cron_service');
-    foreach (['run' => fn() => $service->runJob('dblog_cron'), 'disable' => fn() => $service->disableJob('dblog_cron')] as $what => $call) {
+    // A run by who may, so that there is a log to keep from the reader.
+    $this->assertTrue($service->runJob('dblog_cron')['success']);
+    $lid = CronJob::load('dblog_cron')->loadLatestLogEntry()->lid;
+    $this->setUpCurrentUser([], ['access content']);
+    // The list and a job's details give no last run: it is the log.
+    $listed = array_column($service->listJobs()['data']['jobs'] ?? [], NULL, 'id');
+    $this->assertNull($listed['dblog_cron']['last_status'] ?? NULL, 'The job list gave the last run to a user who may not read the logs: ' . json_encode($listed['dblog_cron'] ?? NULL));
+    foreach (['run' => fn() => $service->runJob('dblog_cron'), 'disable' => fn() => $service->disableJob('dblog_cron'), 'read the logs of' => fn() => $service->getJobLogs('dblog_cron')] as $what => $call) {
       $result = $call();
       $this->assertSame('ACCESS_DENIED', $result['code'] ?? NULL, "A user without Ultimate Cron's permissions could $what a job: " . json_encode($result));
     }
     $this->assertTrue(CronJob::load('dblog_cron')->status());
-    $this->assertSame(0, $service->getJobLogs('dblog_cron')['data']['count']);
+    // No run was logged since: asked of Ultimate Cron itself.
+    $this->assertSame($lid, CronJob::load('dblog_cron')->loadLatestLogEntry()->lid);
   }
 
 }

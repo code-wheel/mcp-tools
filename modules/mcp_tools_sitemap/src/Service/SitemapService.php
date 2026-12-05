@@ -8,6 +8,7 @@ use Drupal\Component\Utility\UrlHelper;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Lock\LockBackendInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\simple_sitemap\Manager\Generator;
@@ -202,6 +203,11 @@ class SitemapService {
    *   Result of the operation.
    */
   public function updateSettings(string $variant, array $settings): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess), before the write limit is counted.
+    if (($denied = EntityAccess::permissionDenied('administer sitemap settings', 'change the sitemap')) !== NULL) {
+      return $denied;
+    }
     if (!$this->accessManager->canWrite()) {
       return $this->accessManager->getWriteAccessDenied();
     }
@@ -330,6 +336,11 @@ class SitemapService {
    *   Result of the operation.
    */
   public function regenerate(?string $variant = NULL, bool $continue = FALSE): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess), before the write limit is counted.
+    if (($denied = EntityAccess::permissionDenied('administer sitemap settings', 'change the sitemap')) !== NULL) {
+      return $denied;
+    }
     if (!$this->accessManager->canWrite()) {
       return $this->accessManager->getWriteAccessDenied();
     }
@@ -489,6 +500,11 @@ class SitemapService {
    *   Result of the operation.
    */
   public function setEntitySettings(string $entityType, string $bundle, array $settings): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess), before the write limit is counted.
+    if (($denied = EntityAccess::permissionDenied('administer sitemap settings', 'change the sitemap')) !== NULL) {
+      return $denied;
+    }
     if (!$this->accessManager->canWrite()) {
       return $this->accessManager->getWriteAccessDenied();
     }

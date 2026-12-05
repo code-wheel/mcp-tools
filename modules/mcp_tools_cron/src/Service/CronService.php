@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_cron\Service;
 
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\CronInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
@@ -83,6 +84,11 @@ class CronService {
    *   Result of the cron run.
    */
   public function runCron(): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied('administer site configuration', 'run cron or change its settings')) !== NULL) {
+      return $denied;
+    }
     $startTime = microtime(TRUE);
     $lastRunBefore = $this->state->get('system.cron_last', 0);
 
@@ -131,6 +137,11 @@ class CronService {
    *   Result of processing the queue.
    */
   public function runQueue(string $queueName, int $limit = 100): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied('administer site configuration', 'run cron or change its settings')) !== NULL) {
+      return $denied;
+    }
     $definitions = $this->queueWorkerManager->getDefinitions();
 
     if (!isset($definitions[$queueName])) {
@@ -240,6 +251,11 @@ class CronService {
    *   Result of the update.
    */
   public function updateSettings(?int $threshold = NULL): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied('administer site configuration', 'run cron or change its settings')) !== NULL) {
+      return $denied;
+    }
     $changes = [];
 
     if ($threshold !== NULL) {
@@ -292,6 +308,11 @@ class CronService {
    *   Result with new cron key.
    */
   public function resetCronKey(): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied('administer site configuration', 'run cron or change its settings')) !== NULL) {
+      return $denied;
+    }
     $newKey = bin2hex(random_bytes(16));
     $this->state->set('system.cron_key', $newKey);
 

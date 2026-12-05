@@ -89,11 +89,21 @@ final class SearchOnARealIndexKernelTest extends KernelTestBase {
       Node::create(['type' => 'page', 'title' => $title, 'status' => $status])->save();
     }
     $service = $this->container->get('mcp_tools_search_api.search_api_service');
+    // Indexing is for who may administer the index; the search below is a
+    // reader's.
+    $reader = $this->container->get('current_user')->getAccount();
+    // A reader may not index, reindex or clear: "administer search_api".
+    foreach (['index' => fn() => $service->indexItems('pages'), 'reindex' => fn() => $service->reindexIndex('pages'), 'clear' => fn() => $service->clearIndex('pages')] as $what => $call) {
+      $result = $call();
+      $this->assertSame('ACCESS_DENIED', $result['code'] ?? NULL, "A reader could $what the index: " . json_encode($result));
+    }
+    $this->setCurrentUser($this->createUser(['administer search_api']));
 
     $indexed = $service->indexItems('pages');
     $this->assertTrue($indexed['success'], json_encode($indexed));
     $this->assertSame([4, 0, TRUE], [$indexed['items_indexed'], $indexed['remaining'], $indexed['is_complete']]);
 
+    $this->setCurrentUser($reader);
     $found = $service->search('pages', 'apple');
     $this->assertTrue($found['success'], json_encode($found));
     $labels = array_column($found['data']['items'], 'label');
@@ -109,6 +119,7 @@ final class SearchOnARealIndexKernelTest extends KernelTestBase {
     $unknown = $service->search('pages', 'apple', ['nonsense' => 1]);
     $this->assertFalse($unknown['success']);
 
+    $this->setCurrentUser($this->createUser(['administer search_api']));
     $cleared = $service->clearIndex('pages');
     $this->assertTrue($cleared['success'], json_encode($cleared));
     $this->assertSame(4, $cleared['items_to_reindex']);

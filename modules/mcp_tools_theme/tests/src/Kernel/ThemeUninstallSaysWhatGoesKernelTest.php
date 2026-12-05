@@ -6,6 +6,7 @@ namespace Drupal\Tests\mcp_tools_theme\Kernel;
 
 use Drupal\block\Entity\Block;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
 /**
  * Uninstalling a theme says which blocks go with it.
@@ -17,6 +18,8 @@ use Drupal\KernelTests\KernelTestBase;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_theme')]
 final class ThemeUninstallSaysWhatGoesKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -37,6 +40,8 @@ final class ThemeUninstallSaysWhatGoesKernelTest extends KernelTestBase {
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     Block::create(['id' => 'stark_powered', 'theme' => $theme, 'region' => 'content', 'plugin' => 'system_powered_by_block'])->save();
 
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_theme_disable');
     $this->assertStringContainsString('block.block.stark_powered', (string) $tool->reasonToAsk(['theme' => $theme]), 'The question before the uninstall of a theme does not name its placed blocks.');
     $this->assertNull($tool->reasonToAsk(['theme' => 'no_such_theme']));

@@ -4,6 +4,58 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta43] - 2026-12-05
+
+### Security
+
+- **The migration export shows only what the user may see.** Its query
+  is access-checked, and on a site without node access modules that
+  leaves unpublished content in: Drupal decides it by each item's own
+  view access, which the export never asked. A user who may only read
+  published content exported other people's unpublished pages with
+  `mcp_migration_export_json` and `mcp_migration_export_csv`, and in
+  names mode the titles of unpublished pages they referenced. Items and
+  fields the user may not see are left out now, and `not_shown` counts
+  the items.
+- **The tools that change site settings ask Drupal's own permission:**
+  the theme tools "administer themes"; the cache and cron tools
+  "administer site configuration"; the sitemap tools "administer sitemap
+  settings"; `mcp_config_export` "import configuration", as it
+  overwrites the sync directory ("export configuration" is only a
+  download), and `mcp_config_changes` and `mcp_config_diff` "synchronize
+  configuration", as core's synchronize page;
+  `mcp_recipes_apply` "administer modules", as a recipe can install
+  modules, and `mcp_recipes_create` "administer site configuration";
+  `mcp_templates_apply` the create access of each kind it makes, and
+  "administer node fields" for the fields of its content types; the
+  Search API index writes the index's own access ("administer
+  search_api"); `mcp_ultimate_cron_logs` "administer ultimate cron", as
+  Ultimate Cron's logs page, which also keeps a job's last run out of the
+  job list and a job's details for anyone else.
+- **A migration asks what its user may do with content.** An import
+  needs the user's create access for the type ("create article
+  content"), update access for each item it would update (what an
+  earlier run made, by anyone, and an item matched by uuid, as an export
+  imported back), and the access to set each field it sets (the
+  published status needs "administer nodes", as on the node form). Its
+  undo needs the delete access of each item it would delete. Nothing is
+  imported or undone when one is refused.
+- **An undo asks Drupal for each change it puts back:** delete for what
+  the call made; create for what it deleted, and the access to set each
+  field it comes back with (its owner, status, dates); update for what it
+  changed, with the access to set each field that changes back, and
+  "revert revision" for a node going back to a revision; for a plain
+  setting the permission of its own page ("administer themes" for the
+  theme settings, "administer modules" for the module list, "administer
+  site configuration" for the rest). A deleted field comes back for
+  "administer node fields": it has no create access of its own. Undoing one's own
+  call deleted what the call made whoever may delete it. This holds for
+  an undo from the tool calls page too.
+- **Check this:** as in 1.0.0-beta42, a role with a tool permission and
+  without Drupal's own loses these tools; give it Drupal's permission if
+  it should keep them. A person who undoes calls from the tool calls page
+  needs edit access to what the undo puts back.
+
 ## [1.0.0-beta42] - 2026-12-03
 
 ### Security

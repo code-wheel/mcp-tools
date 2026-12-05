@@ -10,6 +10,7 @@ use Drupal\Core\Extension\ThemeExtensionList;
 use Drupal\Core\Extension\ThemeHandlerInterface;
 use Drupal\Core\Extension\ThemeInstallerInterface;
 use Drupal\Core\Theme\ThemeManagerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
@@ -141,6 +142,11 @@ class ThemeService {
    *   Result with success status.
    */
   public function setDefaultTheme(string $theme): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess), before the write limit is counted.
+    if (($denied = EntityAccess::permissionDenied('administer themes', 'change the site\'s themes')) !== NULL) {
+      return $denied;
+    }
     if (!$this->accessManager->canWrite()) {
       return $this->accessManager->getWriteAccessDenied();
     }
@@ -201,6 +207,11 @@ class ThemeService {
    *   Result with success status.
    */
   public function setAdminTheme(string $theme): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess), before the write limit is counted.
+    if (($denied = EntityAccess::permissionDenied('administer themes', 'change the site\'s themes')) !== NULL) {
+      return $denied;
+    }
     if (!$this->accessManager->canWrite()) {
       return $this->accessManager->getWriteAccessDenied();
     }
@@ -307,6 +318,11 @@ class ThemeService {
    *   Result with success status.
    */
   public function updateThemeSettings(string $theme, array $settings): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess), before the write limit is counted.
+    if (($denied = EntityAccess::permissionDenied('administer themes', 'change the site\'s themes')) !== NULL) {
+      return $denied;
+    }
     if (!$this->accessManager->canWrite()) {
       return $this->accessManager->getWriteAccessDenied();
     }
@@ -384,6 +400,11 @@ class ThemeService {
    *   Result with success status.
    */
   public function enableTheme(string $theme): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess), before the write limit is counted.
+    if (($denied = EntityAccess::permissionDenied('administer themes', 'change the site\'s themes')) !== NULL) {
+      return $denied;
+    }
     if (!$this->accessManager->canWrite()) {
       return $this->accessManager->getWriteAccessDenied();
     }
@@ -444,6 +465,11 @@ class ThemeService {
    *   Result with success status.
    */
   public function disableTheme(string $theme): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess), before the write limit is counted.
+    if (($denied = EntityAccess::permissionDenied('administer themes', 'change the site\'s themes')) !== NULL) {
+      return $denied;
+    }
     if (!$this->accessManager->canWrite()) {
       return $this->accessManager->getWriteAccessDenied();
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_cron\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
 /**
  * One item that fails does not hold up the items behind it.
@@ -17,6 +18,8 @@ use Drupal\KernelTests\KernelTestBase;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_cron')]
 final class QueueWithABadItemKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -35,6 +38,8 @@ final class QueueWithABadItemKernelTest extends KernelTestBase {
       $queue->createItem($data);
     }
 
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $result = $this->container->get('mcp_tools_cron.cron_service')->runQueue('mcp_tools_queue_test_poison');
     $tried = $this->container->get('state')->get('mcp_tools_queue_test.tried', []);
     $this->assertSame(['poison', 'one', 'two', 'three'], $tried, 'The run did not try each item once: ' . json_encode($result));

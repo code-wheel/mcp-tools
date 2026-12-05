@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_cache\Service;
 
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\Core\Asset\AssetCollectionOptimizerInterface;
 use Drupal\Core\Cache\CacheFactoryInterface;
 use Drupal\Core\Cache\CacheTagsInvalidatorInterface;
@@ -85,6 +86,11 @@ class CacheService {
    *   Result of the operation.
    */
   public function clearAllCaches(): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied('administer site configuration', 'clear the site\'s caches')) !== NULL) {
+      return $denied;
+    }
     drupal_flush_all_caches();
 
     return [
@@ -103,6 +109,11 @@ class CacheService {
    *   Result of the operation.
    */
   public function clearCacheBin(string $bin): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied('administer site configuration', 'clear the site\'s caches')) !== NULL) {
+      return $denied;
+    }
     $bins = $this->getAvailableBins();
 
     if (!in_array($bin, $bins)) {
@@ -143,6 +154,11 @@ class CacheService {
    *   Result of the operation.
    */
   public function invalidateTags(array $tags): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied('administer site configuration', 'clear the site\'s caches')) !== NULL) {
+      return $denied;
+    }
     if (empty($tags)) {
       return [
         'success' => FALSE,
@@ -172,6 +188,11 @@ class CacheService {
    *   Result of the operation.
    */
   public function clearEntityCache(string $entityType, string|int $entityId): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied('administer site configuration', 'clear the site\'s caches')) !== NULL) {
+      return $denied;
+    }
     // The entity's own tags: "view:frontpage" cleared nothing for a config
     // entity (its tag is config:views.view.frontpage), and an entity that
     // does not exist was "cleared".
@@ -208,6 +229,11 @@ class CacheService {
    *   Result of the operation.
    */
   public function rebuild(string $type): array {
+    // Drupal's own permission for this, as its page on the site asks
+    // (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied('administer site configuration', 'clear the site\'s caches')) !== NULL) {
+      return $denied;
+    }
     $validTypes = ['router', 'theme', 'container', 'menu'];
 
     if (!in_array($type, $validTypes)) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_search_api\Service;
 
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\search_api\IndexInterface;
@@ -168,6 +169,11 @@ class SearchApiService {
         'code' => 'NOT_FOUND',
       ];
     }
+    // Drupal's access, as on the site itself (EntityAccess): the index's
+    // own, "administer search_api".
+    if (($denied = EntityAccess::denied($index, 'update')) !== NULL) {
+      return $denied;
+    }
 
     if (!$index->status()) {
       return [
@@ -223,6 +229,11 @@ class SearchApiService {
         'error' => "Index '$id' not found.",
         'code' => 'NOT_FOUND',
       ];
+    }
+    // Drupal's access, as on the site itself (EntityAccess): the index's
+    // own, "administer search_api".
+    if (($denied = EntityAccess::denied($index, 'update')) !== NULL) {
+      return $denied;
     }
 
     if (!$index->status()) {
@@ -302,6 +313,11 @@ class SearchApiService {
         'error' => "Index '$id' not found.",
         'code' => 'NOT_FOUND',
       ];
+    }
+    // Drupal's access, as on the site itself (EntityAccess): the index's
+    // own, "administer search_api".
+    if (($denied = EntityAccess::denied($index, 'update')) !== NULL) {
+      return $denied;
     }
 
     if (!$index->status()) {

@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools_config\Service;
 
 use Drupal\Core\Config\StorageCopyTrait;
 use Drupal\Core\Config\StorageInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 
@@ -39,6 +40,10 @@ class ConfigManagementService {
    *   Result array with changes information.
    */
   public function getConfigChanges(): array {
+    // What core's synchronize page asks to show the same (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied('synchronize configuration', 'compare the configuration with the sync directory')) !== NULL) {
+      return $denied;
+    }
     return $this->configComparisonService->getConfigChanges();
   }
 
@@ -51,6 +56,12 @@ class ConfigManagementService {
    *   Result array with export information.
    */
   public function exportConfig(): array {
+    // Drupal's own permission for this (EntityAccess): the export
+    // overwrites the sync directory, which core writes only under "import
+    // configuration" ("export configuration" is a download).
+    if (($denied = EntityAccess::permissionDenied('import configuration', 'write the site\'s configuration into the sync directory')) !== NULL) {
+      return $denied;
+    }
     if (!$this->accessManager->canAdmin()) {
       return [
         'success' => FALSE,
@@ -61,7 +72,8 @@ class ConfigManagementService {
 
     try {
       // First, get the changes that will be exported.
-      $changesResult = $this->getConfigChanges();
+      // Read here for the export's own answer, not as the diff tool.
+      $changesResult = $this->configComparisonService->getConfigChanges();
       if (!$changesResult['success']) {
         return $changesResult;
       }
@@ -161,6 +173,10 @@ class ConfigManagementService {
    *   Result array with diff information.
    */
   public function getConfigDiff(string $configName): array {
+    // What core's synchronize page asks to show the same (EntityAccess).
+    if (($denied = EntityAccess::permissionDenied('synchronize configuration', 'compare the configuration with the sync directory')) !== NULL) {
+      return $denied;
+    }
     return $this->configComparisonService->getConfigDiff($configName);
   }
 

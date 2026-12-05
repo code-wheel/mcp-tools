@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_theme\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
 /**
  * Theme settings go to an installed theme, and fit its schema.
@@ -15,6 +16,8 @@ use Drupal\KernelTests\KernelTestBase;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_theme')]
 final class ThemeSettingsKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -27,6 +30,8 @@ final class ThemeSettingsKernelTest extends KernelTestBase {
   public function testSettingsOfAThemeThatIsThere(): void {
     $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'mcp_tools']);
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
     $service = $this->container->get('mcp_tools_theme.theme');
 

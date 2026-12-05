@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_cron\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
 /**
  * The cron interval goes where Drupal reads it.
@@ -15,6 +16,8 @@ use Drupal\KernelTests\KernelTestBase;
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_cron')]
 final class CronIntervalKernelTest extends KernelTestBase {
+
+  use ActsAsSiteAdminTrait;
 
   /**
    * {@inheritdoc}
@@ -28,6 +31,8 @@ final class CronIntervalKernelTest extends KernelTestBase {
     $this->installSchema('dblog', ['watchdog']);
     $this->installSchema('user', ['users_data']);
     $this->installConfig(['system', 'automated_cron', 'mcp_tools']);
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
     $service = $this->container->get('mcp_tools_cron.cron_service');
     $this->assertTrue($service->updateSettings(3600)['success']);
     $this->assertSame(3600, (int) $this->config('automated_cron.settings')->get('interval'), 'The interval Drupal runs cron by did not change.');

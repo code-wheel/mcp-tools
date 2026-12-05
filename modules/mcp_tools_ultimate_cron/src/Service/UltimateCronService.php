@@ -160,7 +160,8 @@ class UltimateCronService {
       $endTime = microtime(TRUE);
       $duration = round($endTime - $startTime, 2);
       if ($ran === FALSE) {
-        $entry = method_exists($job, 'loadLatestLogEntry') ? $job->loadLatestLogEntry() : NULL;
+        // What the log says is for who may read the logs.
+        $entry = method_exists($job, 'loadLatestLogEntry') && EntityAccess::permissionDenied('administer ultimate cron', 'read the logs of cron jobs') === NULL ? $job->loadLatestLogEntry() : NULL;
         $why = $entry !== NULL && isset($entry->message) ? strip_tags((string) $entry->message) : '';
         return [
           'success' => FALSE,
@@ -326,6 +327,10 @@ class UltimateCronService {
    */
   public function getJobLogs(string $id, int $limit = 50): array {
     try {
+      // What Ultimate Cron's own logs page asks (EntityAccess).
+      if (($denied = EntityAccess::permissionDenied('administer ultimate cron', 'read the logs of cron jobs')) !== NULL) {
+        return $denied;
+      }
       $job = $this->jobStorage->load($id);
 
       if (!$job) {
@@ -455,6 +460,12 @@ class UltimateCronService {
    *   Last run information.
    */
   protected function getLastRunInfo(string $jobId): array {
+    // A job's log, its last run among it, is for "administer ultimate
+    // cron", as Ultimate Cron's own pages (EntityAccess). The list and a
+    // job's details gave the newest message to anyone with the read scope.
+    if (EntityAccess::permissionDenied('administer ultimate cron', 'read the logs of cron jobs') !== NULL) {
+      return [];
+    }
     try {
       $entry = $this->database->select('ultimate_cron_log', 'ucl')
         ->fields('ucl')

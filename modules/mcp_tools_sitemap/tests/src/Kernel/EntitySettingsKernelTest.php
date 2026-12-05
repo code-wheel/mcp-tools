@@ -136,4 +136,38 @@ final class EntitySettingsKernelTest extends KernelTestBase {
     $this->assertTrue($service->updateSettings('default', ['global' => ['base_url' => '']])['success']);
   }
 
+  /**
+   * The sitemap's writes ask "administer sitemap settings", as its pages.
+   */
+  public function testTheWritesAskDrupal(): void {
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('node');
+    $this->installEntitySchema('path_alias');
+    $this->installEntitySchema('simple_sitemap');
+    $this->installSchema('simple_sitemap', ['simple_sitemap', 'simple_sitemap_entity_overrides']);
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'node', 'simple_sitemap', 'mcp_tools']);
+    NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
+    $this->createUser();
+    $this->setCurrentUser($this->createUser(['access content']));
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $service = $this->container->get('mcp_tools_sitemap.sitemap');
+    $before = $this->config('simple_sitemap.settings')->getRawData();
+    $bundleBefore = $this->config('simple_sitemap.bundle_settings.default.node.page')->getRawData();
+    $calls = [
+      'change the settings' => fn() => $service->updateSettings('default', ['global' => ['max_links' => 100]]),
+      'change what a type puts in' => fn() => $service->setEntitySettings('node', 'page', ['index' => TRUE]),
+      'generate the sitemap' => fn() => $service->regenerate(),
+    ];
+    foreach ($calls as $what => $call) {
+      $result = $call();
+      $this->assertSame('ACCESS_DENIED', $result['code'] ?? NULL, "A user without \"administer sitemap settings\" could $what: " . json_encode($result));
+    }
+    $this->assertSame($before, $this->config('simple_sitemap.settings')->getRawData());
+    $this->assertSame($bundleBefore, $this->config('simple_sitemap.bundle_settings.default.node.page')->getRawData(), 'A refused call changed what a type puts in the sitemap.');
+    $this->setCurrentUser($this->createUser(['access content', 'administer sitemap settings']));
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $this->assertTrue($service->updateSettings('default', ['global' => ['max_links' => 100]])['success']);
+  }
+
 }

@@ -44,7 +44,9 @@ final class ToolCallsPageTest extends BrowserTestBase {
     $this->assertSession()->pageTextContains('changed node ' . $node->id());
     $this->assertSession()->linkNotExists('Undo', 'Seeing is not undoing.');
 
-    $this->drupalLogin($this->drupalCreateUser(['undo mcp tool calls', 'access content']));
+    // An undo puts the page back: the person may edit it, as on the site
+    // (since 1.0.0-beta43 an undo asks Drupal for each change).
+    $this->drupalLogin($this->drupalCreateUser(['undo mcp tool calls', 'access content', 'edit any page content', 'revert page revisions']));
     $this->drupalGet('admin/reports/mcp-tool-calls');
     $this->clickLink('Undo');
     $this->submitForm([], 'Undo');

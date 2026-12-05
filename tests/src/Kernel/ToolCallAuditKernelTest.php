@@ -199,8 +199,10 @@ final class ToolCallAuditKernelTest extends KernelTestBase {
     $this->assertCount(4, $lines, implode("\n", $lines));
     $this->assertStringContainsString('"invoker":"eca"', $lines[3]);
 
-    // A tool of ours writes its own line, from inside its service.
-    $this->setUpCurrentUser([], ['mcp_tools use cache']);
+    // A tool of ours writes its own line, from inside its service. The
+    // user may clear the caches on the site too: the tool asks it since
+    // 1.0.0-beta43.
+    $this->setUpCurrentUser([], ['mcp_tools use cache', 'administer site configuration']);
     $this->runAs('mcp_cache_clear_all');
     $lines = $this->auditLines();
     $this->assertCount(5, $lines, implode("\n", $lines));
