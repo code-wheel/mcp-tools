@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools\Service;
 
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Menu\MenuLinkTreeInterface;
 use Drupal\Core\Menu\MenuTreeParameters;
@@ -16,6 +17,7 @@ class MenuService {
   public function __construct(
     protected EntityTypeManagerInterface $entityTypeManager,
     protected MenuLinkTreeInterface $menuLinkTree,
+    protected ?AccountInterface $currentUser = NULL,
   ) {}
 
   /**
@@ -70,11 +72,17 @@ class MenuService {
 
     $tree = $this->menuLinkTree->load($menuName, $parameters);
 
-    // Apply manipulators.
+    // Apply manipulators. A menu manager sees every link with its own
+    // title, as on the menu's form (Menu UI checks no link's access there);
+    // anyone else only what they may reach (buildTreeArray()).
+    $manager = EntityAccess::applies() && $this->currentUser?->hasPermission('administer menu');
     $manipulators = [
       ['callable' => 'menu.default_tree_manipulators:checkAccess'],
       ['callable' => 'menu.default_tree_manipulators:generateIndexAndSort'],
     ];
+    if ($manager) {
+      array_shift($manipulators);
+    }
     $tree = $this->menuLinkTree->transform($tree, $manipulators);
 
     return [
@@ -97,6 +105,13 @@ class MenuService {
     $result = [];
 
     foreach ($tree as $element) {
+      // A link the user may not reach is left out, with what is under it:
+      // core's check put a placeholder in its place, which kept the link's
+      // plugin ID and entity ID (audit of 1.0.0-beta43).
+      $access = $element->access ?? NULL;
+      if ($access !== NULL && !$access->isAllowed()) {
+        continue;
+      }
       $link = $element->link;
       $item = [
         // What a link's parent is given as: a tree with no ids left a model

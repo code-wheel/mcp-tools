@@ -10,6 +10,7 @@ use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionOutput;
 use Drupal\ai\Service\FunctionCalling\ExecutableFunctionCallInterface;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
 use Drupal\Component\Plugin\PluginManagerInterface;
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\mcp_tools\Policy\ToolPolicy;
 use Drupal\mcp_tools\Policy\ToolRefusal;
 use Drupal\mcp_tools\Service\OtherModules;
@@ -17,6 +18,7 @@ use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\ToolDefinition;
+use Drupal\tool\Tool\ToolOperation;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -47,6 +49,11 @@ final class ToolApiFunctionCall extends FunctionCallBase implements ExecutableFu
   protected ToolPolicy $toolPolicy;
 
   /**
+   * The config factory, for the operations the site opens to Drupal AI.
+   */
+  protected ConfigFactoryInterface $configFactory;
+
+  /**
    * Captured readable output from the last execution.
    */
   protected string $output = '';
@@ -71,6 +78,7 @@ final class ToolApiFunctionCall extends FunctionCallBase implements ExecutableFu
     );
     $instance->toolManager = $container->get('plugin.manager.tool');
     $instance->toolPolicy = $container->get('mcp_tools.tool_policy');
+    $instance->configFactory = $container->get('config.factory');
     return $instance;
   }
 
@@ -144,6 +152,22 @@ final class ToolApiFunctionCall extends FunctionCallBase implements ExecutableFu
         $this->output = json_encode([
           'success' => FALSE,
           'message' => sprintf("Nothing was run: this site does not offer the tools of the module '%s'. A person ticks it under \"Tools of other modules\" on the MCP Tools settings page.", $definition->getProvider()),
+          'data' => [],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '';
+        return;
+      }
+
+      // The operations the site opens to Drupal AI, as now: an agent kept
+      // a write tool's function call from a list made before the site
+      // closed writes, and it ran (audit of 1.0.0-beta43). The gateway
+      // asks the same.
+      $operation = ($definition->getOperation() ?? ToolOperation::Transform)->value;
+      $exposed = $this->configFactory->get('mcp_tools_ai.settings')->get('exposed_operations') ?? ['read', 'explain'];
+      $open = array_map('strtolower', (array) $exposed);
+      if (!in_array($operation, $open, TRUE)) {
+        $this->output = json_encode([
+          'success' => FALSE,
+          'message' => sprintf("Nothing was run: this is a '%s' tool, and this site opens only %s tools to Drupal AI.", $operation, implode(', ', $open)),
           'data' => [],
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '';
         return;

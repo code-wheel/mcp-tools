@@ -429,6 +429,13 @@ class ModerationService {
     $workflow = $this->moderationInformation->getWorkflowForEntity($entity);
     $typePlugin = $workflow ? $workflow->getTypePlugin() : NULL;
 
+    // The log messages are the revision history, which core shows on the
+    // Revisions tab of a node, media item, block or term only to "view all
+    // revisions" (or the type's own permission): they were shown to anyone
+    // who may see the item (audit of 1.0.0-beta43). A type whose access
+    // does not know the operation keeps them for its administrators.
+    $logs = EntityAccess::denied($entity, 'view all revisions') === NULL;
+
     // Query revisions.
     $revisionIds = $storage->getQuery()
       ->accessCheck(TRUE)
@@ -467,7 +474,7 @@ class ModerationService {
         'is_current' => $revision->isDefaultRevision(),
       ];
 
-      if ($revision instanceof RevisionLogInterface) {
+      if ($revision instanceof RevisionLogInterface && $logs) {
         $revisionData['revision_log'] = $revision->getRevisionLogMessage();
         $revisionData['revision_created'] = date('Y-m-d H:i:s', (int) $revision->getRevisionCreationTime());
         $revisionData['revision_user'] = $revision->getRevisionUserId();
@@ -500,6 +507,11 @@ class ModerationService {
    *   Legacy MCP result.
    */
   public function setWorkflowTypes(string $workflowId, array $add, array $remove): array {
+    // Drupal's own permission for it, as the workflow's edit page asks
+    // (EntityAccess): a moderation-tool user took a type out of review.
+    if (($denied = EntityAccess::permissionDenied('administer workflows', 'change which content types a workflow covers')) !== NULL) {
+      return $denied;
+    }
     if (!$this->accessManager->canWrite('structure')) {
       return $this->accessManager->getWriteAccessDenied();
     }

@@ -209,6 +209,19 @@ class EntityCloneService {
         ];
       }
       foreach ($entity->get($fieldName)->referencedEntities() as $referenced) {
+        // What is copied is read, and made: Drupal's access to each, as
+        // for the entity itself. Neither was asked, and the copies showed
+        // what the user may not see (audit of 1.0.0-beta43). A paragraph's
+        // copy belongs to the clone, whose view and make were asked above,
+        // as for the paragraph fields a call leaves out.
+        $denied = NULL;
+        if ($type === 'entity_reference') {
+          $denied = EntityAccess::denied($referenced, 'view') ?? EntityAccess::createDenied((string) $referenced->getEntityTypeId(), (string) $referenced->bundle());
+        }
+        if ($denied !== NULL) {
+          $denied['error'] = 'Nothing was cloned. A referenced ' . $referenced->getEntityTypeId() . ' (' . $fieldName . '): ' . ($denied['error'] ?? 'access denied');
+          return $denied;
+        }
         $references[$referenced->getEntityTypeId() . ':' . $referenced->id()] = TRUE;
       }
     }

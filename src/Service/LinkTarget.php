@@ -42,7 +42,14 @@ final class LinkTarget {
     if ($this->pathValidator->getUrlIfValidWithoutAccessCheck($path) !== FALSE) {
       return TRUE;
     }
-    // A file under the web root.
+    // A file under the web root, and only there: "/../../etc/passwd" told
+    // whether a file was on the server outside it (audit of beta43). No
+    // path of a site climbs out with "..". Told by the path, not by
+    // where it resolves: a files folder that is a link out of the web root
+    // holds the site's own files.
+    if (preg_match('#(^|/)\.\.(/|$)#', $path) === 1) {
+      return FALSE;
+    }
     return is_file(DRUPAL_ROOT . $path);
   }
 

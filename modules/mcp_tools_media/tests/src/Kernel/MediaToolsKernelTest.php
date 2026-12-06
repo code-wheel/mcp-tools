@@ -266,4 +266,45 @@ final class MediaToolsKernelTest extends KernelTestBase {
     $this->assertFalse($this->media()->deleteMediaType('document')['success']);
   }
 
+  /**
+   * An upload is a file a media item holds, by one who may make media.
+   *
+   * A list of what not to take let .html, .svg and .js through: saved for
+   * good in public:// and served from the site's own address, stored
+   * script. And Drupal's access was never asked (audit of 1.0.0-beta43).
+   */
+  public function testAnUploadIsAMediaFileByOneWhoMayMakeMedia(): void {
+    foreach (['page.html' => '<script>alert(1)</script>', 'icon.svg' => '<svg onload="alert(1)"/>', 'run.js' => 'alert(1)', 'no-extension' => 'x'] as $name => $content) {
+      $result = $this->media()->uploadFile($name, base64_encode($content));
+      $this->assertSame('INVALID_FILE_TYPE', $result['code'] ?? NULL, "$name was saved: " . json_encode($result));
+    }
+    $this->assertSame([], \Drupal\file\Entity\File::loadMultiple());
+    $this->setUpCurrentUser([], ['access content']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $refused = $this->media()->uploadFile('cat.png', self::PNG);
+    $this->assertSame('ACCESS_DENIED', $refused['code'] ?? NULL, 'A user who may make no media uploaded a file: ' . json_encode($refused));
+  }
+
+  /**
+   * An image for a text, and core's document types, are uploaded too.
+   *
+   * Media alone left out the images a text editor takes, which the
+   * text-loss hint sends here; and the list left out document and audio
+   * types core's own fields take (review of the audit fixes).
+   */
+  public function testTheSitesOtherWaysToTakeAFile(): void {
+    $this->enableModules(['editor', 'editor_test']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    $this->assertTrue($this->media()->uploadFile('notes.rtf', base64_encode('{\\rtf1 x}'))['success'], 'A core document type was refused.');
+
+    \Drupal\filter\Entity\FilterFormat::create(['format' => 'rich', 'name' => 'Rich'])->save();
+    \Drupal\editor\Entity\Editor::create(['format' => 'rich', 'editor' => 'unicorn', 'image_upload' => ['status' => TRUE, 'scheme' => 'public', 'directory' => 'inline-images', 'max_size' => '', 'max_dimensions' => ['width' => NULL, 'height' => NULL]]])->save();
+    $this->setUpCurrentUser([], ['access content', 'use text format rich']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $image = $this->media()->uploadFile('inline.png', self::PNG);
+    $this->assertTrue($image['success'] ?? FALSE, 'An image for a text the user may write was refused: ' . json_encode($image));
+    $pdf = $this->media()->uploadFile('report.pdf', base64_encode('%PDF-1.4'));
+    $this->assertSame('ACCESS_DENIED', $pdf['code'] ?? NULL, 'A document went up by the way that takes images.');
+  }
+
 }

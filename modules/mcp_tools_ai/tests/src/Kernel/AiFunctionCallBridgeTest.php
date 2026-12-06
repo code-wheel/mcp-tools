@@ -417,4 +417,33 @@ final class AiFunctionCallBridgeTest extends KernelTestBase {
     $this->assertFalse((bool) $this->container->get('state')->get('foreign_tool_test.read'), 'The tool of a module the site unticked ran.');
   }
 
+  /**
+   * A function call made while writes were open does not run once closed.
+   *
+   * Drupal AI keeps the function calls it found: an agent kept a write
+   * tool's from before the site closed writes to Drupal AI, and it ran
+   * (audit of 1.0.0-beta43).
+   */
+  public function testAFunctionCallFollowsTheOperationsOpenNow(): void {
+    $this->enableModules(['foreign_tool_test']);
+    $this->installConfig(['mcp_tools']);
+    $this->config('mcp_tools_ai.settings')->set('exposed_operations', ['read', 'explain', 'write'])->save();
+    $this->container->get('plugin.manager.ai.function_calls')->clearCachedDefinitions();
+    $this->setUpCurrentUser();
+    $this->config('mcp_tools.settings')
+      ->set('access.allowed_scopes', ['read', 'write'])
+      ->set('access.default_scopes', ['read', 'write'])
+      ->set('access.read_only_mode', FALSE)
+      ->save();
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $fc = $this->container->get('plugin.manager.ai.function_calls')->createInstance('mcp_tools_tool:foreign_test_write');
+
+    // The site closes writes; the agent still holds the function call.
+    $this->config('mcp_tools_ai.settings')->set('exposed_operations', ['read', 'explain'])->save();
+    $fc->execute();
+    $result = (array) json_decode($fc->getReadableOutput(), TRUE);
+    $this->assertFalse($result['success'] ?? TRUE, 'A write tool ran after the site closed writes to Drupal AI: ' . json_encode($result));
+    $this->assertFalse((bool) $this->container->get('state')->get('foreign_tool_test.wrote', FALSE));
+  }
+
 }

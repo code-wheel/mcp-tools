@@ -348,4 +348,36 @@ final class RecipeReviewKernelTest extends KernelTestBase {
     $this->assertNotSame('By a recipe', $this->config('system.site')->get('name'));
   }
 
+  /**
+   * A recipe in the site's files is no recipe by its path.
+   *
+   * Every folder inside the Drupal root was taken as a recipe's, the files
+   * directory among them: a recipe.yml uploaded there was applied by its
+   * path, as one no person had to read (audit of 1.0.0-beta43).
+   */
+  public function testARecipeInTheFilesIsNotFound(): void {
+    // Real files inside the Drupal root, as on a site: a kernel test keeps
+    // them in a virtual folder, which has no path.
+    $public = 'sites/simpletest/mcp_files_' . bin2hex(random_bytes(6));
+    $this->setSetting('file_public_path', $public);
+    try {
+      $folder = 'public://uploaded_recipe';
+      $this->container->get('file_system')->mkdir($folder, NULL, TRUE);
+      file_put_contents($folder . '/recipe.yml', "name: 'Uploaded'\ntype: 'Site'\ninstall: []\n");
+      $path = realpath($this->container->get('file_system')->realpath($folder));
+      $this->assertNotFalse($path);
+      $this->assertStringStartsWith(realpath(DRUPAL_ROOT) . '/', $path, 'The files are not inside the Drupal root here: this test no longer shows what it is for.');
+      foreach (['getRecipe', 'validateRecipe', 'applyRecipe'] as $method) {
+        $result = $this->service()->$method($path);
+        $this->assertFalse($result['success'] ?? TRUE, "$method took a recipe in the files: " . json_encode($result));
+      }
+    }
+    finally {
+      @unlink(DRUPAL_ROOT . "/$public/uploaded_recipe/recipe.yml");
+      @rmdir(DRUPAL_ROOT . "/$public/uploaded_recipe");
+      @rmdir(DRUPAL_ROOT . "/$public");
+    }
+  }
+
+
 }

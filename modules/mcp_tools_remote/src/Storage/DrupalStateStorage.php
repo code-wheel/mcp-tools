@@ -50,6 +50,12 @@ final class DrupalStateStorage implements StorageInterface {
    * {@inheritdoc}
    */
   public function set(string $keyId, array $data): void {
+    // A use is noted at most once a minute: every request took the lock
+    // and wrote all keys back to note the time, and a burst of requests
+    // waited on one another for it (audit of 1.0.0-beta43).
+    if ($this->onlyRecentUse($this->get($keyId), $data)) {
+      return;
+    }
     $this->locked(function () use ($keyId, $data): void {
       $all = $this->getAll();
       // Noting the use of a key that is gone would bring it back.
@@ -74,6 +80,23 @@ final class DrupalStateStorage implements StorageInterface {
       $this->setAll($all);
       return TRUE;
     });
+  }
+
+  /**
+   * Whether a write would only move the time of use by under a minute.
+   *
+   * @param array<string, mixed>|null $stored
+   *   The record as it is.
+   * @param array<string, mixed> $data
+   *   The record as it would be.
+   */
+  private function onlyRecentUse(?array $stored, array $data): bool {
+    if ($stored === NULL || !isset($data['last_used'], $stored['last_used'])) {
+      return FALSE;
+    }
+    $rest = static fn(array $record): array => array_diff_key($record, ['last_used' => TRUE]);
+    $moved = (int) $data['last_used'] - (int) $stored['last_used'];
+    return $rest($data) == $rest($stored) && $moved >= 0 && $moved < 60;
   }
 
   /**

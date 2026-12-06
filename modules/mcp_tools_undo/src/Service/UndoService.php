@@ -12,6 +12,8 @@ use Drupal\Core\Config\Entity\ConfigEntityStorageInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\RevisionLogInterface;
+use Drupal\mcp_tools\Service\OwnRoles;
+use Drupal\mcp_tools_structure\Service\RoleService;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
@@ -41,6 +43,7 @@ class UndoService {
     protected AuditLogger $auditLogger,
     protected AccountInterface $currentUser,
     protected McpToolCallContext $toolCallContext,
+    protected ?RoleService $roleService = NULL,
   ) {}
 
   /**
@@ -94,7 +97,7 @@ class UndoService {
     // delete it. All asked first, before a limit is counted or anything is
     // put back.
     foreach (array_reverse($record['changes']) as $change) {
-      if (($denied = $this->deniedChange($change)) !== NULL) {
+      if (($denied = $this->deniedChange($change, $byPerson)) !== NULL) {
         $denied['error'] = 'Nothing was undone. ' . $denied['error'];
         return $denied;
       }
@@ -202,8 +205,17 @@ class UndoService {
    *
    * @param array<string, mixed> $change
    *   One change of the call, as the journal keeps it.
+   * @param bool $byPerson
+   *   Whether a person undoes it on the site.
    */
-  protected function deniedChange(array $change): ?array {
+  protected function deniedChange(array $change, bool $byPerson = FALSE): ?array {
+    // The rules the role and user tools hold to, whether or not Drupal's
+    // access is asked here: for an undo a tool asks for. A person who
+    // undoes on the site is held to Drupal's own access, as anywhere there
+    // (review of the audit fixes).
+    if (!$byPerson && ($refusal = $this->grantRefusal($change)) !== NULL) {
+      return $refusal;
+    }
     if (!EntityAccess::applies()) {
       return NULL;
     }
@@ -232,6 +244,71 @@ class UndoService {
         ? EntityAccess::createDenied($entityTypeId)
         : EntityAccess::permissionDenied('administer site configuration', "put back $name"),
     };
+  }
+
+  /**
+   * The refusal for permissions or roles coming back, or NULL.
+   *
+   * A role's permissions and a user's roles come back only as the tools
+   * give them: not the ones never given, not unsafe ones to every visitor,
+   * not a raise of the connection's own account (audit of beta43).
+   *
+   * @param array<string, mixed> $change
+   *   One change of the call, as the journal keeps it.
+   */
+  protected function grantRefusal(array $change): ?array {
+    if ($change['kind'] !== 'entity') {
+      $name = (string) $change['name'];
+      if ($change['op'] === 'made' || $this->configManager->getEntityTypeIdByName($name) !== 'user_role') {
+        return NULL;
+      }
+      return $this->roleRefusal($change, $this->configManager->loadConfigEntityByName($name));
+    }
+    if ($change['entity_type'] !== 'user' || $change['op'] === 'made' || !isset($change['values_before']['roles'])) {
+      return NULL;
+    }
+    $entity = $change['op'] === 'deleted' ? NULL : $this->entityTypeManager->getStorage('user')->load($change['id']);
+    $now = $entity === NULL ? [] : $entity->getRoles(TRUE);
+    $before = array_column((array) $change['values_before']['roles'], 'target_id');
+    $coming = array_values(array_diff(array_map('strval', $before), array_map('strval', $now)));
+    if ($coming === [] || OwnRoles::raising($this->entityTypeManager, $this->currentUser, (int) $change['id'], $coming) === []) {
+      return NULL;
+    }
+    return [
+      'success' => FALSE,
+      'error' => 'Nothing was undone. It would give back roles that raise the account of this connection: ' . implode(', ', $coming) . '. A person does that on the site.',
+      'code' => 'ACCESS_DENIED',
+    ];
+  }
+
+  /**
+   * The refusal for a role's permissions coming back, or NULL.
+   *
+   * @param array<string, mixed> $change
+   *   The change of the role's config.
+   * @param object|null $role
+   *   The role as it is now, if it is there.
+   */
+  protected function roleRefusal(array $change, ?object $role): ?array {
+    $before = array_map('strval', (array) (($change['data_before'] ?? [])['permissions'] ?? []));
+    $now = $role !== NULL && method_exists($role, 'getPermissions') ? $role->getPermissions() : [];
+    $coming = array_values(array_diff($before, $now));
+    if ($coming === []) {
+      return NULL;
+    }
+    // Without the structure tools no tool gives a permission, and an undo
+    // does not either.
+    $why = $this->roleService === NULL
+      ? 'It would give back permissions (' . implode(', ', $coming) . '), which a person does on the site.'
+      : $this->roleService->refusalToGrant($coming, (string) (($change['data_before'] ?? [])['id'] ?? ''));
+    if ($why === NULL) {
+      return NULL;
+    }
+    return [
+      'success' => FALSE,
+      'error' => 'Nothing was undone. ' . $why,
+      'code' => 'ACCESS_DENIED',
+    ];
   }
 
   /**

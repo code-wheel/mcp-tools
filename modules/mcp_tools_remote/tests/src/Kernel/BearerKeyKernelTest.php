@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote\Kernel;
 
+use Drupal\Core\Access\AccessResult;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Symfony\Component\HttpFoundation\Request;
@@ -91,6 +92,60 @@ final class BearerKeyKernelTest extends KernelTestBase {
     $this->installEntitySchema('oauth2_token');
     $this->container->get('router.builder')->rebuild();
     $this->assertStringContainsString('serverInfo', $this->initialize('Authorization', 'Bearer ' . $this->key));
+  }
+
+  /**
+   * The sessions of a key are in a folder of this account alone.
+   *
+   * The folder is in the temporary folder every account of the server
+   * shares; its name was the hash of the site's path and the key, which
+   * others can know, and the SDK made it writable by the group (audit of
+   * 1.0.0-beta43).
+   */
+  public function testTheSessionFolderIsPrivate(): void {
+    $controller = \Drupal\mcp_tools_remote\Controller\McpToolsRemoteController::create($this->container);
+    $folder = (new \ReflectionMethod($controller, 'sessionFolder'))->invoke($controller, 'client-a');
+    $known = 'mcp_tools_remote_sessions_' . substr(hash('sha256', $this->container->getParameter('app.root') . "\0client-a"), 0, 24);
+    $this->assertNotSame($known, basename($folder), 'The folder is named by what others can know.');
+    $this->assertDirectoryExists($folder);
+    $this->assertSame(0700, fileperms($folder) & 0777, 'The session folder is open to other accounts.');
+    $this->assertNotSame($folder, (new \ReflectionMethod($controller, 'sessionFolder'))->invoke($controller, 'client-b'));
+    @rmdir($folder);
+  }
+
+  /**
+   * A profile's permission callback is asked as the account calls run as.
+   *
+   * It was asked before the switch, as the anonymous user of the HTTP
+   * request: a profile that keeps out one account let it in (audit of
+   * 1.0.0-beta43).
+   */
+  public function testAProfileIsAskedAsTheAccountTheCallsRunAs(): void {
+    $this->container->get('router.builder')->rebuild();
+    $this->config('mcp_tools.servers')->set('servers', [
+      'locked' => ['name' => 'Locked', 'permission_callback' => self::class . '::notTheRunner'],
+    ])->save();
+    $this->config('mcp_tools_remote.settings')->set('server_id', 'locked')->save();
+    $this->container->get('state')->set('mcp_tools_remote_test.runner', (int) $this->config('mcp_tools_remote.settings')->get('uid'));
+
+    $request = Request::create('/_mcp_tools', 'POST', [], [], [], [], json_encode([
+      'jsonrpc' => '2.0',
+      'id' => 1,
+      'method' => 'initialize',
+      'params' => ['protocolVersion' => '2025-06-18', 'capabilities' => new \stdClass(), 'clientInfo' => ['name' => 'test', 'version' => '1']],
+    ]));
+    $request->headers->set('Content-Type', 'application/json');
+    $request->headers->set('Accept', 'application/json, text/event-stream');
+    $request->headers->set('X-MCP-Api-Key', $this->key);
+    $response = $this->container->get('http_kernel')->handle($request);
+    $this->assertSame(403, $response->getStatusCode(), 'A profile that keeps out the account the calls run as let it in: ' . substr((string) $response->getContent(), 0, 200));
+  }
+
+  /**
+   * A profile's permission callback: everyone but the account calls run as.
+   */
+  public static function notTheRunner(): AccessResult {
+    return AccessResult::allowedIf((int) \Drupal::currentUser()->id() !== (int) \Drupal::state()->get('mcp_tools_remote_test.runner'));
   }
 
 }

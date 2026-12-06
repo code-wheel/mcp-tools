@@ -344,4 +344,33 @@ class GenerateAltTextKernelTest extends KernelTestBase {
     $this->assertStringContainsString('sampling', $response->result->structuredContent['message']);
   }
 
+  /**
+   * An image the user may not see is not sent to be described.
+   *
+   * Update access alone was asked: an unpublished image went to the
+   * client's model for one who may edit media but not see that item
+   * (audit of 1.0.0-beta43).
+   */
+  public function testAnImageTheUserMayNotSee(): void {
+    $storage = $this->container->get('entity_type.manager')->getStorage('media');
+    $first = $storage->load($this->media->id());
+    $sourceField = $first->getSource()->getConfiguration()['source_field'];
+    $hidden = Media::create([
+      'bundle' => 'image',
+      'name' => 'Not yet public',
+      'status' => 0,
+      'uid' => 1,
+      $sourceField => ['target_id' => $first->get($sourceField)->target_id, 'alt' => ''],
+    ]);
+    $hidden->save();
+    $this->setUpCurrentUser([], ['mcp_tools use media', 'view media', 'update any media']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+
+    [$response] = $this->callWithSampling(['mid' => (int) $hidden->id()], 'Described though not seen.');
+    $answer = $response->result->structuredContent;
+    $this->assertFalse($answer['success'] ?? TRUE, 'An image the user may not see was described: ' . json_encode($answer));
+    $storage->resetCache();
+    $this->assertSame('', (string) $storage->load($hidden->id())->get($sourceField)->alt);
+  }
+
 }

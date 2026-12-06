@@ -236,7 +236,11 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
   }
 
   /**
-   * A call that ended in a protocol error did not run: its count comes back.
+   * A call refused before it ran did not run: its count comes back.
+   *
+   * The SDK says "invalid params" for an unknown tool or arguments that do
+   * not fit, before the tool runs. An error while it runs is
+   * testAnErrorWhileItRanKeepsTheCountAndSaysSo().
    */
   public function testAProtocolErrorGivesTheCountBack(): void {
     $this->config('mcp_tools.settings')
@@ -246,7 +250,7 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
 
     $this->assertTrue($this->post($this->call('foreign_test_write', 1))['reached']);
     $request = (new CallToolRequest($this->wireName('foreign_test_write'), []))->withId(1);
-    $this->container->get('event_dispatcher')->dispatch(new ErrorEvent(Error::forInternalError('boom', 1), $request, $this->createStub(SessionInterface::class), NULL));
+    $this->container->get('event_dispatcher')->dispatch(new ErrorEvent(Error::forInvalidParams('Invalid parameters', 1), $request, $this->createStub(SessionInterface::class), NULL));
 
     $this->assertTrue($this->post($this->call('foreign_test_write', 2))['reached'], 'There is room for one write again.');
     $this->assertFalse($this->post($this->call('foreign_test_write', 3))['reached']);
@@ -255,6 +259,29 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
     $this->assertCount(1, $lines, implode("\n", $lines));
     $this->assertStringContainsString('refused_call on tool "foreign_test_write"', $lines[0]);
     $this->assertStringContainsString('"reason":"limit"', $lines[0]);
+  }
+
+  /**
+   * A call that threw while it ran did run: its count stays, and its line.
+   *
+   * Every protocol error gave the count back and left no line, a write that
+   * threw halfway among them (audit of 1.0.0-beta43). The SDK answers an
+   * exception of the tool with an internal error.
+   */
+  public function testAnErrorWhileItRanKeepsTheCountAndSaysSo(): void {
+    $this->config('mcp_tools.settings')
+      ->set('rate_limiting.enabled', TRUE)
+      ->set('rate_limiting.max_writes_per_minute', 1)
+      ->save();
+
+    $this->assertTrue($this->post($this->call('foreign_test_write', 1))['reached']);
+    $request = (new CallToolRequest($this->wireName('foreign_test_write'), []))->withId(1);
+    $this->container->get('event_dispatcher')->dispatch(new ErrorEvent(Error::forInternalError('Error while executing tool', 1), $request, $this->createStub(SessionInterface::class), NULL));
+
+    $this->assertFalse($this->post($this->call('foreign_test_write', 2))['reached'], 'A write that threw while it ran was given back to the limit.');
+    $lines = $this->auditLines();
+    $ran = array_filter($lines, static fn(string $line): bool => str_contains($line, 'foreign_test_write') && !str_contains($line, 'refused_call'));
+    $this->assertCount(1, $ran, 'A write that threw while it ran left no audit line: ' . implode("\n", $lines));
   }
 
   /**

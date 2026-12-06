@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools\Service;
 
+use Drupal\Core\Entity\Query\QueryInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 
@@ -15,6 +17,7 @@ class TaxonomyService {
   public function __construct(
     protected EntityTypeManagerInterface $entityTypeManager,
     protected Connection $database,
+    protected ?AccountInterface $currentUser = NULL,
   ) {}
 
   /**
@@ -58,6 +61,12 @@ class TaxonomyService {
     $query = $connection->select('taxonomy_term_field_data', 't')
       ->fields('t', ['vid'])
       ->groupBy('t.vid');
+    if (!$this->seesUnpublishedTerms()) {
+      if (!$this->currentUser?->hasPermission('access content')) {
+        return [];
+      }
+      $query->condition('t.status', 1);
+    }
     $query->addExpression('COUNT(DISTINCT t.tid)', 'term_count');
 
     $results = $query->execute()->fetchAllKeyed();
@@ -88,7 +97,9 @@ class TaxonomyService {
       ];
     }
 
-    $inVocabulary = fn() => $termStorage->getQuery()->accessCheck(TRUE)->condition('vid', $vid);
+    // Core's term queries do not leave out unpublished terms: as Drupal's
+    // view access, they are for "administer taxonomy" (audit of beta43).
+    $inVocabulary = fn() => $this->onlyVisibleTerms($termStorage->getQuery()->accessCheck(TRUE)->condition('vid', $vid));
     $query = $inVocabulary()
       ->sort('weight')
       ->sort('name')
@@ -102,6 +113,11 @@ class TaxonomyService {
 
     $result = [];
     foreach ($terms as $term) {
+      // The status condition matches a term by any language's row: the
+      // term as shown is asked too (review of the audit fixes).
+      if (EntityAccess::denied($term, 'view') !== NULL) {
+        continue;
+      }
       $tid = $term->id();
       $parentIds = $parentMap[$tid] ?? [];
 
@@ -127,6 +143,32 @@ class TaxonomyService {
       'total' => (int) $inVocabulary()->count()->execute(),
       'terms' => $result,
     ];
+  }
+
+  /**
+   * Whether the user sees unpublished terms, as Drupal's view access.
+   */
+  protected function seesUnpublishedTerms(): bool {
+    return !EntityAccess::applies() || $this->currentUser === NULL || $this->currentUser->hasPermission('administer taxonomy');
+  }
+
+  /**
+   * Leaves out of a term query what the user may not see.
+   *
+   * @param \Drupal\Core\Entity\Query\QueryInterface $query
+   *   The query.
+   *
+   * @return \Drupal\Core\Entity\Query\QueryInterface
+   *   The same query.
+   */
+  protected function onlyVisibleTerms(QueryInterface $query): QueryInterface {
+    if ($this->seesUnpublishedTerms()) {
+      return $query;
+    }
+    if (!$this->currentUser?->hasPermission('access content')) {
+      return $query->condition('tid', 0);
+    }
+    return $query->condition('status', 1);
   }
 
   /**
@@ -181,16 +223,19 @@ class TaxonomyService {
 
     $termStorage = $this->entityTypeManager->getStorage('taxonomy_term');
 
-    $tids = $termStorage->getQuery()
+    $tids = $this->onlyVisibleTerms($termStorage->getQuery()
       ->accessCheck(TRUE)
-      ->condition('name', '%' . $query . '%', 'LIKE')
-      ->range(0, $limit)
+      ->condition('name', $query, 'CONTAINS')
+      ->range(0, $limit))
       ->execute();
 
     $terms = $termStorage->loadMultiple($tids);
 
     $result = [];
     foreach ($terms as $term) {
+      if (EntityAccess::denied($term, 'view') !== NULL) {
+        continue;
+      }
       $result[] = [
         'tid' => $term->id(),
         'name' => $term->getName(),

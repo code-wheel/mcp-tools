@@ -223,4 +223,31 @@ class AccessControlKernelTest extends KernelTestBase {
     $this->assertSame($bridge, \Drupal::service('mcp_tools.client_bridge'));
   }
 
+  /**
+   * A running STDIO server gets no more than the site allows now.
+   *
+   * Its scopes were fixed when it started: a session went on with the
+   * admin scope after the site took it away, until it was restarted
+   * (audit of 1.0.0-beta43).
+   */
+  public function testTheStdioScopesFollowTheSite(): void {
+    $this->config('mcp_tools.settings')->set('access.allowed_scopes', ['read', 'write', 'admin'])->save();
+    $manager = $this->container->get('mcp_tools.access_manager');
+    AccessManager::setProcessScopes(['read', 'write', 'admin']);
+    try {
+      $this->assertTrue($manager->hasScope('admin'));
+      $this->config('mcp_tools.settings')->set('access.allowed_scopes', ['read'])->save();
+      $this->assertFalse($manager->hasScope('admin'), 'The session kept the admin scope the site took away.');
+      $this->assertFalse($manager->hasScope('write'));
+      $this->assertTrue($manager->hasScope('read'));
+      // Given back, it is there again: no more than the session started with.
+      $this->config('mcp_tools.settings')->set('access.allowed_scopes', ['read', 'write'])->save();
+      $this->assertTrue($manager->hasScope('write'));
+      $this->assertFalse($manager->hasScope('admin'));
+    }
+    finally {
+      AccessManager::setProcessScopes(NULL);
+    }
+  }
+
 }

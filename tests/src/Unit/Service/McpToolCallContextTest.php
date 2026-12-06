@@ -104,4 +104,41 @@ final class McpToolCallContextTest extends UnitTestCase {
     $this->assertNull($context->getCorrelationId());
   }
 
+  /**
+   * A yes is for the call that asked it, and for the tool it was asked of.
+   *
+   * One flag for the process was a yes for every call in it: a call the
+   * STDIO server ran in another fiber while the asked one waited, and a
+   * tool that a confirmed tool called (audit of 1.0.0-beta43).
+   */
+  public function testAYesIsForTheCallAndTheToolThatAsked(): void {
+    $context = new McpToolCallContext();
+    $context->enter();
+    $asked = new \Fiber(function () use ($context): array {
+      $context->markConfirmedByUser('mcp_structure_delete_role');
+      \Fiber::suspend();
+      return [
+        $context->wasConfirmedByUser('mcp_structure_delete_role'),
+        $context->wasConfirmedByUser('mcp_structure_delete_content_type'),
+        $context->wasConfirmedByUser(),
+      ];
+    });
+    $asked->start();
+    // Another call, run while the asked one waits.
+    $other = new \Fiber(static fn(): array => [
+      $context->wasConfirmedByUser('mcp_structure_delete_role'),
+      $context->wasConfirmedByUser(),
+    ]);
+    $other->start();
+    $this->assertSame([FALSE, FALSE], $other->getReturn(), 'A call in another fiber took the yes of the call that asked.');
+    $asked->resume();
+    $this->assertSame([TRUE, FALSE, TRUE], $asked->getReturn(), 'The yes for one tool was a yes for another tool of the call.');
+
+    // A yes for the whole call, as a test or a person on the site gives it.
+    $context->markConfirmedByUser();
+    $this->assertTrue($context->wasConfirmedByUser('mcp_structure_delete_content_type'));
+    $context->leave();
+    $this->assertFalse($context->wasConfirmedByUser());
+  }
+
 }

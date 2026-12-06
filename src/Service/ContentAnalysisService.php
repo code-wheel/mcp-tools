@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools\Service;
 
+use Drupal\Component\Transliteration\TransliterationInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
@@ -17,6 +18,7 @@ class ContentAnalysisService {
     protected EntityTypeManagerInterface $entityTypeManager,
     protected EntityFieldManagerInterface $entityFieldManager,
     protected ?LanguageManagerInterface $languageManager = NULL,
+    protected ?TransliterationInterface $transliteration = NULL,
   ) {}
 
   /**
@@ -63,12 +65,9 @@ class ContentAnalysisService {
         'label' => $type->label(),
         'description' => $type->getDescription(),
         'field_count' => count($customFields),
-        // The content the user may see: with access checked, as search is.
-        'content_count' => (int) $this->entityTypeManager->getStorage('node')->getQuery()
-          ->accessCheck(TRUE)
-          ->condition('type', $type->id())
-          ->count()
-          ->execute(),
+        // The content the user may see: with access checked, as search is,
+        // and by status as node access decides it (EntityAccess).
+        'content_count' => $this->visibleCount($type->id()),
         'fields' => $customFields,
       ];
     }
@@ -98,6 +97,9 @@ class ContentAnalysisService {
     $storage = $this->entityTypeManager->getStorage('node');
     $filter = static function ($query) use ($type, $published) {
       $query->accessCheck(TRUE);
+      // Drafts only for who may see them (EntityAccess): every draft's
+      // title, author and dates were listed.
+      EntityAccess::onlyVisibleNodes($query);
       if ($type !== NULL) {
         $query->condition('type', $type);
       }
@@ -120,7 +122,7 @@ class ContentAnalysisService {
       ];
     }
 
-    $nodes = $storage->loadMultiple($nids);
+    $nodes = array_filter($storage->loadMultiple($nids), static fn($node): bool => EntityAccess::denied($node, 'view') === NULL);
     $content = [];
 
     // On a site with more than one language each item says its own and
@@ -176,10 +178,14 @@ class ContentAnalysisService {
     $matching = function () use ($storage, $query, $type) {
       $entityQuery = $storage->getQuery()
         ->accessCheck(TRUE)
-        ->condition('title', '%' . $query . '%', 'LIKE');
+        // CONTAINS escapes "_" and "%", which LIKE took as wildcards: the
+        // total counted titles the search did not show.
+        ->condition('title', $query, 'CONTAINS');
       if ($type !== NULL) {
         $entityQuery->condition('type', $type);
       }
+      // Drafts only for who may see them (EntityAccess).
+      EntityAccess::onlyVisibleNodes($entityQuery);
       return $entityQuery;
     };
 
@@ -200,15 +206,31 @@ class ContentAnalysisService {
       // The match can be in any language version. A match in the French
       // title was shown with the title and the address of the source
       // language, so the result did not contain what was searched for.
-      $shown = $node;
-      if (mb_stripos((string) $node->getTitle(), $query) === FALSE) {
+      // Only a version the user may see, as each language has its own
+      // status (EntityAccess): a match in an unpublished French title was
+      // shown.
+      // The database matches without regard to accents (MySQL's general
+      // collations): "cafe" found "Café", which a literal compare did not,
+      // and the node was dropped (review of the audit fixes).
+      $plain = fn(string $text): string => mb_strtolower($this->transliteration?->transliterate($text) ?? $text);
+      $fits = function (object $version) use ($query, $plain): bool {
+        $title = (string) $version->getTitle();
+        $matches = mb_stripos($title, $query) !== FALSE || str_contains($plain($title), $plain($query));
+        return $matches && EntityAccess::denied($version, 'view') === NULL;
+      };
+      // The source first; the other languages only when it does not fit.
+      $shown = $fits($node) ? $node : NULL;
+      if ($shown === NULL) {
         foreach (array_keys($node->getTranslationLanguages(FALSE)) as $langcode) {
           $translation = $node->getTranslation($langcode);
-          if (mb_stripos((string) $translation->getTitle(), $query) !== FALSE) {
+          if ($fits($translation)) {
             $shown = $translation;
             break;
           }
         }
+      }
+      if ($shown === NULL) {
+        continue;
       }
       $results[] = [
         'id' => $node->id(),
@@ -309,6 +331,15 @@ class ContentAnalysisService {
       'datetime' => $value[0]['value'] ?? NULL,
       default => $value,
     };
+  }
+
+  /**
+   * How many nodes of a type the current user may see.
+   */
+  protected function visibleCount(string $type): int {
+    $query = $this->entityTypeManager->getStorage('node')->getQuery()->accessCheck(TRUE)->condition('type', $type);
+    EntityAccess::onlyVisibleNodes($query);
+    return (int) $query->count()->execute();
   }
 
 }

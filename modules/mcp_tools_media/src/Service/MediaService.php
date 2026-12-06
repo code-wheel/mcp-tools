@@ -38,30 +38,22 @@ class MediaService {
   private const MAX_UPLOAD_BYTES = 10485760;
 
   /**
-   * Extensions blocked from being written to file directories.
+   * The extensions an upload may have: images, documents, audio and video.
    *
-   * This prevents accidental code execution on misconfigured servers.
+   * No markup that a browser runs: not html, xhtml, svg, xml or js.
    */
-  private const BLOCKED_UPLOAD_EXTENSIONS = [
-    'php',
-    'php3',
-    'php4',
-    'php5',
-    'phtml',
-    'phar',
-    'cgi',
-    'pl',
-    'py',
-    'sh',
-    'exe',
-    'bat',
-    'cmd',
-    'com',
-    'msi',
-    'jsp',
-    'asp',
-    'aspx',
+  protected const ALLOWED_UPLOAD_EXTENSIONS = [
+    'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif',
+    // Core's document and audio fields take these too.
+    'pdf', 'txt', 'csv', 'rtf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+    'odt', 'ods', 'odp', 'odf', 'odg', 'fodt', 'fods', 'fodp', 'fodg', 'key', 'numbers', 'pages',
+    'mp3', 'm4a', 'aac', 'ogg', 'wav', 'mp4', 'm4v', 'mov', 'webm',
   ];
+
+  /**
+   * The upload extensions a text editor's image upload takes.
+   */
+  protected const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'];
 
   public function __construct(
     protected EntityTypeManagerInterface $entityTypeManager,
@@ -283,13 +275,22 @@ class MediaService {
         return ['success' => FALSE, 'error' => 'Invalid filename.'];
       }
 
+      // The kinds of file a media item holds, and no other: a list of what
+      // not to take let .html, .svg, .xml and .js through, saved for good
+      // in public:// and served from the site's own address (stored script).
       $extension = strtolower((string) pathinfo($safeFilename, PATHINFO_EXTENSION));
-      if ($extension !== '' && in_array($extension, self::BLOCKED_UPLOAD_EXTENSIONS, TRUE)) {
+      if (!in_array($extension, self::ALLOWED_UPLOAD_EXTENSIONS, TRUE)) {
         return [
           'success' => FALSE,
-          'error' => "File extension '$extension' is not allowed for uploads.",
+          'error' => ($extension === '' ? 'A file needs an extension.' : "File extension '$extension' is not taken for uploads.")
+            . ' Taken: ' . implode(', ', self::ALLOWED_UPLOAD_EXTENSIONS) . '.',
           'code' => 'INVALID_FILE_TYPE',
         ];
+      }
+      // Drupal's access, as on the site (EntityAccess): a way the site
+      // takes such a file from this user.
+      if (($denied = $this->uploadDenied($extension)) !== NULL) {
+        return $denied;
       }
 
       $destination = $directory . '/' . $safeFilename;
@@ -553,6 +554,13 @@ class MediaService {
     if (!$sourceField || !$media->hasField($sourceField) || $media->get($sourceField)->isEmpty()) {
       return ['success' => FALSE, 'error' => "Media $mid has no image source field."];
     }
+    // The image goes to the client's model, and its field is written: the
+    // user sees the item, in this language, and may edit the field. Update
+    // access alone sent an image the user may not see (audit of
+    // 1.0.0-beta43).
+    if (($denied = EntityAccess::denied($media, 'view') ?? EntityAccess::fieldsDenied($media, [$sourceField])) !== NULL) {
+      return $denied;
+    }
     // An image field that is not translated is one for every language:
     // written as the German alt text, it became every language's.
     if ($langcode !== NULL && !$media->getFieldDefinition($sourceField)->isTranslatable()) {
@@ -628,6 +636,43 @@ class MediaService {
       $this->auditLogger->logFailure('generate_alt_text', 'media', (string) $mid, ['error' => $e->getMessage()]);
       return ['success' => FALSE, 'error' => 'Failed to save alt text: ' . $e->getMessage()];
     }
+  }
+
+  /**
+   * The refusal when the site takes no such file from this user, or NULL.
+   *
+   * The ways core takes a file: a media item of some type (or "administer
+   * media"), and for an image, a text format the user may use whose editor
+   * takes uploaded images, as the editor's own upload asks. Nothing was
+   * asked (audit of 1.0.0-beta43); media alone left out the images of a
+   * text, which TextLoss sends here.
+   *
+   * @param string $extension
+   *   The file's extension, in lower case.
+   */
+  public function uploadDenied(string $extension): ?array {
+    if (!EntityAccess::applies() || EntityAccess::permissionDenied('administer media', 'upload') === NULL) {
+      return NULL;
+    }
+    foreach (array_keys($this->entityTypeManager->getStorage('media_type')->loadMultiple()) as $type) {
+      if (EntityAccess::createDenied('media', (string) $type) === NULL) {
+        return NULL;
+      }
+    }
+    if (in_array($extension, self::IMAGE_EXTENSIONS, TRUE) && $this->entityTypeManager->hasDefinition('editor')) {
+      $formats = $this->entityTypeManager->getStorage('filter_format');
+      foreach ($this->entityTypeManager->getStorage('editor')->loadMultiple() as $editor) {
+        $format = $formats->load($editor->id());
+        if (!empty($editor->getImageUploadSettings()['status']) && $format !== NULL && $format->access('use')) {
+          return NULL;
+        }
+      }
+    }
+    return [
+      'success' => FALSE,
+      'error' => 'This user may make no media item' . (in_array($extension, self::IMAGE_EXTENSIONS, TRUE) ? ', and may use no text format whose editor takes uploaded images' : '') . ': the site takes no such file from them.',
+      'code' => 'ACCESS_DENIED',
+    ];
   }
 
 }

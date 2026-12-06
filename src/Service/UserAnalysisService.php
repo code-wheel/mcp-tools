@@ -125,6 +125,13 @@ class UserAnalysisService {
    */
   public function getUsers(int $limit = 50, ?string $role = NULL): array {
     $userStorage = $this->entityTypeManager->getStorage('user');
+    // Who has which role, and who is blocked, is for "administer users",
+    // as core's people page (EntityAccess): every account's mail, roles,
+    // status and last access went to anyone with the tool permission.
+    $admin = !EntityAccess::applies() || \Drupal::currentUser()->hasPermission('administer users');
+    if ($role && !$admin) {
+      return EntityAccess::permissionDenied('administer users', 'list the users of a role') ?? [];
+    }
 
     // Get counts.
     $totalQuery = $userStorage->getQuery()
@@ -153,25 +160,34 @@ class UserAnalysisService {
     $users = $userStorage->loadMultiple($uids);
 
     $userList = [];
+    $notShown = 0;
     foreach ($users as $user) {
-      $userList[] = [
+      // An account the user may see, and of it the fields the user may see,
+      // as on the site.
+      if (EntityAccess::denied($user, 'view') !== NULL) {
+        $notShown++;
+        continue;
+      }
+      $may = static fn(string $field): bool => !EntityAccess::applies() || $user->get($field)->access('view');
+      $userList[] = array_filter([
         'uid' => $user->id(),
-        'name' => $user->getAccountName(),
-        'email' => $user->getEmail(),
-        'status' => $user->isActive() ? 'active' : 'blocked',
-      // Exclude 'authenticated'.
-        'roles' => $user->getRoles(TRUE),
+        'name' => $may('name') ? $user->getAccountName() : NULL,
+        'email' => $may('mail') ? $user->getEmail() : NULL,
+        'status' => $may('status') ? ($user->isActive() ? 'active' : 'blocked') : NULL,
+        // Exclude 'authenticated'.
+        'roles' => $may('roles') ? $user->getRoles(TRUE) : NULL,
         'created' => date('Y-m-d H:i:s', (int) $user->getCreatedTime()),
-        'last_access' => $user->getLastAccessedTime()
+        'last_access' => $may('access') ? ($user->getLastAccessedTime()
           ? date('Y-m-d H:i:s', (int) $user->getLastAccessedTime())
-          : 'Never',
-      ];
+          : 'Never') : NULL,
+      ], static fn($value): bool => $value !== NULL);
     }
 
     return [
       'total_users' => (int) $total,
-      'active_users' => (int) $activeCount,
-      'blocked_users' => (int) $total - (int) $activeCount,
+      'active_users' => $admin ? (int) $activeCount : NULL,
+      'blocked_users' => $admin ? (int) $total - (int) $activeCount : NULL,
+      'not_shown' => $notShown,
       'returned' => count($userList),
       'users' => $userList,
     ];

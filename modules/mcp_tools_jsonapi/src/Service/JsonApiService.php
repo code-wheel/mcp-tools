@@ -241,10 +241,20 @@ class JsonApiService {
       $entities = $storage->loadMultiple($ids);
 
       $items = [];
+      $notShown = 0;
       foreach ($entities as $entity) {
-        if ($entity instanceof ContentEntityInterface) {
-          $items[] = $this->serializeEntity($entity);
+        if (!$entity instanceof ContentEntityInterface) {
+          continue;
         }
+        // What the user may see, as core's JSON:API asks of each item, and
+        // as the get of one item here asks it, whatever access.entity_access
+        // says: the query's access check leaves drafts in on a site without
+        // node grants, and their whole text went out.
+        if (!$entity->access('view', $this->currentUser)) {
+          $notShown++;
+          continue;
+        }
+        $items[] = $this->serializeEntity($entity);
       }
 
       // Get total count.
@@ -264,6 +274,8 @@ class JsonApiService {
         'data' => [
           'items' => $items,
           'total' => (int) $total,
+          // Items on this page the user may not see: counted, not shown.
+          'not_shown' => $notShown,
           'limit' => $limit,
           'offset' => $offset,
           'has_more' => ($offset + $limit) < $total,
@@ -696,6 +708,11 @@ class JsonApiService {
   protected function isEntityTypeBlocked(string $entityType): bool {
     // Always block security-critical types.
     if (in_array($entityType, self::ALWAYS_BLOCKED, TRUE)) {
+      return TRUE;
+    }
+    // A type Drupal keeps internal (a moderation state), as core's
+    // JSON:API does: it was listed here.
+    if ($this->entityTypeManager->getDefinition($entityType, FALSE)?->isInternal()) {
       return TRUE;
     }
 

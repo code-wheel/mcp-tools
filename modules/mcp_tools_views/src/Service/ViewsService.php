@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_views\Service;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\RoutesAtPath;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\ConfigDependents;
 use Drupal\mcp_tools\Service\AccessManager;
@@ -212,6 +213,9 @@ class ViewsService {
 
       // Add page display if requested.
       if (!empty($options['page_path'])) {
+        if (($taken = $this->pathTaken((string) $options['page_path'], $id)) !== NULL) {
+          return $taken;
+        }
         $viewConfig['display']['page_1'] = $this->buildPageDisplay($options);
       }
 
@@ -455,6 +459,9 @@ class ViewsService {
       if ($path === '' || $path === '/') {
         return ['success' => FALSE, 'error' => 'page_path is a path such as /news. Nothing was saved.'];
       }
+      if (($taken = $this->pathTaken($path, $id)) !== NULL) {
+        return $taken;
+      }
       $page = &$view->getDisplay($pages[0]);
       $page['display_options']['path'] = ltrim($path, '/');
       $said[] = '/' . ltrim($path, '/') . (count($pages) > 1 ? " (on {$pages[0]})" : '');
@@ -597,6 +604,9 @@ class ViewsService {
     if (($denied = EntityAccess::denied($view, 'update')) !== NULL) {
       return $denied;
     }
+    if ($displayType === 'page' && !empty($options['path']) && ($taken = $this->pathTaken((string) $options['path'], $viewId)) !== NULL) {
+      return $taken;
+    }
 
     try {
       $displayId = $view->addDisplay($displayType);
@@ -709,6 +719,35 @@ class ViewsService {
         'error' => 'Failed to change view status: ' . $e->getMessage(),
       ];
     }
+  }
+
+  /**
+   * The refusal for a page path that is another page of the site, or NULL.
+   *
+   * A view's page takes the route at its path: one at /user/login took the
+   * sign-in page, and one at /node/% every content page (audit of
+   * 1.0.0-beta43). The view's own route is no other page.
+   *
+   * @param string $path
+   *   The page's path.
+   * @param string $viewId
+   *   The view.
+   */
+  protected function pathTaken(string $path, string $viewId): ?array {
+    $others = [];
+    foreach (RoutesAtPath::routes($path) as $name => $route) {
+      if ($route->getDefault('view_id') !== $viewId) {
+        $others[] = (string) $name;
+      }
+    }
+    if ($others === []) {
+      return NULL;
+    }
+    return [
+      'success' => FALSE,
+      'error' => sprintf("Nothing was saved: '/%s' is a page of the site already (%s), and a view's page would take its place. Choose another path; a person replaces a page in Views UI.", trim($path, '/'), implode(', ', $others)),
+      'code' => 'PATH_TAKEN',
+    ];
   }
 
   /**

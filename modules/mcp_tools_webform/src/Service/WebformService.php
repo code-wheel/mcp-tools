@@ -70,7 +70,13 @@ class WebformService {
     $webformStorage = $this->entityTypeManager->getStorage('webform');
     $submissionStorage = $this->entityTypeManager->getStorage('webform_submission');
 
+    // The webforms the user may see, as Drupal's own access to each: a
+    // closed or private form was listed with its elements' count to anyone
+    // (audit of 1.0.0-beta43).
     $webforms = $webformStorage->loadMultiple();
+    $loaded = count($webforms);
+    $webforms = array_filter($webforms, fn($webform): bool => $this->formDenied($webform) === NULL);
+    $notShown = $loaded - count($webforms);
     $all = count($webforms);
     $search = $search === NULL || trim($search) === '' ? NULL : mb_strtolower(trim($search));
     if ($search !== NULL) {
@@ -101,11 +107,30 @@ class WebformService {
       ];
     }
 
-    $data = ['total' => $all, 'webforms' => $result];
+    $data = ['total' => $all, 'not_shown' => $notShown, 'webforms' => $result];
     if ($search !== NULL) {
       $data['matching'] = $matching;
     }
     return ['success' => TRUE, 'data' => $data];
+  }
+
+  /**
+   * The refusal when the user may not see this form, or NULL.
+   *
+   * Webform's "view" of a form is the right to submit it: one who builds
+   * forms and is not among those who may submit a staff-only one lost it
+   * (review of the audit fixes). As Webform's overview: submit, edit, or
+   * see every submission.
+   *
+   * @param object $webform
+   *   The webform.
+   */
+  protected function formDenied(object $webform): ?array {
+    $denied = EntityAccess::denied($webform, 'view');
+    if ($denied === NULL || EntityAccess::denied($webform, 'update') === NULL || EntityAccess::denied($webform, 'submission_view_any') === NULL) {
+      return NULL;
+    }
+    return $denied;
   }
 
   /**
@@ -122,6 +147,10 @@ class WebformService {
 
     if (!$webform) {
       return ['success' => FALSE, 'error' => "Webform '$id' not found."];
+    }
+    // Drupal's access to the form, as on the site (audit of 1.0.0-beta43).
+    if (($denied = $this->formDenied($webform)) !== NULL) {
+      return $denied;
     }
 
     $submissionStorage = $this->entityTypeManager->getStorage('webform_submission');

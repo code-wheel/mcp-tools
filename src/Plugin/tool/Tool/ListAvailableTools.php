@@ -112,6 +112,12 @@ class ListAvailableTools extends McpToolsToolBase {
         continue;
       }
 
+      // Only what this session may call, as the tool list shows it: a
+      // read-scope session got the names and descriptions of admin tools.
+      if (isset($this->accessManager) && !$this->accessManager->listsTool($definition)) {
+        continue;
+      }
+
       $toolCategory = $this->getToolCategory($definition);
 
       // Filter by category if specified.

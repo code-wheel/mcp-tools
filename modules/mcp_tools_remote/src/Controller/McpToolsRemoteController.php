@@ -7,6 +7,7 @@ namespace Drupal\mcp_tools_remote\Controller;
 use CodeWheel\McpSecurity\Validation\IpValidator;
 use CodeWheel\McpSecurity\Validation\OriginValidator;
 use Drupal\Component\Plugin\PluginManagerInterface;
+use Drupal\Core\Site\Settings;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
@@ -131,12 +132,10 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
     if ($serverConfig instanceof Response) {
       return $serverConfig;
     }
-
-    if ($serverConfig) {
-      $accessCheck = $this->checkServerAccess($serverConfig, $request);
-      if ($accessCheck) {
-        return $accessCheck;
-      }
+    // Whether the profile takes HTTP at all, before anything else: it asks
+    // nothing of the account (its permission callback does, below).
+    if ($serverConfig && !$this->serverConfigRepository->allowsTransport($serverConfig, 'http')) {
+      return new Response('Server profile does not allow HTTP transport.', 403);
     }
 
     // Set rate-limit client ID from API key, or from the token's client and
@@ -171,7 +170,11 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
     // Execute request as configured user.
     $this->accountSwitcher->switchTo($accountResult);
     try {
-      $response = $this->executeRequest($request, $remoteConfig, $serverConfig);
+      // The profile's own check, as the account the calls run as: it was
+      // asked as the anonymous user of the HTTP request, before the switch
+      // (audit of 1.0.0-beta43). The STDIO server asks it after its own.
+      $denied = $serverConfig ? $this->checkServerAccess($serverConfig, $request) : NULL;
+      $response = $denied ?? $this->executeRequest($request, $remoteConfig, $serverConfig);
     }
     finally {
       $this->accountSwitcher->switchBack();
@@ -253,11 +256,6 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
     if (!$access['allowed']) {
       return new Response($access['message'] ?? 'Access denied.', 403);
     }
-
-    if (!$this->serverConfigRepository->allowsTransport($serverConfig, 'http')) {
-      return new Response('Server profile does not allow HTTP transport.', 403);
-    }
-
     return NULL;
   }
 
@@ -315,13 +313,42 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
   }
 
   /**
+   * The site's hash salt; none where Drupal's settings are not loaded.
+   *
+   * A site always has its settings loaded and a salt (Drupal installs no
+   * site without one). Code run without a site, as a unit test, has no
+   * settings at all; an empty salt on a site still stops here.
+   */
+  private static function salt(): string {
+    try {
+      return Settings::getHashSalt();
+    }
+    catch (\Error) {
+      return '';
+    }
+  }
+
+  /**
    * The folder of a key's sessions.
    *
    * A session is found by its id alone, so one key could answer a question
    * put to the session of another. Each key has a folder of its own.
    */
   private function sessionFolder(string $client): string {
-    return rtrim(sys_get_temp_dir(), \DIRECTORY_SEPARATOR) . \DIRECTORY_SEPARATOR . 'mcp_tools_remote_sessions_' . substr(hash('sha256', $this->appRoot . "\0" . $client), 0, 24);
+    // Named by a keyed hash, and made here for this account alone: the
+    // folder is in the temporary folder every account of the server
+    // shares, its name was the hash of what others can know, and the SDK
+    // makes it writable by the group (audit of 1.0.0-beta43).
+    $name = substr(hash_hmac('sha256', $this->appRoot . "\0" . $client, self::salt()), 0, 32);
+    $folder = rtrim(sys_get_temp_dir(), \DIRECTORY_SEPARATOR) . \DIRECTORY_SEPARATOR . 'mcp_tools_remote_sessions_' . $name;
+    if (!is_dir($folder)) {
+      @mkdir($folder, 0700, TRUE);
+    }
+    if (is_link($folder) || (is_dir($folder) && function_exists('posix_getuid') && fileowner($folder) !== posix_getuid())) {
+      throw new \RuntimeException('The MCP session folder is not this site\'s own: ' . $folder);
+    }
+    @chmod($folder, 0700);
+    return $folder;
   }
 
   /**

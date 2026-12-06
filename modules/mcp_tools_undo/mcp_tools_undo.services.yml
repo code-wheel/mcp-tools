@@ -18,6 +18,8 @@ services:
       - '@mcp_tools.audit_logger'
       - '@current_user'
       - '@mcp_tools.tool_call_context'
+      # The role tools' rules, when they are there.
+      - '@?mcp_tools_structure.role'
   mcp_tools_undo.config_subscriber:
     class: Drupal\mcp_tools_undo\EventSubscriber\ConfigJournalSubscriber
     arguments:

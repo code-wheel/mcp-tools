@@ -15,6 +15,7 @@ use Drupal\tool\Tool\ToolDefinition;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Utils;
 use Mcp\Event\ErrorEvent;
+use Mcp\Schema\JsonRpc\Error;
 use Mcp\Event\ResponseEvent;
 use Mcp\Schema\JsonRpc\Request;
 use Psr\Http\Message\ResponseInterface;
@@ -220,13 +221,26 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
   }
 
   /**
-   * A call that was let in ended in a protocol error: it did not run.
+   * A call that was let in ended in a protocol error.
+   *
+   * The SDK says "invalid params" for an unknown tool or arguments that do
+   * not fit, before the tool runs: that call did not run, and its count
+   * goes back. Any other error came while the tool ran or after: it ran,
+   * as far as anyone can tell. Its count stays and its line says it
+   * failed: every error gave the count back and left no line, a write
+   * that threw halfway among them (audit of 1.0.0-beta43).
    */
   public function onError(ErrorEvent $event): void {
     $call = $this->take($event->getRequest());
-    if ($call !== NULL) {
-      $this->policy->giveBack($call[0]);
+    if ($call === NULL) {
+      return;
     }
+    $notRun = [Error::PARSE_ERROR, Error::INVALID_REQUEST, Error::METHOD_NOT_FOUND, Error::INVALID_PARAMS];
+    if (in_array($event->getError()->code, $notRun, TRUE)) {
+      $this->policy->giveBack($call[0]);
+      return;
+    }
+    $this->policy->record($call[0], $call[1], FALSE);
   }
 
   /**

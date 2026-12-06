@@ -141,4 +141,21 @@ class MetatagServiceKernelTest extends KernelTestBase {
     $this->assertSame(['description' => 'Stored'], $result['data']['stored_tags']);
   }
 
+  /**
+   * The metatag field's own access is asked, as on the edit form.
+   *
+   * Metatag leaves it to Field Permissions or a field access hook, and the
+   * tool asked only update access on the entity (audit of 1.0.0-beta43).
+   */
+  public function testTheFieldsOwnAccessIsAsked(): void {
+    $this->enableModules(['field_lock_test']);
+    $this->container->get('state')->set('field_lock_test.locked', ['metatag']);
+    // The container is new: so are the scopes.
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $node = Node::create(['type' => 'page', 'title' => 'Locked tags']);
+    $node->save();
+    $result = $this->container->get('mcp_tools_metatag.metatag')->setEntityMetatags('node', (int) $node->id(), ['title' => 'Changed']);
+    $this->assertSame('ACCESS_DENIED', $result['code'] ?? NULL, 'Tags were set through a field the user may not edit: ' . json_encode($result));
+  }
+
 }

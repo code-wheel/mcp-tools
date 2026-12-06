@@ -103,7 +103,10 @@ class ContentService {
       $node->setChangedTime($now);
       // On moderated content the workflow's state decides the status, as
       // updateContent() says for an update.
-      if (isset($options['status']) && $this->moderationInformation !== NULL && $this->moderationInformation->isModeratedEntity($node)) {
+      // An owner or a status given among the fields is given all the same:
+      // it went in unasked, and a writer published as user 1.
+      $statusGiven = isset($options['status']) || array_key_exists('status', $asGiven);
+      if ($statusGiven && $this->moderationInformation !== NULL && $this->moderationInformation->isModeratedEntity($node)) {
         return [
           'success' => FALSE,
           'error' => "Content type '$type' is under a moderation workflow: its state decides whether new content is published. Leave status out, and use mcp_moderation_set_state for that. Nothing was created.",
@@ -114,7 +117,7 @@ class ContentService {
       // the defaults are the tool's.
       $given = array_diff(array_keys($nodeData), ['type', 'uid', 'status']);
       foreach (['status', 'uid'] as $field) {
-        if (isset($options[$field])) {
+        if (isset($options[$field]) || array_key_exists($field, $asGiven)) {
           $given[] = $field;
         }
       }

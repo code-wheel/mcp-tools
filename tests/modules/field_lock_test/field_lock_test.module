@@ -1,0 +1,26 @@
+<?php
+
+/**
+ * @file
+ * Locks fields against editing, as Field Permissions would.
+ *
+ * The hook is in Drupal\field_lock_test\Hook\FieldLockTestHooks. This
+ * function is for a Drupal without hook classes.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\field_lock_test\Hook\FieldLockTestHooks;
+
+/**
+ * Implements hook_entity_field_access().
+ */
+#[LegacyHook]
+function field_lock_test_entity_field_access(string $operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL): AccessResultInterface {
+  return (new FieldLockTestHooks())->entityFieldAccess($operation, $field_definition, $account, $items);
+}

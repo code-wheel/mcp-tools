@@ -123,10 +123,12 @@ final class McpToolsStdioCommands extends DrushCommands {
         ));
       }
       $this->accessManager->setScopes($scopes);
-      // Also for the replacement of the access manager, should a tool
-      // rebuild the container during the session.
-      AccessManager::setProcessScopes($scopes);
     }
+    // The session's scopes, for the replacement of the access manager
+    // should a tool rebuild the container, and held to what the site
+    // allows at each call: without --scope or a profile they were worked
+    // out once and kept for the life of the server.
+    AccessManager::setProcessScopes($this->accessManager->getCurrentScopes());
 
     // Either the command line or the server profile can turn these on. An
     // option that is not given arrives as FALSE, so it cannot be used to

@@ -44,4 +44,28 @@ final class ConfigExportKernelTest extends KernelTestBase {
     $this->assertFalse($sync->exists('dblog.settings'), 'The config of an excluded module was exported.');
   }
 
+  /**
+   * A diff reads config by its name, inside the sync directory only.
+   *
+   * The sync storage reads "<directory>/<name>.yml", and a name with "../"
+   * read any YAML file the web server could (audit of 1.0.0-beta43).
+   */
+  public function testADiffNameStaysInTheSyncDirectory(): void {
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'user', 'mcp_tools']);
+    // Not about who may: see ActsAsSiteAdminTrait.
+    $this->actAsSiteAdmin();
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    // The sync directory as the site names it: the storage's own
+    // getFilePath() is not on the wrapper Drupal 11.5 puts around it.
+    $syncDir = (string) \Drupal\Core\Site\Settings::get('config_sync_directory');
+    if (!is_dir($syncDir)) {
+      mkdir($syncDir, 0775, TRUE);
+    }
+    file_put_contents(dirname($syncDir) . '/outside.yml', "token: not-for-you\n");
+    $result = $this->container->get('mcp_tools_config.config_management')->getConfigDiff('../outside');
+    $this->assertFalse($result['success'] ?? TRUE, 'A file outside the sync directory was read: ' . json_encode($result));
+    $this->assertStringNotContainsString('not-for-you', json_encode($result));
+  }
+
 }

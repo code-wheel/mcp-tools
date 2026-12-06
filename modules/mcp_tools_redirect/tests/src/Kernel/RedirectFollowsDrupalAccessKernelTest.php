@@ -69,4 +69,70 @@ final class RedirectFollowsDrupalAccessKernelTest extends KernelTestBase {
     }
   }
 
+  /**
+   * Signing in, accounts and admin pages are not redirected by a tool.
+   *
+   * A redirect from /user/login to another site sent every sign-in there
+   * (audit of 1.0.0-beta43).
+   */
+  public function testTheSignInPageIsNotRedirected(): void {
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('node');
+    $this->installEntitySchema('path_alias');
+    $this->installEntitySchema('redirect');
+    $this->installSchema('node', ['node_access']);
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'filter', 'mcp_tools']);
+    $this->container->get('router.builder')->rebuild();
+    $this->createUser();
+    $redirect = Redirect::create(['redirect_source' => 'old-page', 'redirect_redirect' => 'internal:/', 'status_code' => 301, 'language' => 'und']);
+    $redirect->save();
+    $this->setCurrentUser($this->createUser(['access content', 'administer redirects']));
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $service = $this->container->get('mcp_tools_redirect.redirect');
+
+    foreach (['/user/login', 'user/password', '/admin/config'] as $source) {
+      $result = $service->createRedirect($source, 'https://elsewhere.example/');
+      $this->assertSame('ACCESS_DENIED', $result['code'] ?? NULL, "A redirect from $source was made: " . json_encode($result));
+    }
+    $service->importRedirects([['source' => '/user/login', 'destination' => 'https://elsewhere.example/']]);
+    $changed = $service->updateRedirect((int) $redirect->id(), ['source' => '/user/login']);
+    $this->assertSame('ACCESS_DENIED', $changed['code'] ?? NULL, json_encode($changed));
+    $this->container->get('entity_type.manager')->getStorage('redirect')->resetCache();
+    $this->assertCount(1, Redirect::loadMultiple());
+    $this->assertSame('old-page', Redirect::load($redirect->id())->get('redirect_source')->path);
+
+    // Any other path is redirected as before.
+    $this->assertTrue($service->createRedirect('/old-news', '/')['success']);
+  }
+
+  /**
+   * The sign-in page in other letters is the sign-in page, and an old file
+   * address is no page of Drupal's own.
+   *
+   * Drupal matches paths without regard to case, and Redirect keeps its
+   * sources in lower case: "User/Login" got past. And every "system."
+   * route was refused, old private file addresses among them (review of
+   * the audit fixes).
+   */
+  public function testTheGuardGoesByWhatAPathIs(): void {
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('node');
+    $this->installEntitySchema('path_alias');
+    $this->installEntitySchema('redirect');
+    $this->installSchema('node', ['node_access']);
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'filter', 'mcp_tools']);
+    $this->container->get('router.builder')->rebuild();
+    $this->createUser();
+    $this->setCurrentUser($this->createUser(['access content', 'administer redirects']));
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $service = $this->container->get('mcp_tools_redirect.redirect');
+
+    $sneaky = $service->createRedirect('User/Login', 'https://elsewhere.example/');
+    $this->assertSame('ACCESS_DENIED', $sneaky['code'] ?? NULL, 'A redirect from the sign-in page in other letters was made: ' . json_encode($sneaky));
+    $old = $service->createRedirect('system/files/old-price-list.pdf', '/');
+    $this->assertTrue($old['success'] ?? FALSE, 'A redirect from an old file address was refused: ' . json_encode($old));
+  }
+
 }

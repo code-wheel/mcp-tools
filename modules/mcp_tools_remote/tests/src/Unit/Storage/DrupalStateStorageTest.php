@@ -211,4 +211,35 @@ final class DrupalStateStorageTest extends TestCase {
     $this->assertSame(['c', 'd', 'e'], array_keys($stored));
   }
 
+  /**
+   * A use is noted at most once a minute.
+   *
+   * Every request took the lock and wrote all keys back to note the time,
+   * and a burst of requests waited on one another for it (audit of
+   * 1.0.0-beta43).
+   */
+  public function testAUseIsNotedAtMostOnceAMinute(): void {
+    $record = ['label' => 'Agent', 'scopes' => ['read'], 'created' => 1000, 'last_used' => 5000];
+    $kept = ['k1' => $record];
+    $state = $this->createMock(StateInterface::class);
+    $state->method('get')->willReturnCallback(static function () use (&$kept): array {
+      return $kept;
+    });
+    $writes = 0;
+    $state->method('set')->willReturnCallback(static function (string $name, array $value) use (&$kept, &$writes): void {
+      $kept = $value;
+      $writes++;
+    });
+    $storage = new DrupalStateStorage($state);
+
+    $storage->set('k1', ['last_used' => 5030] + $record);
+    $this->assertSame(0, $writes, 'A use 30 seconds after the last one was written.');
+    $storage->set('k1', ['last_used' => 5061] + $record);
+    $this->assertSame(1, $writes);
+    $this->assertSame(5061, $kept['k1']['last_used']);
+    // Anything else is written at once.
+    $storage->set('k1', ['scopes' => ['read', 'write'], 'last_used' => 5062] + $record);
+    $this->assertSame(2, $writes);
+  }
+
 }

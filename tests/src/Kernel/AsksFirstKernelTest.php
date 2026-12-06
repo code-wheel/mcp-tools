@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use Mcp\Server\Suspension\RequestSuspension;
+use Mcp\Server\Stateless\InputContext;
+use Mcp\Server\Stateless\ElicitationReplay;
 use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
@@ -114,6 +117,11 @@ final class AsksFirstKernelTest extends KernelTestBase {
   }
 
   /**
+   * What the last call that asked suspended with.
+   */
+  private mixed $suspension = NULL;
+
+  /**
    * Starts a call in a fiber, as the SDK does.
    *
    * @return array{0: \Fiber, 1: object|null}
@@ -148,6 +156,7 @@ final class AsksFirstKernelTest extends KernelTestBase {
     while (!$fiber->isTerminated() && $this->suspendedRequest($value) === NULL) {
       $value = $fiber->resume();
     }
+    $this->suspension = $fiber->isTerminated() ? NULL : $value;
     return [$fiber, $fiber->isTerminated() ? NULL : $this->suspendedRequest($value)];
   }
 
@@ -352,6 +361,54 @@ final class AsksFirstKernelTest extends KernelTestBase {
     }
     $this->assertFalse($this->has('builder', self::RESTRICTED));
     $this->assertNull(Role::load('helper'));
+  }
+
+  /**
+   * A yes is the boolean the form asks for: the text "false" is no yes.
+   *
+   * The answer is not held to the form's schema, and any value that is not
+   * empty counted: "false" or "no" confirmed the delete (audit of
+   * 1.0.0-beta43).
+   */
+  public function testATextFalseIsNoYes(): void {
+    foreach (['false', 'no', 1] as $answer) {
+      [$fiber, $asked] = $this->start('mcp_structure_delete_role', ['id' => 'builder'], TRUE);
+      $this->assertInstanceOf(ElicitRequest::class, $asked);
+      $response = $this->answer($fiber, ['action' => 'accept', 'content' => ['confirm' => $answer]]);
+      $this->assertFalse($response->result->structuredContent['success'] ?? FALSE, 'An answer of ' . json_encode($answer) . ' was taken for a yes.');
+      $this->container->get('entity_type.manager')->getStorage('user_role')->resetCache();
+      $this->assertNotNull(Role::load('builder'));
+    }
+  }
+
+  /**
+   * A yes sent before the question was asked is no yes.
+   *
+   * On the 2026-07-28 revision a client answers by sending the call again,
+   * the answer filed under the question's name. The SDK names questions by
+   * their order, "elicitation_1": a client sent the yes with its first call
+   * and the role was deleted, no person asked (audit of 1.0.0-beta43).
+   */
+  public function testAYesSentBeforeTheQuestionIsNoYes(): void {
+    if (!class_exists(ElicitationReplay::class)) {
+      $this->markTestSkipped('This SDK has no 2026-07-28 revision.');
+    }
+    $yes = ['action' => 'accept', 'content' => ['confirm' => TRUE]];
+    [, $asked] = $this->start('mcp_structure_delete_role', ['id' => 'builder'], TRUE);
+    $this->assertInstanceOf(ElicitRequest::class, $asked);
+    $this->assertInstanceOf(RequestSuspension::class, $this->suspension);
+    $name = $this->suspension->inputKey;
+
+    // What the revision does with a first call that came with answers.
+    $before = new ElicitationReplay(new InputContext(['elicitation_1' => $yes]));
+    $this->assertNull($before->answer($before->key($name)), 'A yes sent with the first call answered the question before it was asked.');
+    // The answer to the question that was asked is found by its name.
+    $after = new ElicitationReplay(new InputContext([(string) $name => $yes]));
+    $this->assertSame($yes, $after->answer($after->key($name)));
+    // Another call is another question.
+    Role::create(['id' => 'other', 'label' => 'Other'])->save();
+    $this->start('mcp_structure_delete_role', ['id' => 'other'], TRUE);
+    $this->assertNotSame($name, $this->suspension->inputKey);
   }
 
 }

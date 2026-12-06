@@ -181,14 +181,6 @@ class RevisionService {
     if (isset($revisions['error'])) {
       return $revisions;
     }
-    // Field text is a revision's content: Drupal shows it only to a user
-    // who may see that revision ("view revision"), not on "view all
-    // revisions" alone.
-    foreach ([$from, $to] as $id) {
-      if (($denied = EntityAccess::denied($revisions[$id], 'view revision')) !== NULL) {
-        return $denied;
-      }
-    }
     // In one language: the one given, or the source language.
     if ($langcode !== NULL && $langcode !== '') {
       foreach ([$from, $to] as $id) {
@@ -198,9 +190,23 @@ class RevisionService {
         $revisions[$id] = $revisions[$id]->getTranslation($langcode);
       }
     }
+    // Field text is a revision's content: Drupal shows it only to a user
+    // who may see that revision ("view revision"), not on "view all
+    // revisions" alone. Asked of the language shown: it was asked of the
+    // source language, and an unpublished translation was shown (audit of
+    // 1.0.0-beta43).
+    foreach ([$from, $to] as $id) {
+      if (($denied = EntityAccess::denied($revisions[$id], 'view revision')) !== NULL) {
+        return $denied;
+      }
+    }
     $changes = [];
     foreach ($revisions[$to]->getFields() as $name => $items) {
       if (in_array($name, self::BOOKKEEPING, TRUE) || !$revisions[$from]->hasField($name)) {
+        continue;
+      }
+      // A field the user may not see on the site is not shown here.
+      if (EntityAccess::applies() && !$items->access('view')) {
         continue;
       }
       $before = $revisions[$from]->get($name)->getValue();

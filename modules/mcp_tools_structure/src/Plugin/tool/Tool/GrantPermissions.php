@@ -107,6 +107,11 @@ class GrantPermissions extends McpToolsToolBase implements AsksFirstInterface {
     if (!is_string($role) || $role === '' || !is_array($permissions)) {
       return NULL;
     }
+    // Anything for every visitor or every logged-in user: a person says
+    // yes first (audit of beta43).
+    if (in_array($role, ['anonymous', 'authenticated'], TRUE) && $permissions !== []) {
+      return sprintf('The role "%s" is every %s: it would get %s.', $role, $role === 'anonymous' ? 'visitor' : 'logged-in user', implode(', ', array_map('strval', $permissions)));
+    }
     $restricted = $this->roleService->restrictedToGrant($permissions, $role, FALSE);
     if ($restricted === []) {
       return NULL;

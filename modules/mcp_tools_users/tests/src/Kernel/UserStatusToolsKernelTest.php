@@ -174,4 +174,32 @@ final class UserStatusToolsKernelTest extends KernelTestBase {
     $this->assertTrue(\Drupal\user\Entity\User::load($result['data']['uid'])->getPassword() !== NULL, 'No password was set.');
   }
 
+  /**
+   * An account's status and roles are for "administer users".
+   *
+   * Core keeps the two fields for it; the tools asked update access on the
+   * account, which a user has for their own (audit of 1.0.0-beta43).
+   */
+  public function testStatusAndRolesNeedAdministerUsers(): void {
+    \Drupal\user\Entity\Role::create(['id' => 'helper', 'label' => 'Helper'])->save();
+    $me = $this->setUpCurrentUser([], ['mcp_tools use users', 'change own username']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    $users = $this->container->get('mcp_tools_users.user');
+    $uid = (int) $me->id();
+    foreach ([
+      'block' => fn() => $users->blockUser($uid),
+      'activate' => fn() => $users->activateUser($uid),
+      'update status' => fn() => $users->updateUser($uid, ['status' => FALSE]),
+      'update roles' => fn() => $users->updateUser($uid, ['roles' => ['helper']]),
+      'assign roles' => fn() => $users->assignRoles($uid, ['helper']),
+    ] as $what => $call) {
+      $result = $call();
+      $this->assertSame('ACCESS_DENIED', $result['code'] ?? NULL, "A user without \"administer users\" could $what: " . json_encode($result));
+    }
+    $this->container->get('entity_type.manager')->getStorage('user')->resetCache();
+    $account = \Drupal\user\Entity\User::load($uid);
+    $this->assertTrue($account->isActive());
+    $this->assertNotContains('helper', $account->getRoles());
+  }
+
 }

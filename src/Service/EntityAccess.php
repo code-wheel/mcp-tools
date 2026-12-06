@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools\Service;
 
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 
 /**
@@ -92,6 +93,40 @@ final class EntityAccess {
       return NULL;
     }
     return self::refusal(sprintf('This user may not set %s on %s.', implode(', ', $denied), $entity->getEntityTypeId()));
+  }
+
+  /**
+   * Narrows a node query to the nodes the current user may see, by status.
+   *
+   * An entity query with accessCheck(TRUE) leaves unpublished nodes in on
+   * a site without a node grants module: Drupal decides those by each
+   * node's own view access, which a count or a list never asks. As node
+   * access decides it: published for "access content", one's own
+   * unpublished with "view own unpublished content", all with "bypass
+   * node access" or "view any unpublished content". Callers check each
+   * node they load as well; this keeps counts and pages honest.
+   *
+   * With a node grants module the query's own access check decides, drafts
+   * a grant shows included: this leaves it to that (review of the audit
+   * fixes).
+   */
+  public static function onlyVisibleNodes(QueryInterface $query): void {
+    if (!self::applies() || \Drupal::moduleHandler()->hasImplementations('node_grants')) {
+      return;
+    }
+    $account = \Drupal::currentUser();
+    if ($account->hasPermission('bypass node access') || $account->hasPermission('view any unpublished content')) {
+      return;
+    }
+    if (!$account->hasPermission('access content')) {
+      $query->condition('nid', 0);
+      return;
+    }
+    $visible = $query->orConditionGroup()->condition('status', 1);
+    if ($account->isAuthenticated() && $account->hasPermission('view own unpublished content')) {
+      $visible->condition($query->andConditionGroup()->condition('status', 0)->condition('uid', (int) $account->id()));
+    }
+    $query->condition($visible);
   }
 
   /**

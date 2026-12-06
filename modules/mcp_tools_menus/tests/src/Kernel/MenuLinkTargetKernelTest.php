@@ -187,4 +187,34 @@ final class MenuLinkTargetKernelTest extends KernelTestBase {
     $this->assertStringContainsString('system_menu_block:help', (string) $tool->getResult()->getMessage());
   }
 
+  /**
+   * A link the user may not reach is not in the tree, nor its IDs.
+   *
+   * Core's check put a placeholder in its place, which kept the link's
+   * plugin ID and entity ID (audit of 1.0.0-beta43).
+   */
+  public function testTheTreeLeavesOutWhatTheUserMayNotReach(): void {
+    \Drupal\menu_link_content\Entity\MenuLinkContent::create(['title' => 'Settings', 'link' => ['uri' => 'internal:/admin/config'], 'menu_name' => 'main'])->save();
+    $open = \Drupal\menu_link_content\Entity\MenuLinkContent::create(['title' => 'Home', 'link' => ['uri' => 'internal:/'], 'menu_name' => 'main']);
+    $open->save();
+    $this->setUpCurrentUser([], ['access content']);
+    $tree = $this->container->get('mcp_tools.menu')->getMenuTree('main');
+    $this->assertSame([(int) $open->id()], array_column($tree['tree'], 'id'), 'A link the user may not reach was in the tree: ' . json_encode($tree));
+  }
+
+  /**
+   * A menu manager sees every link, as on the menu's own form.
+   *
+   * Links to pages the manager may not reach went missing from the tree,
+   * and could not be found or moved (review of the audit fixes).
+   */
+  public function testAMenuManagerSeesEveryLink(): void {
+    $settings = \Drupal\menu_link_content\Entity\MenuLinkContent::create(['title' => 'Settings', 'link' => ['uri' => 'internal:/admin/config'], 'menu_name' => 'main']);
+    $settings->save();
+    $this->setUpCurrentUser([], ['access content', 'administer menu']);
+    $tree = $this->container->get('mcp_tools.menu')->getMenuTree('main');
+    $this->assertContains((int) $settings->id(), array_column($tree['tree'], 'id'), 'A menu manager lost a link from the tree: ' . json_encode($tree));
+    $this->assertContains('Settings', array_column($tree['tree'], 'title'));
+  }
+
 }

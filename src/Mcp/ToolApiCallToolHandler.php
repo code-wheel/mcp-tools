@@ -9,6 +9,7 @@ use CodeWheel\McpEvents\ToolExecutionStartedEvent;
 use CodeWheel\McpEvents\ToolExecutionSucceededEvent;
 use Drupal\Component\Plugin\Exception\PluginException;
 use Drupal\Component\Plugin\PluginManagerInterface;
+use Drupal\Core\Site\Settings;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_tools\Mcp\Error\DefaultToolErrorHandler;
@@ -785,7 +786,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
           'confirm' => new BooleanSchemaDefinition('Run it', 'Choose yes to run the tool.'),
         ],
         required: ['confirm'],
-      ), 300);
+      ), 300, self::askKey($pluginId, $arguments));
     }
     catch (\Throwable $e) {
       // The question was put and no answer came back. That is not a yes.
@@ -797,9 +798,11 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       return $this->confirmationRefusal($requestId, $toolName, $noAnswer);
     }
 
-    if ($result->action === ElicitAction::Accept && !empty($result->content['confirm'])) {
+    // A yes is the boolean the form asks for: the text "false" or "no" was
+    // taken for one, as the answer is not held to the form's schema.
+    if ($result->action === ElicitAction::Accept && ($result->content['confirm'] ?? NULL) === TRUE) {
       // The audit lines of this call say that a person said yes.
-      $this->toolCallContext?->markConfirmedByUser();
+      $this->toolCallContext?->markConfirmedByUser($pluginId);
       return $arguments;
     }
 
@@ -811,6 +814,21 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       FALSE,
       ['success' => FALSE, 'message' => $text, 'data' => []],
     ));
+  }
+
+  /**
+   * The name of a question, which a client learns only by being asked.
+   *
+   * On the 2026-07-28 revision a client answers by sending the call again,
+   * the answer filed under the question's name. The SDK names questions by
+   * their order ("elicitation_1"): a client sent the yes with its first
+   * call, and no person was asked (audit of 1.0.0-beta43). Here the name is
+   * a keyed hash of the call, as Drupal makes its form tokens. The other
+   * revisions ask over a live session and do not use it.
+   */
+  private static function askKey(string $pluginId, array $arguments): string {
+    $key = \Drupal::hasService('private_key') ? \Drupal::service('private_key')->get() . Settings::getHashSalt() : random_bytes(32);
+    return 'confirm_' . substr(hash_hmac('sha256', $pluginId . "\0" . JsonText::of($arguments), $key), 0, 32);
   }
 
   /**
@@ -1018,7 +1036,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
           'confirm' => new BooleanSchemaDefinition('Confirm deletion', 'Choose yes to delete everything.'),
         ],
         required: ['confirm'],
-      ), 300);
+      ), 300, self::askKey($pluginId, $arguments));
     }
     catch (\Throwable $e) {
       // The question was put and no answer came back. That is not a yes, and
@@ -1031,9 +1049,11 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       return $this->confirmationRefusal($requestId, McpToolsServerFactory::pluginIdToMcpName($pluginId), 'The user was asked to confirm the deletion and no answer came back, so nothing was deleted.');
     }
 
-    if ($result->action === ElicitAction::Accept && !empty($result->content['confirm'])) {
+    // A yes is the boolean the form asks for: the text "false" or "no" was
+    // taken for one, as the answer is not held to the form's schema.
+    if ($result->action === ElicitAction::Accept && ($result->content['confirm'] ?? NULL) === TRUE) {
       $arguments[$confirmation['confirm_argument']] = TRUE;
-      $this->toolCallContext?->markConfirmedByUser();
+      $this->toolCallContext?->markConfirmedByUser($pluginId);
       return $arguments;
     }
     $this->noteRefusal($pluginId, $arguments, 'declined');

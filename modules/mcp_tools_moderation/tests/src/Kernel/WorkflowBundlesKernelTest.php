@@ -101,4 +101,28 @@ final class WorkflowBundlesKernelTest extends KernelTestBase {
     $this->assertFalse($this->covers('article'));
   }
 
+  /**
+   * Which types a workflow covers is for "administer workflows", as the
+   * workflow's edit page: a moderation-tool user took a type out of review
+   * (audit of 1.0.0-beta43).
+   */
+  public function testChangingTheTypesNeedsAdministerWorkflows(): void {
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('node');
+    $this->installEntitySchema('content_moderation_state');
+    $this->installSchema('node', ['node_access']);
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'filter', 'node', 'content_moderation', 'mcp_tools']);
+    NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
+    $workflow = $this->createEditorialWorkflow();
+    $workflow->getTypePlugin()->addEntityTypeAndBundle('node', 'article');
+    $workflow->save();
+    $this->createUser();
+    $this->setUpCurrentUser([], ['access content', 'mcp_tools use moderation']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    $result = $this->container->get('mcp_tools_moderation.moderation')->setWorkflowTypes('editorial', [], ['article']);
+    $this->assertSame('ACCESS_DENIED', $result['code'] ?? NULL, 'A type was taken out of review without "administer workflows": ' . json_encode($result));
+    $this->assertTrue($this->covers('article'));
+  }
+
 }

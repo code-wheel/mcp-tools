@@ -589,6 +589,25 @@ class RoleService {
   }
 
   /**
+   * Why these permissions may not be given to this role, or NULL.
+   *
+   * The rules grantPermissions() holds to, for another tool that would
+   * give them by another way: an undo that puts a role's permissions back.
+   *
+   * @param string[] $permissions
+   *   The permissions that would come.
+   * @param string $roleId
+   *   The role.
+   */
+  public function refusalToGrant(array $permissions, string $roleId): ?string {
+    if ($permissions === []) {
+      return NULL;
+    }
+    $result = $this->validatePermissions(array_values($permissions), $roleId);
+    return empty($result['valid']) ? (string) ($result['error'] ?? 'These permissions are not given by a tool.') : NULL;
+  }
+
+  /**
    * Validate permissions.
    *
    * @param array $permissions
@@ -641,6 +660,13 @@ class RoleService {
           $restricted[] = $permission;
         }
       }
+      // Not for every visitor or every logged-in user either, though core
+      // does not mark them: a text format that lets script through (stored
+      // script for anyone who may post), every account's mail, and editing
+      // or deleting anyone's content (audit of beta43).
+      elseif (in_array($roleId, [RoleInterface::ANONYMOUS_ID, RoleInterface::AUTHENTICATED_ID], TRUE) && $this->unsafeForEveryone($permission)) {
+        $forEveryone[] = $permission;
+      }
       // And a connection does not raise itself, by any permission: not for
       // a role its own user has, or an account it can act as, unless that
       // user has the permission already.
@@ -674,6 +700,33 @@ class RoleService {
     }
 
     return ['valid' => TRUE, 'error' => NULL, 'restricted' => $restricted];
+  }
+
+  /**
+   * Whether a permission is unsafe for every visitor or logged-in user.
+   *
+   * A text format that does not limit HTML, reading every account's mail,
+   * and editing or deleting anyone's content: core marks none of them for
+   * trusted roles only, and each is a way in when everyone has it.
+   */
+  public function unsafeForEveryone(string $permission): bool {
+    if ($permission === 'view user email addresses' || preg_match('/^(edit|delete) any /', $permission) === 1) {
+      return TRUE;
+    }
+    if (preg_match('/^use text format (.+)$/', $permission, $m) === 1) {
+      $format = $this->entityTypeManager->getStorage('filter_format')->load($m[1]);
+      if ($format === NULL) {
+        return TRUE;
+      }
+      // Safe where HTML is limited or escaped.
+      foreach (['filter_html', 'filter_html_escape'] as $filter) {
+        if ($format->filters()->has($filter) && $format->filters($filter)->status) {
+          return FALSE;
+        }
+      }
+      return TRUE;
+    }
+    return FALSE;
   }
 
   /**

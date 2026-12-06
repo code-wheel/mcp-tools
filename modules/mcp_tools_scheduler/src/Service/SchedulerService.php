@@ -85,6 +85,10 @@ class SchedulerService {
   public function getScheduledContent(string $type = 'all', int $limit = 50, int $offset = 0): array {
     $nodeStorage = $this->entityTypeManager->getStorage('node');
     $results = [];
+    // Scheduler's own list of what waits is for "view scheduled content",
+    // drafts and all: a holder sees the same here. Anyone else what they
+    // may see (review of the audit fixes).
+    $schedulerList = EntityAccess::permissionDenied('view scheduled content', 'list scheduled content') === NULL;
 
     try {
       // For combined queries, we need to fetch more than the limit to handle
@@ -100,11 +104,18 @@ class SchedulerService {
           ->condition('publish_on', 0, '>')
           ->sort('publish_on', 'ASC')
           ->range(0, $fetchLimit);
+        // What waits is mostly unpublished: only what the user may see.
+        if (!$schedulerList) {
+          EntityAccess::onlyVisibleNodes($query);
+        }
 
         $nids = $query->execute();
         if (!empty($nids)) {
           $nodes = $nodeStorage->loadMultiple($nids);
           foreach ($nodes as $node) {
+            if (!$schedulerList && !$this->dateVisible($node, 'publish_on')) {
+              continue;
+            }
             $results[] = [
               'nid' => (int) $node->id(),
               'title' => $node->getTitle(),
@@ -124,11 +135,18 @@ class SchedulerService {
           ->condition('unpublish_on', 0, '>')
           ->sort('unpublish_on', 'ASC')
           ->range(0, $fetchLimit);
+        // What waits is mostly unpublished: only what the user may see.
+        if (!$schedulerList) {
+          EntityAccess::onlyVisibleNodes($query);
+        }
 
         $nids = $query->execute();
         if (!empty($nids)) {
           $nodes = $nodeStorage->loadMultiple($nids);
           foreach ($nodes as $node) {
+            if (!$schedulerList && !$this->dateVisible($node, 'unpublish_on')) {
+              continue;
+            }
             $results[] = [
               'nid' => (int) $node->id(),
               'title' => $node->getTitle(),
@@ -168,6 +186,34 @@ class SchedulerService {
     catch (\Exception $e) {
       return ['success' => FALSE, 'error' => 'Failed to retrieve scheduled content: ' . $e->getMessage()];
     }
+  }
+
+  /**
+   * Whether the user may see this node and its date on the site.
+   *
+   * @param object $node
+   *   The node.
+   * @param string $field
+   *   The field: publish_on or unpublish_on.
+   */
+  protected function dateVisible(object $node, string $field): bool {
+    if (EntityAccess::denied($node, 'view') !== NULL) {
+      return FALSE;
+    }
+    return !EntityAccess::applies() || !$node->hasField($field) || $node->get($field)->access('view');
+  }
+
+  /**
+   * The refusal when the user may not set these date fields, or NULL.
+   *
+   * @param object $node
+   *   The node.
+   * @param string[] $fields
+   *   The fields: publish_on, unpublish_on or both.
+   */
+  protected function dateFieldsDenied(object $node, array $fields): ?array {
+    $fields = array_values(array_filter($fields, static fn(string $field): bool => $node->hasField($field)));
+    return $fields === [] ? NULL : EntityAccess::fieldsDenied($node, $fields);
   }
 
   /**
@@ -228,6 +274,12 @@ class SchedulerService {
         'success' => FALSE,
         'error' => "Content type '{$node->bundle()}' is not configured for scheduling. Enable scheduling for this content type in the Scheduler settings.",
       ];
+    }
+    // The date field is Scheduler's, which keeps it for "schedule
+    // publishing of nodes" (audit of 1.0.0-beta43). After the answer for a
+    // type without scheduling, which Scheduler's access refuses too.
+    if (($denied = $this->dateFieldsDenied($node, ['publish_on'])) !== NULL) {
+      return $denied;
     }
 
     $currentTime = $this->time->getCurrentTime();
@@ -323,6 +375,12 @@ class SchedulerService {
         'error' => "Content type '{$node->bundle()}' is not configured for scheduling. Enable scheduling for this content type in the Scheduler settings.",
       ];
     }
+    // The date field is Scheduler's, which keeps it for "schedule
+    // publishing of nodes" (audit of 1.0.0-beta43). After the answer for a
+    // type without scheduling, which Scheduler's access refuses too.
+    if (($denied = $this->dateFieldsDenied($node, ['unpublish_on'])) !== NULL) {
+      return $denied;
+    }
 
     $currentTime = $this->time->getCurrentTime();
     if ($timestamp <= $currentTime) {
@@ -392,6 +450,15 @@ class SchedulerService {
 
     $node = $this->entityTypeManager->getStorage('node')->load($entityId);
     if ($node && ($denied = EntityAccess::denied($node, 'update')) !== NULL) {
+      return $denied;
+    }
+    // The date fields are Scheduler's, which keeps them for "schedule
+    // publishing of nodes" (audit of 1.0.0-beta43).
+    // Of the dates there are to clear: Scheduler's access refuses a date
+    // of a kind the type does not schedule, to everyone, so "all" on a
+    // type that only publishes was refused (review of the audit fixes).
+    $clearing = array_values(array_filter($type === 'all' ? ['publish_on', 'unpublish_on'] : [$type . '_on'], static fn(string $field): bool => $node !== NULL && $node->hasField($field) && !$node->get($field)->isEmpty()));
+    if ($node && ($denied = $this->dateFieldsDenied($node, $clearing)) !== NULL) {
       return $denied;
     }
     if (!$node) {

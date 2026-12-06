@@ -236,4 +236,42 @@ final class RoleRulesKernelTest extends KernelTestBase {
     $this->assertNull(Role::load('agent'));
   }
 
+  /**
+   * What core does not mark is still not for every visitor, unasked.
+   *
+   * A text format that lets script through, every account's mail, editing
+   * anyone's content: core marks none of them for trusted roles only, and
+   * a write-scope session gave them to anonymous with nobody asked (audit
+   * of 1.0.0-beta43).
+   */
+  public function testUnsafePermissionsAreNotForEveryone(): void {
+    $this->installConfig(['user', 'filter']);
+    \Drupal\filter\Entity\FilterFormat::create(['format' => 'full_html', 'name' => 'Full HTML'])->save();
+    \Drupal\filter\Entity\FilterFormat::create([
+      'format' => 'basic_html',
+      'name' => 'Basic HTML',
+      'filters' => ['filter_html' => ['status' => TRUE, 'settings' => ['allowed_html' => '<p> <a href>']]],
+    ])->save();
+    \Drupal\node\Entity\NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
+
+    foreach (['use text format full_html', 'view user email addresses', 'edit any article content', 'delete any article content'] as $permission) {
+      [$success, $message] = $this->callTool('mcp_structure_grant_permissions', ['role' => 'anonymous', 'permissions' => [$permission]]);
+      $this->assertFalse($success, "Every visitor got \"$permission\": $message");
+      $this->assertFalse(Role::load('anonymous')->hasPermission($permission));
+      // Another role may have it.
+      [$success, $message] = $this->callTool('mcp_structure_grant_permissions', ['role' => 'agent', 'permissions' => [$permission]]);
+      $this->assertTrue($success, $message);
+    }
+    // A format that limits HTML is safe for visitors.
+    [$success, $message] = $this->callTool('mcp_structure_grant_permissions', ['role' => 'anonymous', 'permissions' => ['use text format basic_html']]);
+    $this->assertTrue($success, $message);
+
+    // And a person says yes to anything for every visitor or logged-in
+    // user, though each is safe.
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_structure_grant_permissions');
+    $this->assertStringContainsString('access content', (string) $tool->reasonToAsk(['role' => 'anonymous', 'permissions' => ['access content']]));
+    $this->assertNotNull($tool->reasonToAsk(['role' => 'authenticated', 'permissions' => ['access content']]));
+    $this->assertNull($tool->reasonToAsk(['role' => 'agent', 'permissions' => ['access content']]));
+  }
+
 }

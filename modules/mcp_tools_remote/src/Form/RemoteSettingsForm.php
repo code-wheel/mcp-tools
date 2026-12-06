@@ -377,6 +377,16 @@ class RemoteSettingsForm extends ConfigFormBase {
     if ($enabled && $uid === 0) {
       $form_state->setErrorByName('execution_user_wrapper][execution_user', $this->t('An execution user is required when the endpoint is enabled.'));
     }
+
+    // Who every key runs as is who may make a key's: a user with "mcp_tools
+    // administer" alone pointed every key at uid 1 (audit of beta43).
+    $config = $this->config('mcp_tools_remote.settings');
+    // Another account, or uid 1 newly allowed. Taking uid 1's allowance
+    // away, with another account set, points nothing anywhere new.
+    $changed = $uid !== (int) $config->get('uid') || ($useUid1 && !(bool) $config->get('allow_uid1'));
+    if ($changed && !$this->canMakeKeys()) {
+      $form_state->setErrorByName('execution_user_wrapper][execution_user', $this->t('Changing the account the keys run as needs the permission "administer permissions", as making a key does.'));
+    }
   }
 
   /**
@@ -523,6 +533,12 @@ class RemoteSettingsForm extends ConfigFormBase {
   public function createExecutorAccount(array &$form, FormStateInterface $form_state): void {
     if (!self::clicked($form_state)) {
       $this->notClicked($form_state);
+      return;
+    }
+    // It makes a role and a user, and the keys run as them: what making a
+    // key and an account ask (audit of beta43).
+    if (!$this->canMakeKeys() || !$this->currentUser()->hasPermission('administer users')) {
+      $this->messenger()->addError($this->t('Creating the executor account needs the permissions "administer permissions" and "administer users".'));
       return;
     }
     // Look at the account before anything is made.

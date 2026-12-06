@@ -392,6 +392,14 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
       ->willReturn(['id' => 'restricted_server', 'name' => 'Restricted']);
     $this->serverConfigRepository->method('checkAccess')
       ->willReturn(['allowed' => FALSE, 'message' => 'IP not allowed']);
+    $this->serverConfigRepository->method('allowsTransport')->willReturn(TRUE);
+    // The profile's callback is asked as the account the calls run as
+    // (audit of 1.0.0-beta43), so the account is looked up first.
+    $user = $this->createStub(UserInterface::class);
+    $user->method('isActive')->willReturn(TRUE);
+    $userStorage = $this->createMock(EntityStorageInterface::class);
+    $userStorage->method('load')->with(5)->willReturn($user);
+    $this->entityTypeManager->method('getStorage')->with('user')->willReturn($userStorage);
 
     $controller = $this->createController($configFactory);
     $request = Request::create('/_mcp_tools', 'POST');

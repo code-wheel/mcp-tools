@@ -149,6 +149,16 @@ class ConfigComparisonService {
    * The diff with every value, for redacted() to clean.
    */
   protected function rawConfigDiff(string $configName): array {
+    // None of the characters core forbids in a config name: the sync
+    // storage reads the file "<sync directory>/<name>.yml", and
+    // "../../somewhere/file" read any YAML file on the server (audit of
+    // 1.0.0-beta43).
+    if (preg_match('/[:?*<>"\'\/\\\\]/', $configName) === 1) {
+      return [
+        'success' => FALSE,
+        'error' => "Not a configuration name: '$configName'. A name holds none of : ? * < > \" ' / \\.",
+      ];
+    }
     try {
       $activeData = $this->activeStorage->read($configName);
       $syncData = $this->syncStorage->read($configName);

@@ -202,6 +202,12 @@ class MetatagService {
           'error' => "Entity does not have a metatag field. Add a metatag field to this entity type first.",
         ];
       }
+      // The field's own access, as on the edit form: Metatag leaves it to
+      // Field Permissions or a field access hook, which were not asked
+      // (audit of 1.0.0-beta43).
+      if (($denied = EntityAccess::fieldsDenied($entity, [$metatagFieldName])) !== NULL) {
+        return $denied;
+      }
       // Tags every language shares cannot be set "in French".
       if ($langcode !== NULL && $entity instanceof ContentEntityInterface && !$entity->isDefaultTranslation()
         && !$entity->getFieldDefinition($metatagFieldName)->isTranslatable()) {

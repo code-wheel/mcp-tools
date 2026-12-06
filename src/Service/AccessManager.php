@@ -375,11 +375,13 @@ class AccessManager implements AccessManagerInterface {
    *   Array of scope strings.
    */
   public function getCurrentScopes(): array {
-    if (!empty($this->currentScopes)) {
-      return $this->currentScopes;
-    }
+    // The STDIO server's scopes, fixed when it started, and held to what
+    // the site allows now: a session went on with the admin scope after
+    // the site took it away, until it was restarted (audit of beta43).
     if (!empty(self::$processScopes)) {
-      $this->currentScopes = self::$processScopes;
+      return array_values(array_intersect(self::$processScopes, $this->allowedScopes())) ?: [self::SCOPE_READ];
+    }
+    if (!empty($this->currentScopes)) {
       return $this->currentScopes;
     }
 

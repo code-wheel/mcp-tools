@@ -182,4 +182,67 @@ final class SchedulerModeratedKernelTest extends KernelTestBase {
     $this->assertTrue($result['success'], json_encode($result));
   }
 
+  /**
+   * The dates are Scheduler's, and what waits is what the user may see.
+   *
+   * Scheduler keeps its dates for "schedule publishing of nodes": edit
+   * access alone set them. And the list of what waits named unpublished
+   * pages to anyone (audit of 1.0.0-beta43).
+   */
+  public function testTheDatesAndTheListFollowDrupal(): void {
+    $this->withScheduler();
+    $owner = $this->createUser();
+    $when = $this->container->get('datetime.time')->getRequestTime() + 86400;
+    $waiting = Node::create(['type' => 'page', 'title' => 'Launch announcement', 'status' => 0, 'uid' => $owner->id(), 'publish_on' => $when]);
+    $waiting->save();
+    $live = Node::create(['type' => 'page', 'title' => 'Opening hours', 'status' => 1, 'uid' => $owner->id()]);
+    $live->save();
+    $service = $this->container->get('mcp_tools_scheduler.scheduler');
+
+    $this->setUpCurrentUser([], ['access content', 'edit any page content']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $refused = $service->scheduleUnpublish('node', (int) $live->id(), $when);
+    $this->assertSame('ACCESS_DENIED', $refused['code'] ?? NULL, 'A date was set without Scheduler\'s permission: ' . json_encode($refused));
+    $this->assertSame('ACCESS_DENIED', $service->cancelSchedule('node', (int) $waiting->id())['code'] ?? NULL);
+    $listed = $service->getScheduledContent('all');
+    $this->assertStringNotContainsString('Launch announcement', json_encode($listed), 'An unpublished page was listed: ' . json_encode($listed));
+
+    $this->setUpCurrentUser([], ['access content', 'edit any page content', 'schedule publishing of nodes']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $done = $service->scheduleUnpublish('node', (int) $live->id(), $when);
+    $this->assertTrue($done['success'], json_encode($done));
+  }
+
+  /**
+   * A type that only publishes is cancelled, and Scheduler's own list is
+   * for "view scheduled content".
+   *
+   * Scheduler's access refuses a date of a kind the type does not
+   * schedule, to everyone: cancelling "all" was refused even to an admin.
+   * And holders of Scheduler's view permission, who see every scheduled
+   * item on its own list, lost the drafts here (review of the audit
+   * fixes).
+   */
+  public function testAPublishOnlyTypeAndSchedulersOwnList(): void {
+    $this->withScheduler();
+    $type = NodeType::create(['type' => 'notice', 'name' => 'Notice']);
+    $type->setThirdPartySetting('scheduler', 'publish_enable', TRUE);
+    $type->setThirdPartySetting('scheduler', 'unpublish_enable', FALSE);
+    $type->save();
+    $owner = $this->createUser();
+    $when = $this->container->get('datetime.time')->getRequestTime() + 86400;
+    $notice = Node::create(['type' => 'notice', 'title' => 'Launch notice', 'status' => 0, 'uid' => $owner->id(), 'publish_on' => $when]);
+    $notice->save();
+    $service = $this->container->get('mcp_tools_scheduler.scheduler');
+
+    $this->setUpCurrentUser([], ['access content', 'view scheduled content']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $this->assertStringContainsString('Launch notice', json_encode($service->getScheduledContent('all')), 'Scheduler\'s own list shows this to the user; here it was hidden.');
+
+    $this->setUpCurrentUser([], [], TRUE);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $cancelled = $service->cancelSchedule('node', (int) $notice->id());
+    $this->assertTrue($cancelled['success'] ?? FALSE, 'Cancelling a type that only publishes was refused: ' . json_encode($cancelled));
+  }
+
 }

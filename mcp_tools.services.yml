@@ -168,12 +168,14 @@ services:
       - '@entity_type.manager'
       - '@entity_field.manager'
       - '@language_manager'
+      - '@transliteration'
 
   mcp_tools.taxonomy:
     class: Drupal\mcp_tools\Service\TaxonomyService
     arguments:
       - '@entity_type.manager'
       - '@database'
+      - '@current_user'
 
   # Configuration Services
   mcp_tools.config_analysis:
@@ -196,6 +198,7 @@ services:
     arguments:
       - '@entity_type.manager'
       - '@menu.link_tree'
+      - '@current_user'
 
   # System Services
   mcp_tools.queue:

@@ -8,6 +8,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\LatestRevision;
@@ -367,6 +368,14 @@ class ContentTranslationService {
           . ' Use mcp_translate_content to create one.',
       ];
     }
+    // The source language is the content itself: what an update of it
+    // asks, edit access (EntityAccess). A translator who may not edit the
+    // content rewrote or unpublished the original this way. The access to
+    // set each field, in every language, is asked below, of the fields the
+    // names stand for.
+    if ($langcode === $node->getUntranslated()->language()->getId() && ($denied = EntityAccess::denied($translation, 'update')) !== NULL) {
+      return $denied;
+    }
     if (array_key_exists('status', $updates) && $this->moderationInformation !== NULL && $this->moderationInformation->isModeratedEntity($translation)) {
       return [
         'success' => FALSE,
@@ -435,6 +444,12 @@ class ContentTranslationService {
           implode('; ', $parts),
         ),
       ];
+    }
+    // The access to set each field the call sets, by the field's own name:
+    // "notes" is field_notes, and asked as "notes" it was no field at all
+    // (review of the audit fixes).
+    if (($denied = EntityAccess::fieldsDenied($translation, array_map('strval', array_keys($resolved)))) !== NULL) {
+      return $denied;
     }
 
     $pidMap = [];

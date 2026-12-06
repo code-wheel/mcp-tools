@@ -750,10 +750,20 @@ class RecipesService {
         }
       }
 
-      // Also allow paths within the Drupal root.
+      // Also allow paths within the Drupal root, but not its files: what is
+      // uploaded is no recipe a person has read. A recipe.yml put in
+      // public:// was applied by its path, with nobody asked (audit of
+      // beta43).
       $drupalRoot = realpath(DRUPAL_ROOT);
       if ($drupalRoot !== FALSE && str_starts_with($realPath, $drupalRoot . '/')) {
         $isAllowed = TRUE;
+      }
+      foreach (['public://', 'private://', 'temporary://'] as $scheme) {
+        $files = $this->fileSystem->realpath($scheme);
+        $files = $files === FALSE || $files === '' ? FALSE : realpath($files);
+        if ($files !== FALSE && ($realPath === $files || str_starts_with($realPath, $files . '/'))) {
+          $isAllowed = FALSE;
+        }
       }
 
       if (!$isAllowed) {

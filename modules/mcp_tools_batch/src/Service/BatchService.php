@@ -145,7 +145,8 @@ class BatchService {
         }
 
         $node = $this->entityTypeManager->getStorage('node')->create($nodeData);
-        if (isset($item['status']) && ($why = $this->moderated($node)) !== NULL) {
+        // An owner or a status given among the fields is given all the same.
+        if ((isset($item['status']) || array_key_exists('status', $asGiven)) && ($why = $this->moderated($node)) !== NULL) {
           throw new \InvalidArgumentException($why);
         }
         // Use getCurrentTime() to avoid frozen REQUEST_TIME in server mode.
@@ -156,7 +157,7 @@ class BatchService {
         // given, the defaults are the tool's.
         $given = array_diff(array_keys($nodeData), ['type', 'uid', 'status']);
         foreach (['status', 'uid'] as $field) {
-          if (isset($item[$field])) {
+          if (isset($item[$field]) || array_key_exists($field, $asGiven)) {
             $given[] = $field;
           }
         }
@@ -704,7 +705,8 @@ class BatchService {
 
       try {
         $user = $this->entityTypeManager->getStorage('user')->load($uid);
-        if ($user && ($denied = EntityAccess::denied($user, 'update')) !== NULL) {
+        // And the roles field, which core keeps for "administer users".
+        if ($user && ($denied = EntityAccess::denied($user, 'update') ?? EntityAccess::fieldsDenied($user, ['roles'])) !== NULL) {
           $errors[] = ['index' => $index, 'uid' => $uid, 'error' => $denied['error']];
           continue;
         }
@@ -812,6 +814,11 @@ class BatchService {
         'error' => "Vocabulary '$vocabulary' not found."
           . " Use mcp_structure_list_vocabularies to see available vocabularies.",
       ];
+    }
+    // Drupal's access, as on the site (EntityAccess): "create terms in"
+    // the vocabulary, as the structure tool asks.
+    if (($denied = EntityAccess::createDenied('taxonomy_term', $vocabulary)) !== NULL) {
+      return $denied;
     }
 
     $created = [];

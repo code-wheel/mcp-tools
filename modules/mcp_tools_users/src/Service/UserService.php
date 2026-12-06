@@ -212,7 +212,10 @@ class UserService {
         'error' => 'Unknown field(s): ' . implode(', ', $unknown) . ". This tool changes mail, status, roles$names. Nothing was changed.",
       ];
     }
-    if ($fields !== [] && ($denied = EntityAccess::fieldsDenied($user, array_keys($fields))) !== NULL) {
+    // The account's own fields, and its status and roles, which core keeps
+    // for "administer users" (audit of 1.0.0-beta43).
+    $asked = array_merge(array_keys($fields), array_values(array_intersect(['status', 'roles'], array_keys($updates))));
+    if ($asked !== [] && ($denied = EntityAccess::fieldsDenied($user, $asked)) !== NULL) {
       return $denied;
     }
     // As for the mail: a field of its own can be a way into an account (a
@@ -354,6 +357,11 @@ class UserService {
     if ($user && ($denied = EntityAccess::denied($user, 'update')) !== NULL) {
       return $denied;
     }
+    // Core keeps the account's status and roles for "administer users":
+    // update access alone is a user's own account (audit of 1.0.0-beta43).
+    if ($user && ($denied = EntityAccess::fieldsDenied($user, ['status'])) !== NULL) {
+      return $denied;
+    }
     if (!$user) {
       return [
         'success' => FALSE,
@@ -428,6 +436,11 @@ class UserService {
     if ($user && ($denied = EntityAccess::denied($user, 'update')) !== NULL) {
       return $denied;
     }
+    // Core keeps the account's status and roles for "administer users":
+    // update access alone is a user's own account (audit of 1.0.0-beta43).
+    if ($user && ($denied = EntityAccess::fieldsDenied($user, ['status'])) !== NULL) {
+      return $denied;
+    }
     if (!$user) {
       return [
         'success' => FALSE,
@@ -497,6 +510,11 @@ class UserService {
 
     $user = $this->entityTypeManager->getStorage('user')->load($uid);
     if ($user && ($denied = EntityAccess::denied($user, 'update')) !== NULL) {
+      return $denied;
+    }
+    // Core keeps the account's status and roles for "administer users":
+    // update access alone is a user's own account (audit of 1.0.0-beta43).
+    if ($user && ($denied = EntityAccess::fieldsDenied($user, ['roles'])) !== NULL) {
       return $denied;
     }
     if (!$user) {

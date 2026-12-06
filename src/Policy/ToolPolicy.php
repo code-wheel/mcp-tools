@@ -228,7 +228,7 @@ final class ToolPolicy {
    * bridge runs the tool itself.
    */
   private function unconfirmed(ToolDefinition $definition, array $values): ?ToolRefusal {
-    if (!$this->accessManager->destructiveToolsNeedConfirmation() || $this->callContext?->wasConfirmedByUser()) {
+    if (!$this->accessManager->destructiveToolsNeedConfirmation() || $this->callContext?->wasConfirmedByUser((string) $definition->id())) {
       return NULL;
     }
     // A session that may not run the tool at all is refused for that, as

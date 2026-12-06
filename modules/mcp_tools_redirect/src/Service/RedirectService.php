@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_redirect\Service;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\RoutesAtPath;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\LinkTarget;
 use Drupal\mcp_tools\Service\AccessManager;
@@ -138,6 +139,9 @@ class RedirectService {
     if (empty($destination)) {
       return ['success' => FALSE, 'error' => 'Destination cannot be empty.'];
     }
+    if (($refusal = RoutesAtPath::refusal($source, 'redirect from')) !== NULL) {
+      return $refusal;
+    }
 
     // Drupal's access, as on the site itself (EntityAccess).
     if (($denied = EntityAccess::createDenied('redirect', 'redirect')) !== NULL) {
@@ -223,6 +227,9 @@ class RedirectService {
         $source = ltrim($values['source'], '/');
         if (empty($source)) {
           return ['success' => FALSE, 'error' => 'Source path cannot be empty.'];
+        }
+        if (($refusal = RoutesAtPath::refusal($source, 'redirect from')) !== NULL) {
+          return $refusal;
         }
         $redirect->setSource($source);
         $updatedFields[] = 'source';
@@ -428,6 +435,10 @@ class RedirectService {
 
       // Normalize source.
       $source = ltrim($source, '/');
+      if (($refusal = RoutesAtPath::refusal($source, 'redirect from')) !== NULL) {
+        $errors[] = ['index' => $index, 'error' => $refusal['error'], 'data' => $redirectData];
+        continue;
+      }
 
       // Check for existing redirect.
       $existing = $this->findBySourceInternal($source, $language);

@@ -64,6 +64,15 @@ final class RemoteSettingsFormTest extends BrowserTestBase {
     $this->assertSession()->pageTextContains('An execution user is required when the endpoint is enabled.');
     $this->assertFalse($this->settings()->get('enabled'));
 
+    // The account every key runs as is set by one who may make a key and an
+    // account: "mcp_tools administer" alone made it (audit of
+    // 1.0.0-beta43).
+    $this->submitForm([], 'Create MCP Executor Account');
+    $this->assertSession()->pageTextContains('Creating the executor account needs the permissions "administer permissions" and "administer users".');
+    $this->assertSame([], $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'mcp_executor']));
+    $this->drupalLogin($this->drupalCreateUser(['access administration pages', 'mcp_tools administer', 'administer permissions', 'administer users']));
+    $this->drupalGet('/admin/config/services/mcp-tools/remote');
+
     // The button makes a dedicated account. Its role may use the tools of
     // some categories and may not administer MCP Tools.
     $this->submitForm([], 'Create MCP Executor Account');

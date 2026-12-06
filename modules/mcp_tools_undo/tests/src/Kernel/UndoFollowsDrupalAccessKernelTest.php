@@ -196,4 +196,87 @@ final class UndoFollowsDrupalAccessKernelTest extends KernelTestBase {
     $this->assertNotNull(\Drupal\field\Entity\FieldConfig::loadByName('node', 'page', 'field_note'));
   }
 
+  /**
+   * A role's permissions come back only as the role tools give them.
+   *
+   * The structure tools never give "administer users" and do not raise a
+   * connection's own role; an undo of a revoke gave either back to anyone
+   * who may edit roles (audit of 1.0.0-beta43).
+   */
+  public function testPermissionsComeBackOnlyAsTheyAreGiven(): void {
+    $role = \Drupal\user\Entity\Role::create(['id' => 'editor', 'label' => 'Editor']);
+    $role->grantPermission('administer users')->grantPermission('access content')->save();
+    $callId = $this->call(fn() => \Drupal\user\Entity\Role::load('editor')->revokePermission('administer users')->revokePermission('access content')->save());
+    $this->setCurrentUser($this->createUser(['access content', 'administer permissions']));
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    $undo = $this->container->get('mcp_tools_undo.undo');
+
+    // Without the structure tools, no permission comes back by a tool.
+    $refused = $undo->undo($callId);
+    $this->assertSame('ACCESS_DENIED', $refused['code'] ?? NULL, 'An undo gave a role back "administer users": ' . json_encode($refused));
+    $this->container->get('entity_type.manager')->getStorage('user_role')->resetCache();
+    $this->assertFalse(\Drupal\user\Entity\Role::load('editor')->hasPermission('administer users'));
+
+    // With them, by their rules: "administer users" is never given.
+    $this->enableModules(['mcp_tools_structure']);
+    // The container is new: so are the scopes.
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    $refused = $this->container->get('mcp_tools_undo.undo')->undo($callId);
+    $this->assertSame('ACCESS_DENIED', $refused['code'] ?? NULL, json_encode($refused));
+    $this->assertStringContainsString('administer users', $refused['error']);
+    $this->container->get('entity_type.manager')->getStorage('user_role')->resetCache();
+    $this->assertFalse(\Drupal\user\Entity\Role::load('editor')->hasPermission('administer users'));
+
+    // A role whose permissions the tools give comes back.
+    \Drupal\user\Entity\Role::create(['id' => 'writer', 'label' => 'Writer'])->grantPermission('access content')->save();
+    $callId = $this->call(fn() => \Drupal\user\Entity\Role::load('writer')->revokePermission('access content')->save());
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    $done = $this->container->get('mcp_tools_undo.undo')->undo($callId);
+    $this->assertTrue($done['success'], json_encode($done));
+  }
+
+  /**
+   * A user's roles come back only as the user tools give them.
+   *
+   * The connection's own account does not get back a role with more than
+   * it has: a call took a role off it, and an undo raised it again (audit
+   * of 1.0.0-beta43).
+   */
+  public function testTheOwnAccountGetsNoRoleBackAboveItself(): void {
+    \Drupal\user\Entity\Role::create(['id' => 'boss', 'label' => 'Boss'])->grantPermission('administer site configuration')->save();
+    $me = $this->createUser(['access content', 'administer users', 'administer permissions']);
+    $me->addRole('boss');
+    $me->save();
+    $callId = $this->call(function () use ($me): void {
+      $me->removeRole('boss');
+      $me->save();
+    });
+    $me = \Drupal\user\Entity\User::load($me->id());
+    $this->setCurrentUser($me);
+    $this->assertFalse($me->hasPermission('administer site configuration'));
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    $refused = $this->container->get('mcp_tools_undo.undo')->undo($callId);
+    $this->assertSame('ACCESS_DENIED', $refused['code'] ?? NULL, 'An undo gave the connection\'s own account a role above it: ' . json_encode($refused));
+    $this->container->get('entity_type.manager')->getStorage('user')->resetCache();
+    $this->assertNotContains('boss', \Drupal\user\Entity\User::load($me->id())->getRoles());
+  }
+
+  /**
+   * A person who undoes on the site is held to Drupal's own access.
+   *
+   * The role tools' rules were put on the undo of the tool calls page too:
+   * a person who may administer permissions was refused putting back a
+   * permission a call took away (review of the audit fixes).
+   */
+  public function testAPersonOnTheSiteIsHeldToDrupal(): void {
+    $role = \Drupal\user\Entity\Role::create(['id' => 'editor', 'label' => 'Editor']);
+    $role->grantPermission('administer menu')->save();
+    $callId = $this->call(fn() => \Drupal\user\Entity\Role::load('editor')->revokePermission('administer menu')->save());
+    $this->setCurrentUser($this->createUser(['access content', 'administer permissions']));
+    $done = $this->container->get('mcp_tools_undo.undo')->undo($callId, TRUE);
+    $this->assertTrue($done['success'], 'A person was refused the undo of a revoke: ' . json_encode($done));
+    $this->container->get('entity_type.manager')->getStorage('user_role')->resetCache();
+    $this->assertTrue(\Drupal\user\Entity\Role::load('editor')->hasPermission('administer menu'));
+  }
+
 }

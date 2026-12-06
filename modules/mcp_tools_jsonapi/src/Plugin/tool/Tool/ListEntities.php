@@ -64,6 +64,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       label: new TranslatableMarkup('Total'),
       description: new TranslatableMarkup('Total number of matching entities (before pagination).'),
     ),
+    'not_shown' => new OutputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Not shown'),
+      description: new TranslatableMarkup("Items on this page the user may not see, such as other people's drafts: counted, not shown."),
+    ),
     'limit' => new OutputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Limit'),

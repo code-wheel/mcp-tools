@@ -14,10 +14,18 @@ on:
     # Run weekly on Sundays at midnight
     - cron: '0 0 * * 0'
 
+# The private dev repository runs on the fleet's own runners (surfcutter,
+# a fresh container a job; GitHub's runner image, so setup-php needs to be
+# told it is self-hosted). The public copy of these workflows runs on
+# GitHub's runners: a self-hosted runner never takes a public repository's
+# jobs, where anyone's pull request would run on it.
+env:
+  runner: ${{ github.repository == 'code-wheel/mcp-tools-dev' && 'self-hosted' || 'github' }}
+
 jobs:
   gitleaks:
     name: Gitleaks Secret Scan
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -40,7 +48,7 @@ jobs:
 
   php-security:
     name: PHP Security Check
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

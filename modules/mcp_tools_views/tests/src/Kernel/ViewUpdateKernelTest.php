@@ -140,4 +140,28 @@ final class ViewUpdateKernelTest extends KernelTestBase {
     $this->assertSame($before['display'], View::load('latest')->toArray()['display'], 'A refused change was saved.');
   }
 
+  /**
+   * A view's page does not take another page of the site.
+   *
+   * A view's page takes the route at its path: one at /user/login took
+   * the sign-in page, one at /node/% every content page (audit of
+   * 1.0.0-beta43).
+   */
+  public function testAPageDoesNotTakeAnotherPageOfTheSite(): void {
+    $this->container->get('router.builder')->rebuild();
+    $views = $this->container->get('mcp_tools_views.views');
+    $made = $views->createView('signin', 'Sign in', 'node_field_data', ['page_path' => '/user/login']);
+    $this->assertSame('PATH_TAKEN', $made['code'] ?? NULL, 'A view took the sign-in page: ' . json_encode($made));
+    $this->assertNull(\Drupal\views\Entity\View::load('signin'));
+
+    $made = $views->createView('news_page', 'News', 'node_field_data', ['page_path' => '/news-page']);
+    $this->assertTrue($made['success'], json_encode($made));
+    $this->container->get('router.builder')->rebuild();
+    // Its own path is no other page.
+    $same = $views->updateView('news_page', ['page_path' => '/news-page']);
+    $this->assertTrue($same['success'], json_encode($same));
+    $this->assertSame('PATH_TAKEN', $views->updateView('news_page', ['page_path' => '/node/%'])['code'] ?? NULL, 'A view took every content page.');
+    $this->assertSame('PATH_TAKEN', $views->addDisplay('news_page', 'page', ['path' => 'user/password'])['code'] ?? NULL);
+  }
+
 }

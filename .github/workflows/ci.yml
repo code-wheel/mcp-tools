@@ -11,11 +11,30 @@ on:
     branches: [master, main, 1.0.x]
   pull_request:
     branches: [master, main, 1.0.x]
+  # Code coverage runs weekly and by hand: it runs the same tests as the
+  # PHPUnit job, with coverage, and took 35 minutes of every push.
+  schedule:
+    - cron: '0 4 * * 0'
+  workflow_dispatch: {}
+
+# A newer push to the same branch or pull request stops the older run;
+# never on master, where every run is a release's.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+# The private dev repository runs on the fleet's own runners (surfcutter,
+# a fresh container a job; GitHub's runner image, so setup-php needs to be
+# told it is self-hosted). The public copy of these workflows runs on
+# GitHub's runners: a self-hosted runner never takes a public repository's
+# jobs, where anyone's pull request would run on it.
+env:
+  runner: ${{ github.repository == 'code-wheel/mcp-tools-dev' && 'self-hosted' || 'github' }}
 
 jobs:
   php-lint:
     name: PHP Lint
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
     strategy:
       matrix:
         php-version: ['8.3', '8.4']
@@ -34,7 +53,7 @@ jobs:
 
   phpcs:
     name: PHP CodeSniffer
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -56,7 +75,7 @@ jobs:
 
   phpunit:
     name: PHPUnit (Drupal ${{ matrix.drupal-version }}, mcp/sdk ${{ matrix.sdk-version }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
     strategy:
       fail-fast: false
       matrix:
@@ -236,7 +255,7 @@ jobs:
 
   mcp-e2e:
     name: MCP E2E (STDIO + HTTP)
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
     services:
       mysql:
         image: mysql:8.0
@@ -372,7 +391,8 @@ jobs:
 
   code-coverage:
     name: Code Coverage
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     services:
       mysql:
         image: mysql:8.0
@@ -564,7 +584,7 @@ jobs:
 
   tool-registration:
     name: Verify All Tools Register
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
     services:
       mysql:
         image: mysql:8.0
@@ -663,7 +683,7 @@ jobs:
 
   dependency-audit:
     name: Dependency Audit
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -705,7 +725,7 @@ jobs:
 
   documentation:
     name: Documentation Check
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -721,7 +741,7 @@ jobs:
 
   ai-function-call-bridge:
     name: AI FunctionCall Bridge
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v7
 

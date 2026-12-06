@@ -183,7 +183,10 @@ final class ReviewedAccessKernelTest extends KernelTestBase {
    * Uid 1 runs the tools only when somebody ticked the box.
    */
   public function testTheRemoteFormDoesNotAllowUidOneByItself(): void {
-    $this->session(['mcp_tools administer']);
+    // Who every key runs as is set by one who may make a key ("administer
+    // permissions", audit of 1.0.0-beta43); an administrator of MCP Tools
+    // alone is refused, see WhoTheKeysRunAsKernelTest. This is the box.
+    $this->session(['mcp_tools administer', 'administer permissions']);
     $errors = function (bool $box, int $uid): array {
       $state = new FormState();
       $state->setValues(['enabled' => TRUE, 'execution_user_wrapper' => ['use_uid1' => $box, 'execution_user' => $uid]]);

@@ -160,4 +160,31 @@ final class RevisionsPerLanguageKernelTest extends KernelTestBase {
     $this->assertSame(['from' => 'Deuxième', 'to' => 'Troisième'], $data['changes']['title'] ?? NULL);
   }
 
+  /**
+   * The language compared is the one whose access is asked.
+   *
+   * View access was asked of the source language: an unpublished French
+   * version was compared, its text shown (audit of 1.0.0-beta43).
+   */
+  public function testACompareAsksTheLanguageShown(): void {
+    $owner = $this->createUser();
+    $node = Node::create(['type' => 'page', 'title' => 'Public', 'status' => 1, 'uid' => $owner->id()]);
+    $node->save();
+    $node->addTranslation('fr', ['title' => 'Plan secret', 'status' => 0, 'uid' => $owner->id()])->save();
+    $storage = $this->container->get('entity_type.manager')->getStorage('node');
+    $first = (int) $storage->getLatestRevisionId($node->id());
+    $fr = $storage->load($node->id())->getTranslation('fr');
+    $fr->setTitle('Plan secret, version deux');
+    $fr->setNewRevision(TRUE);
+    $fr->save();
+    $second = (int) $storage->getLatestRevisionId($node->id());
+    $this->setUpCurrentUser([], ['access content', 'view all revisions', 'view page revisions']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $service = $this->container->get('mcp_tools_content.revisions');
+    $refused = $service->compareRevisions((int) $node->id(), $first, $second, 'fr');
+    $this->assertSame('ACCESS_DENIED', $refused['code'] ?? NULL, 'An unpublished translation was compared: ' . json_encode($refused));
+    $this->assertStringNotContainsString('secret', json_encode($refused));
+    $this->assertTrue($service->compareRevisions((int) $node->id(), $first, $second, 'en')['success']);
+  }
+
 }

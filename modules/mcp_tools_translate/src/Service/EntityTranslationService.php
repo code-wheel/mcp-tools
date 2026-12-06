@@ -79,9 +79,22 @@ class EntityTranslationService {
       $newest = LatestRevision::load($this->entityTypeManager, $entityType, $id, $langcode);
       $translation = $newest instanceof ContentEntityInterface && $newest->language()->getId() === $langcode ? $newest : NULL;
     }
+    // The language shown is asked too: view access was asked of the source
+    // language alone, and an unpublished translation, or its draft, was
+    // shown (audit of 1.0.0-beta43). One who may edit it sees it.
+    if ($translation !== NULL) {
+      $op = $translation->isDefaultRevision() ? 'view' : 'view revision';
+      if (($denied = EntityAccess::denied($translation, $op)) !== NULL && EntityAccess::denied($translation, 'update') !== NULL) {
+        return $denied;
+      }
+    }
     $fields = [];
     foreach ($this->translatableFields($entity) as $name => $definition) {
       if ($entity->get($name)->isEmpty() && ($translation === NULL || $translation->get($name)->isEmpty())) {
+        continue;
+      }
+      // A field the user may not see on the site is not shown here.
+      if (EntityAccess::applies() && !$entity->get($name)->access('view')) {
         continue;
       }
       $fields[$name] = [

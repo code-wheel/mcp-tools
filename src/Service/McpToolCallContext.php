@@ -48,11 +48,16 @@ class McpToolCallContext {
   private ?string $correlationId = NULL;
 
   /**
-   * Whether the client's user said yes to the call that is running.
+   * The yeses of the client's user: by fiber, then by plugin ID.
    *
-   * @var bool
+   * One flag for the process was a yes for every call in it: a call that
+   * the STDIO server ran in another fiber while the asked one waited, and
+   * a tool that a confirmed tool called (audit of 1.0.0-beta43). "*" is a
+   * yes for any tool of that fiber's call.
+   *
+   * @var array<int, array<string, true>>
    */
-  private bool $confirmedByUser = FALSE;
+  private array $confirmed = [];
 
   /**
    * Constructs the context.
@@ -88,7 +93,7 @@ class McpToolCallContext {
   public function enter(): void {
     if ($this->depth === 0) {
       $this->correlationId = $this->generateCorrelationId();
-      $this->confirmedByUser = FALSE;
+      $this->confirmed = [];
       // State loads its values once per object. In the long-running stdio
       // server that would serve every call the values of the first read, so
       // each call starts like a new request: destruct() writes what the
@@ -151,24 +156,40 @@ class McpToolCallContext {
     }
     if ($this->depth === 0) {
       $this->correlationId = NULL;
-      $this->confirmedByUser = FALSE;
+      $this->confirmed = [];
     }
   }
 
   /**
    * Notes that the client's user was asked about this call and said yes.
    *
-   * The audit lines of the call say so. It holds until the call ends.
+   * The audit lines of the call say so. It holds until the call ends, for
+   * the call of this fiber only.
+   *
+   * @param string|null $pluginId
+   *   The tool the yes was for, or NULL for any tool of this call.
    */
-  public function markConfirmedByUser(): void {
-    $this->confirmedByUser = TRUE;
+  public function markConfirmedByUser(?string $pluginId = NULL): void {
+    $this->confirmed[self::fiber()][$pluginId ?? '*'] = TRUE;
   }
 
   /**
    * Whether the client's user said yes to the call that is running.
+   *
+   * @param string|null $pluginId
+   *   The tool that asks, or NULL for a yes to anything in this call.
    */
-  public function wasConfirmedByUser(): bool {
-    return $this->confirmedByUser;
+  public function wasConfirmedByUser(?string $pluginId = NULL): bool {
+    $mine = $this->confirmed[self::fiber()] ?? [];
+    return $pluginId === NULL ? $mine !== [] : isset($mine['*']) || isset($mine[$pluginId]);
+  }
+
+  /**
+   * The fiber the code runs in: each MCP call has its own.
+   */
+  private static function fiber(): int {
+    $fiber = \Fiber::getCurrent();
+    return $fiber === NULL ? 0 : spl_object_id($fiber);
   }
 
   /**

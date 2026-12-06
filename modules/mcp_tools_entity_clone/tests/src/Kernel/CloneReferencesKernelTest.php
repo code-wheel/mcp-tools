@@ -96,4 +96,51 @@ final class CloneReferencesKernelTest extends KernelTestBase {
     }
   }
 
+  /**
+   * What is copied with the clone is asked too: seen, and made.
+   *
+   * Neither was asked of the referenced items: a user cloned terms it may
+   * not make, and the copy of an unpublished term showed its name (audit
+   * of 1.0.0-beta43).
+   */
+  public function testReferencedItemsAreAskedToo(): void {
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('node');
+    $this->installEntitySchema('taxonomy_term');
+    $this->installSchema('node', ['node_access']);
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'filter', 'node', 'mcp_tools']);
+    NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
+    Vocabulary::create(['vid' => 'tags', 'name' => 'Tags'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_tags', 'entity_type' => 'node', 'type' => 'entity_reference', 'settings' => ['target_type' => 'taxonomy_term'], 'cardinality' => -1])->save();
+    FieldConfig::create(['field_name' => 'field_tags', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Tags'])->save();
+    $this->createUser();
+    $term = Term::create(['vid' => 'tags', 'name' => 'Open tag']);
+    $term->save();
+    $hidden = Term::create(['vid' => 'tags', 'name' => 'Hidden tag', 'status' => 0]);
+    $hidden->save();
+    $open = Node::create(['type' => 'article', 'title' => 'Open', 'status' => 1, 'field_tags' => [$term->id()]]);
+    $open->save();
+    $withHidden = Node::create(['type' => 'article', 'title' => 'With hidden', 'status' => 1, 'field_tags' => [$hidden->id()]]);
+    $withHidden->save();
+    $service = $this->container->get('mcp_tools_entity_clone.entity_clone');
+    $terms = fn(): int => count($this->container->get('entity_type.manager')->getStorage('taxonomy_term')->loadMultiple());
+
+    // May make articles, not terms.
+    $this->setUpCurrentUser([], ['access content', 'create article content']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $refused = $service->cloneWithReferences('node', $open->id(), ['field_tags']);
+    $this->assertSame('ACCESS_DENIED', $refused['code'] ?? NULL, 'Terms were cloned by a user who may not make terms: ' . json_encode($refused));
+    $this->assertSame(2, $terms());
+
+    // May make terms, not see an unpublished one.
+    $this->setUpCurrentUser([], ['access content', 'create article content', 'create terms in tags']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $refused = $service->cloneWithReferences('node', $withHidden->id(), ['field_tags']);
+    $this->assertSame('ACCESS_DENIED', $refused['code'] ?? NULL, 'An unpublished term was copied: ' . json_encode($refused));
+    $this->assertSame(2, $terms());
+    $done = $service->cloneWithReferences('node', $open->id(), ['field_tags']);
+    $this->assertTrue($done['success'], json_encode($done));
+  }
+
 }

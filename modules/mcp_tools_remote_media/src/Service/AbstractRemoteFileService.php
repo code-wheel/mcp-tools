@@ -11,9 +11,14 @@ use Drupal\Core\File\FileSystemInterface;
 use Drupal\file\Entity\File;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\PublicAddress;
 use Drupal\mcp_tools_media\Service\MediaService;
 use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Exception\BadResponseException;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriResolver;
+use GuzzleHttp\Psr7\Utils;
 
 /**
  * Abstract base service for fetching remote files and creating Drupal entities.
@@ -34,6 +39,11 @@ abstract class AbstractRemoteFileService {
    * Maximum file size allowed (10 MiB).
    */
   protected const MAX_FILE_BYTES = 10_485_760;
+
+  /**
+   * How many redirects a fetch follows.
+   */
+  protected const MAX_REDIRECTS = 3;
 
   /**
    * Extensions blocked from uploads (code execution risk).
@@ -134,6 +144,16 @@ abstract class AbstractRemoteFileService {
   }
 
   /**
+   * The IPv4 address a name resolves to, or the name when it does not.
+   *
+   * @param string $host
+   *   The host name.
+   */
+  protected function resolve(string $host): string {
+    return gethostbyname($host);
+  }
+
+  /**
    * The address a URL's host resolves to, if it is public.
    *
    * @return string|array
@@ -147,7 +167,7 @@ abstract class AbstractRemoteFileService {
     $host = trim($host, '[]');
 
     // Resolve hostname to IP.
-    $ip = gethostbyname($host);
+    $ip = $this->resolve($host);
 
     // The gethostbyname() function returns the hostname on failure.
     if ($ip === $host && !filter_var($host, FILTER_VALIDATE_IP)) {
@@ -223,43 +243,81 @@ abstract class AbstractRemoteFileService {
    *   on failure.
    */
   protected function fetchFromRemote(string $url): array {
-    // The address checked is the address asked: the name is not looked up
-    // again between the check and the request (DNS rebinding).
-    $ip = $this->publicIp($url);
-    if (is_array($ip)) {
-      return $ip;
+    // Each hop is asked as the first: its address checked, and the request
+    // made to that address, not to a second lookup of the name (DNS
+    // rebinding). Guzzle followed redirects itself, pinned to the first
+    // host only (audit of 1.0.0-beta43).
+    $next = $url;
+    for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
+      if ($hop > 0 && ($error = $this->validateUrl($next)) !== NULL) {
+        return ['success' => FALSE, 'error' => 'Redirect refused: ' . $error['error']];
+      }
+      $ip = $this->publicIp($next);
+      if (is_array($ip)) {
+        return $hop > 0 ? ['success' => FALSE, 'error' => 'Redirect refused: ' . $ip['error']] : $ip;
+      }
+      $host = trim((string) parse_url($next, PHP_URL_HOST), '[]');
+      $port = parse_url($next, PHP_URL_PORT) ?: (parse_url($next, PHP_URL_SCHEME) === 'https' ? 443 : 80);
+      // Written to a sink that stops the transfer at the cap: the whole
+      // file was taken into memory before its size was checked.
+      $sink = new CappedSink(Utils::streamFor(fopen('php://temp', 'r+')), self::MAX_FILE_BYTES);
+      $options = [
+        'timeout' => 30,
+        'connect_timeout' => 10,
+        'allow_redirects' => FALSE,
+        // The status is read here: Guzzle's message for an error carries
+        // the start of the server's answer, which was passed on.
+        'http_errors' => FALSE,
+        'sink' => $sink,
+        'headers' => [
+          'User-Agent' => 'Drupal MCP Tools Remote Media/1.0',
+        ],
+      ];
+      if (!filter_var($host, FILTER_VALIDATE_IP) && defined('CURLOPT_RESOLVE')) {
+        $options['curl'] = [CURLOPT_RESOLVE => ["$host:$port:$ip"]];
+      }
+      try {
+        $response = $this->httpClient->get($next, $options);
+      }
+      catch (\Throwable $e) {
+        if ($sink->over) {
+          return $this->tooLarge();
+        }
+        // Not the server's answer: its status only.
+        // BadResponseException has the response in every Guzzle; a plain
+        // RequestException has no getResponse() in newer ones.
+        if ($e instanceof BadResponseException) {
+          return [
+            'success' => FALSE,
+            'error' => 'HTTP request failed: the server answered ' . $e->getResponse()->getStatusCode() . '.',
+          ];
+        }
+        return ['success' => FALSE, 'error' => 'HTTP request failed: ' . $e->getMessage()];
+      }
+      if ($sink->over) {
+        return $this->tooLarge();
+      }
+      $status = $response->getStatusCode();
+      if (in_array($status, [301, 302, 303, 307, 308], TRUE) && $response->hasHeader('Location')) {
+        $next = (string) UriResolver::resolve(new Uri($next), new Uri($response->getHeaderLine('Location')));
+        continue;
+      }
+      if ($status >= 400) {
+        return ['success' => FALSE, 'error' => "HTTP request failed: the server answered $status."];
+      }
+      return ['response' => $response];
     }
-    $host = trim((string) parse_url($url, PHP_URL_HOST), '[]');
-    $port = parse_url($url, PHP_URL_PORT) ?: (parse_url($url, PHP_URL_SCHEME) === 'https' ? 443 : 80);
-    $options = [
-      'timeout' => 30,
-      'connect_timeout' => 10,
-      // Each hop is checked as the first one was: a public server must not
-      // send the fetch on to an internal one.
-      'allow_redirects' => [
-        'max' => 3,
-        'protocols' => ['http', 'https'],
-        'on_redirect' => function ($request, $response, $uri): void {
-          $next = (string) $uri;
-          $error = $this->validateUrl($next) ?? $this->validateNotInternalUrl($next);
-          if ($error !== NULL) {
-            throw new \RuntimeException('Redirect refused: ' . $error['error']);
-          }
-        },
-      ],
-      'headers' => [
-        'User-Agent' => 'Drupal MCP Tools Remote Media/1.0',
-      ],
+    return ['success' => FALSE, 'error' => 'HTTP request failed: more than ' . self::MAX_REDIRECTS . ' redirects.'];
+  }
+
+  /**
+   * The answer for a file above the cap.
+   */
+  protected function tooLarge(): array {
+    return [
+      'success' => FALSE,
+      'error' => 'Remote file too large. Maximum size is ' . self::MAX_FILE_BYTES . ' bytes.',
     ];
-    if (!filter_var($host, FILTER_VALIDATE_IP) && defined('CURLOPT_RESOLVE')) {
-      $options['curl'] = [CURLOPT_RESOLVE => ["$host:$port:$ip"]];
-    }
-    try {
-      return ['response' => $this->httpClient->get($url, $options)];
-    }
-    catch (\Throwable $e) {
-      return ['success' => FALSE, 'error' => 'HTTP request failed: ' . $e->getMessage()];
-    }
   }
 
   /**
@@ -566,6 +624,13 @@ abstract class AbstractRemoteFileService {
     if ($error = $this->validateDirectory($directory)) {
       return $error;
     }
+    // Drupal's access, as for an upload, before anything is fetched: a
+    // media item of the type, or a way the site takes an image from this
+    // user. The file was saved for good first, for anyone (review of the
+    // audit fixes).
+    if ($error = ($createMedia ? EntityAccess::createDenied('media', $bundle) : $this->mediaService->uploadDenied('jpg'))) {
+      return $error;
+    }
 
     try {
       $fetchResult = $this->fetchFromRemote($url);
@@ -603,6 +668,10 @@ abstract class AbstractRemoteFileService {
       $safeFilename = $this->buildFilename($url, $name, $mimeType);
 
       if ($error = $this->validateExtension($safeFilename)) {
+        return $error;
+      }
+      // And for what the file turned out to be (an SVG is no editor image).
+      if (!$createMedia && ($error = $this->mediaService->uploadDenied(strtolower((string) pathinfo($safeFilename, PATHINFO_EXTENSION))))) {
         return $error;
       }
 

@@ -345,4 +345,42 @@ final class TranslateEntityKernelTest extends KernelTestBase {
     $this->assertNotEmpty(array_filter($logged, fn($v) => str_contains((string) $v, 'translate_access_denied') && str_contains((string) $v, 'taxonomy_term')), 'The refusal is not in the log.');
   }
 
+  /**
+   * An unpublished translation of a published term is not shown.
+   *
+   * View access was asked of the source language: the French name of a
+   * term whose French version is not published was shown to anyone who
+   * may see the English one (audit of 1.0.0-beta43).
+   */
+  public function testAnUnpublishedTranslationIsNotShown(): void {
+    $term = Term::create(['vid' => 'tags', 'name' => 'Opening hours', 'status' => 1]);
+    $term->save();
+    $term->addTranslation('fr', ['name' => 'Fermeture secrète', 'status' => 0])->save();
+    $this->setUpCurrentUser([], ['access content', 'mcp_tools use translation']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $service = $this->container->get('mcp_tools_translate.entity_translation');
+    $read = $service->getTranslatable('taxonomy_term', (int) $term->id(), 'fr');
+    $this->assertStringNotContainsString('secrète', json_encode($read, JSON_UNESCAPED_UNICODE), 'An unpublished translation was shown: ' . json_encode($read, JSON_UNESCAPED_UNICODE));
+    $this->assertSame('ACCESS_DENIED', $read['code'] ?? NULL, json_encode($read));
+    $this->assertTrue($service->getTranslatable('taxonomy_term', (int) $term->id())['success']);
+  }
+
+  /**
+   * A term is shown as the user may see it, in the language it is shown.
+   *
+   * The status condition matched a published French row and the
+   * unpublished English name went out (review of the audit fixes).
+   */
+  public function testATermIsListedAsItIsSeen(): void {
+    $term = Term::create(['vid' => 'tags', 'name' => 'Secret name', 'status' => 0, 'langcode' => 'en']);
+    $term->save();
+    $term->addTranslation('fr', ['name' => 'Nom public', 'status' => 1])->save();
+    $this->setUpCurrentUser([], ['access content']);
+    $taxonomy = $this->container->get('mcp_tools.taxonomy');
+    $this->assertStringNotContainsString('Secret name', json_encode($taxonomy->getTerms('tags')), 'An unpublished term went out by its translation.');
+    $this->assertStringNotContainsString('Secret name', json_encode($taxonomy->searchTerms('name')));
+    $this->setUpCurrentUser([], []);
+    $this->assertSame([], array_filter(array_column($taxonomy->getVocabularies()['vocabularies'], 'term_count')), 'A user who may see no content was given term counts.');
+  }
+
 }

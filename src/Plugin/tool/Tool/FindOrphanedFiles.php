@@ -46,6 +46,11 @@ use Drupal\tool\TypedData\InputDefinition;
       label: new TranslatableMarkup('Total Size (human readable)'),
       description: new TranslatableMarkup('Combined size formatted (e.g., "15.2 MB").'),
     ),
+    'not_shown' => new OutputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Not shown'),
+      description: new TranslatableMarkup('Files among these that this user may not see, such as private files: counted, not listed.'),
+    ),
     'files' => new OutputDefinition(
       data_type: 'list',
       label: new TranslatableMarkup('Orphaned Files'),

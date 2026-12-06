@@ -46,6 +46,11 @@ use Drupal\tool\Tool\ToolOperation;
       label: new TranslatableMarkup('Matching'),
       description: new TranslatableMarkup('With search: how many webforms matched.'),
     ),
+    'not_shown' => new OutputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Not shown'),
+      description: new TranslatableMarkup('Webforms this user may not see: counted, not listed, and not in total.'),
+    ),
     'webforms' => new OutputDefinition(
       data_type: 'list',
       label: new TranslatableMarkup('Webforms'),

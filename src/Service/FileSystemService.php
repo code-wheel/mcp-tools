@@ -106,7 +106,14 @@ class FileSystemService {
     $fileList = [];
     $byMime = [];
 
+    $notShown = 0;
     foreach ($files as $file) {
+      // A file the user may not see is counted, not listed (EntityAccess):
+      // private files' names and paths were listed to anyone.
+      if (!$this->seesFile($file)) {
+        $notShown++;
+        continue;
+      }
       $mime = $file->getMimeType();
       $byMime[$mime] = ($byMime[$mime] ?? 0) + 1;
 
@@ -125,10 +132,26 @@ class FileSystemService {
 
     return [
       'total_files' => (int) $total,
+      'not_shown' => $notShown,
       'returned' => count($fileList),
       'by_mime_type' => $byMime,
       'files' => $fileList,
     ];
+  }
+
+  /**
+   * Whether the user may see this file in a list.
+   *
+   * Core's Files page lists every file, private ones too, to "access files
+   * overview"; anyone else sees a file as its own access says. That access
+   * has no bypass, and an orphan has no reference to see it by: orphaned
+   * private files were hidden from everyone (review of the audit fixes).
+   *
+   * @param object $file
+   *   The file.
+   */
+  protected function seesFile(object $file): bool {
+    return EntityAccess::permissionDenied('access files overview', 'list files') === NULL || EntityAccess::denied($file, 'view') === NULL;
   }
 
   /**
@@ -167,7 +190,13 @@ class FileSystemService {
 
     $orphaned = [];
     $totalSize = 0;
+    $notShown = 0;
     foreach ($files as $file) {
+      // As in the files summary: what the user may not see is counted.
+      if (!$this->seesFile($file)) {
+        $notShown++;
+        continue;
+      }
       $size = $file->getSize();
       $totalSize += $size;
 
@@ -183,6 +212,7 @@ class FileSystemService {
     return [
       // All there are, not the ones shown.
       'total_orphaned' => $all,
+      'not_shown' => $notShown,
       'total_size_bytes' => $totalSize,
       'total_size_human' => $this->formatBytes($totalSize),
       'files' => $orphaned,

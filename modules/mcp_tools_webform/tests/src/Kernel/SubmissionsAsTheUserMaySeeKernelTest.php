@@ -175,4 +175,77 @@ final class SubmissionsAsTheUserMaySeeKernelTest extends KernelTestBase {
     $this->assertTrue($service->createWebform('with_twig', 'With Twig', $twig)['success']);
   }
 
+  /**
+   * A webform the user may not open is not listed or read.
+   *
+   * Drupal's access to the form was not asked: a form for some roles was
+   * listed, and read element by element, by anyone (audit of
+   * 1.0.0-beta43).
+   */
+  public function testAFormTheUserMayNotOpen(): void {
+    if (!$this->container->get('extension.list.module')->exists('webform')) {
+      $this->markTestSkipped('Needs webform in the codebase (the test sites have it).');
+    }
+    $this->enableModules(['webform', 'mcp_tools_webform']);
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('path_alias');
+    $this->installEntitySchema('webform_submission');
+    $this->installSchema('webform', ['webform']);
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'webform', 'mcp_tools']);
+    $this->createUser();
+    $open = Webform::create(['id' => 'contact_us', 'title' => 'Contact us']);
+    $open->setElements(['name' => ['#type' => 'textfield', '#title' => 'Name']]);
+    $open->save();
+    $staff = Webform::create(['id' => 'staff_survey', 'title' => 'Staff survey']);
+    $staff->setElements(['salary' => ['#type' => 'textfield', '#title' => 'Your salary']]);
+    $rules = $staff->getAccessRules();
+    $rules['create'] = ['roles' => ['administrator'], 'users' => [], 'permissions' => []];
+    $staff->setAccessRules($rules);
+    $staff->save();
+
+    $this->setCurrentUser($this->createUser(['access content']));
+    $service = $this->container->get('mcp_tools_webform.webform');
+    $list = $service->listWebforms();
+    $ids = array_column($list['data']['webforms'], 'id');
+    $this->assertNotContains('staff_survey', $ids, 'A form for some roles was listed: ' . json_encode($list));
+    $this->assertContains('contact_us', $ids);
+    $this->assertSame(1, $list['data']['not_shown']);
+    $read = $service->getWebform('staff_survey');
+    $this->assertSame('ACCESS_DENIED', $read['code'] ?? NULL, json_encode($read));
+    $this->assertTrue($service->getWebform('contact_us')['success']);
+  }
+
+  /**
+   * One who builds forms sees the forms they may edit.
+   *
+   * Webform's "view" of a form is the right to submit it: a builder not
+   * among those who may submit a staff-only form lost it here, while they
+   * could change it (review of the audit fixes).
+   */
+  public function testABuilderSeesTheFormsTheyMayEdit(): void {
+    if (!$this->container->get('extension.list.module')->exists('webform')) {
+      $this->markTestSkipped('Needs webform in the codebase (the test sites have it).');
+    }
+    $this->enableModules(['webform', 'mcp_tools_webform']);
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('path_alias');
+    $this->installEntitySchema('webform_submission');
+    $this->installSchema('webform', ['webform']);
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'webform', 'mcp_tools']);
+    $this->createUser();
+    $staff = Webform::create(['id' => 'staff_survey', 'title' => 'Staff survey']);
+    $staff->setElements(['salary' => ['#type' => 'textfield', '#title' => 'Your salary']]);
+    $rules = $staff->getAccessRules();
+    $rules['create'] = ['roles' => ['administrator'], 'users' => [], 'permissions' => []];
+    $staff->setAccessRules($rules);
+    $staff->save();
+
+    $this->setCurrentUser($this->createUser(['access content', 'edit any webform']));
+    $service = $this->container->get('mcp_tools_webform.webform');
+    $this->assertContains('staff_survey', array_column($service->listWebforms()['data']['webforms'], 'id'), 'A builder lost a form they may edit.');
+    $this->assertTrue($service->getWebform('staff_survey')['success']);
+  }
+
 }

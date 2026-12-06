@@ -1,0 +1,5 @@
+name: 'Field lock (test)'
+type: module
+description: 'Locks fields against editing, as Field Permissions would: the field names and types a test puts in state.'
+package: Testing
+core_version_requirement: ^11 || ^12

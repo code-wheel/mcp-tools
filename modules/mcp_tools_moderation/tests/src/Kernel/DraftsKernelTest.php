@@ -138,4 +138,24 @@ final class DraftsKernelTest extends KernelTestBase {
     $this->assertTrue($made['success'], json_encode($made));
   }
 
+  /**
+   * The log messages of a history are for those who may see the history.
+   *
+   * Core shows a node's revisions and their messages to "view all
+   * revisions"; the history gave them to anyone who may see the node
+   * (audit of 1.0.0-beta43).
+   */
+  public function testTheLogsAreForThoseWhoMaySeeTheHistory(): void {
+    $node = Node::create(['type' => 'article', 'title' => 'Live', 'moderation_state' => 'published', 'revision_log' => 'Legal asked us to drop the price']);
+    $node->save();
+    $this->setUpCurrentUser([], ['access content']);
+    $history = $this->container->get('mcp_tools_moderation.moderation')->getModerationHistory('node', (int) $node->id());
+    $this->assertTrue($history['success'], json_encode($history));
+    $this->assertStringNotContainsString('Legal asked', json_encode($history), 'A revision log was shown without "view all revisions".');
+
+    $this->setUpCurrentUser([], ['access content', 'view all revisions', 'view article revisions']);
+    $history = $this->container->get('mcp_tools_moderation.moderation')->getModerationHistory('node', (int) $node->id());
+    $this->assertStringContainsString('Legal asked', json_encode($history));
+  }
+
 }

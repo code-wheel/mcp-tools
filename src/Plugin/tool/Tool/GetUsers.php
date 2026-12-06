@@ -58,6 +58,11 @@ use Drupal\tool\TypedData\InputDefinition;
       label: new TranslatableMarkup('Blocked Users'),
       description: new TranslatableMarkup('Number of blocked user accounts.'),
     ),
+    'not_shown' => new OutputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Not shown'),
+      description: new TranslatableMarkup('Accounts among the newest that this user may not see: counted, not listed.'),
+    ),
     'users' => new OutputDefinition(
       data_type: 'list',
       label: new TranslatableMarkup('User List'),
@@ -93,9 +98,14 @@ class GetUsers extends McpToolsToolBase {
     $limit = min($input['limit'] ?? 50, 100);
     $role = ($input['role'] ?? NULL) ?: NULL;
 
+    $users = $this->userAnalysis->getUsers($limit, $role);
+    // A refusal is the answer, not data of a success.
+    if (($users['success'] ?? NULL) === FALSE) {
+      return $users;
+    }
     return [
       'success' => TRUE,
-      'data' => $this->userAnalysis->getUsers($limit, $role),
+      'data' => $users,
     ];
   }
 

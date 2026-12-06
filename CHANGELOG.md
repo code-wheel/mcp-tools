@@ -4,6 +4,90 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta44] - 2026-12-06
+
+### Security
+
+A full security audit of 1.0.0-beta43, by four read-only reviews (content,
+config and files, the transports, the access layer). Each finding below is
+fixed with a test that failed on the code before.
+
+- **Uploads are media files, by a user who may make media.**
+  `mcp_upload_file` took any extension but a short blocklist, so `.html`,
+  `.svg`, `.xml` and `.js` files were saved for good in `public://` and
+  served from the site's own address (stored script). It takes the file
+  types core's media and file fields take, from a user who may make media
+  of some type (or "administer media"), or, for an image, use a text
+  format whose editor takes uploaded images. `mcp_fetch_remote_image`
+  asks the same before it fetches.
+- **The config diff reads config by its name only.** A name with `../`
+  read any YAML file the web server could read. Names are checked as core
+  checks them.
+- **A yes sent before the question is no yes.** On the 2026-07-28 protocol
+  revision a client answers a question by sending the call again with the
+  answer under the question's name; the SDK names questions by their order,
+  so a client sent the yes with its first call and no person was asked.
+  Each question is named by a keyed hash of the call. A reply of the text
+  "false" or "no" also counted as a yes: only the boolean true does.
+- **A person's yes is for the call that asked it, and its tool.** It was
+  one flag for the process: a call the STDIO server ran in another fiber
+  meanwhile, and a tool a confirmed tool called, took it too.
+- **Lists show what the user may see.** The JSON:API list, the content
+  lists and search, the scheduled list, the user list (mail, roles, status
+  and last access), the file lists (private files), the term lists and
+  search, webforms, and the menu tree (IDs of links the user may not
+  reach) left nothing out; they count what they leave out (`not_shown`).
+  As on Drupal's own pages, menu managers see every link, "access files
+  overview" every file, and "view scheduled content" every scheduled
+  item. Revision log messages in the moderation history are for those who
+  may see the revisions. Internal entity types are not listed by JSON:API.
+  The search escapes `_` and `%`, which were wildcards.
+- **Reads in another language ask that language:** the revision compare
+  and the entity translation read asked view access of the source language
+  and showed an unpublished translation.
+- **Owner, status and roles ask their field access** however they are
+  given: through `fields` in the content and batch tools, and the account
+  status and roles in the user and batch tools (core keeps them for
+  "administer users"). The translation tools ask the source language's
+  update access and every field's. Scheduler's dates ask Scheduler's own
+  field access ("schedule publishing of nodes"), metatags the metatag
+  field's (Field Permissions), the alt text tool view access and the image
+  field's.
+- **Grants to every visitor or logged-in user.** A text format that lets
+  script through, every account's mail and editing or deleting anyone's
+  content are not given to anonymous or authenticated, and a person says
+  yes first to any grant to them.
+- **An undo a tool asks for gives back permissions and roles only as the
+  role and user tools would:** not those never given, not unsafe ones to
+  everyone, not a raise of the connection's own account; without the
+  structure tools, no permission comes back that way. A person who undoes
+  on the tool calls page is held to Drupal's own access.
+- **Drupal's pages are not taken.** A view's page at the path of another
+  page of the site (as `/user/login` or `/node/%`) is refused, and so is a
+  redirect from a sign-in, account or admin page, in any letter case.
+- **Recipes from the files directories are not applied by path:** a
+  `recipe.yml` uploaded there counted as one a person had read.
+- **More of Drupal's permissions:** batch terms ask create access;
+  changing which types a workflow covers asks "administer workflows";
+  saving the remote settings with another execution account asks
+  "administer permissions", as making a key does, and creating the
+  executor account also "administer users"; clone with references asks
+  view and create access of each referenced item.
+- **The remote media fetch** follows redirects itself, each hop asked of
+  the address that was checked (DNS rebinding); stops a download at the
+  size cap instead of after it; and gives an error's status, not the
+  server's answer.
+- **The transports.** A running STDIO server's scopes follow
+  `access.allowed_scopes` at each call. A Drupal AI function call kept from
+  before the site closed an operation does not run. Through MCP Server an
+  error while a tool ran keeps the write count and writes a failed audit
+  line (only errors before the run give the count back). A server
+  profile's permission callback is asked as the account the calls run as.
+  The HTTP session folder is named by a keyed hash and private to the web
+  server's account. A key's use is noted at most once a minute.
+- **The tool discovery** lists only the tools the session may call, as the
+  tool list does. A link target outside the web root is not probed.
+
 ## [1.0.0-beta43] - 2026-12-05
 
 ### Security
