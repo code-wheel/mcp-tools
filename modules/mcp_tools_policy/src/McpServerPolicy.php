@@ -8,6 +8,7 @@ use CodeWheel\McpSecurity\Validation\OriginValidator;
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\mcp_tools\Policy\CallStageInterface;
+use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\mcp_tools\Service\SameOrigin;
 use Drupal\mcp_tools\Policy\ToolPolicy;
 use Drupal\mcp_tools\Policy\ToolRefusal;
@@ -60,6 +61,7 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
     private readonly PluginManagerInterface $tools,
     private readonly ?ConfigFactoryInterface $configFactory = NULL,
     private readonly ?CallStageInterface $stage = NULL,
+    private readonly ?McpToolCallContext $callContext = NULL,
   ) {}
 
   /**
@@ -101,6 +103,23 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
     $batch = array_is_list($decoded);
     $messages = $batch ? $decoded : [$decoded];
 
+    // A call a person approved in Drupal is let in here, and its tool runs
+    // later, in a fiber the MCP SDK starts: the approval waits for it until
+    // the POST is done. Not a call context: each tool is still a call of
+    // its own.
+    $this->callContext?->openDoor();
+    try {
+      return $this->judge($messages, $batch, $request, $handler);
+    }
+    finally {
+      $this->callContext?->closeDoor();
+    }
+  }
+
+  /**
+   * Judges each message of the POST, and has MCP Server run it or not.
+   */
+  private function judge(array $messages, bool $batch, ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface {
     // One entry per message of the POST, in its order: NULL for what is not
     // judged here, the refusal, or the tool and its arguments.
     $verdicts = [];
@@ -149,7 +168,7 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
     foreach ($messages as $at => $message) {
       $verdict = $verdicts[$at];
       if (is_array($verdict)) {
-        $this->policy->giveBack($verdict[0]);
+        $this->policy->giveBack($verdict[0], $verdict[1]);
       }
       if (!self::isRequest($message)) {
         continue;

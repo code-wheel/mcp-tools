@@ -49,12 +49,13 @@ The base module provides:
 - **Admin UI** for configuration
 - **McpToolsToolBase** base class for all tool plugins
 
-### Submodules (41)
+### Submodules (42)
 
-33 of them hold tools, 220 in all. The other eight are our server
+33 of them hold tools, 220 in all. The other nine are our server
 (`mcp_tools_stdio`, `mcp_tools_remote`) and the bridges and helpers
 (`mcp_tools_ai`, `mcp_tools_policy`, `mcp_tools_mcp_server`,
-`mcp_tools_observability`, `mcp_tools_workspaces`, `mcp_tools_oauth`). The README has the list with the number of
+`mcp_tools_observability`, `mcp_tools_workspaces`, `mcp_tools_oauth`,
+`mcp_tools_approval`). The README has the list with the number of
 tools in each.
 
 Each submodule is self-contained with its own:
@@ -295,6 +296,10 @@ minor release.
   `Drupal\mcp_tools_remote\Service\BearerAuthInterface` with
   `BearerGrant` (service `mcp_tools_remote.bearer_auth`: another login
   for the HTTP endpoint, as `mcp_tools_oauth` does).
+  `Drupal\mcp_tools\Approval\ApprovalGateInterface` (service
+  `mcp_tools_approval.gate`: a strong call nobody could confirm waits
+  for a person, and the same call made again takes the approval as its
+  yes, as `mcp_tools_approval` does).
 - **Events:** the tool execution events of `code-wheel/mcp-events`.
 
 ## Testing

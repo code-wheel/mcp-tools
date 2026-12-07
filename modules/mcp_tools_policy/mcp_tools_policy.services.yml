@@ -10,6 +10,7 @@ services:
       - '@plugin.manager.tool'
       - '@config.factory'
       - '@?mcp_tools.call_stage'
+      - '@?mcp_tools.tool_call_context'
     tags:
       # After the others (higher priorities run first): a middleware that
       # checks who is calling, such as MCP Server OAuth's, answers before

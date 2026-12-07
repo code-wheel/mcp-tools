@@ -145,8 +145,10 @@ Three things to know before you judge a model:
   the run tool. From 1.0.0-beta20 that works.
 - A new site (1.0.0-beta22 or later) runs a tool that destroys something
   only after the user of the client said yes. A client that cannot ask
-  its user, such as one started from a script, is refused. See "Calls
-  that ask first" in the README for how to change that.
+  its user, such as one started from a script, is refused, or with
+  `mcp_tools_approval` waits for a person's approval in Drupal and runs
+  when the client makes the same call again. See "Calls that ask first"
+  in the README.
 - `ollama ps` has to say "100% GPU". When ours ran on the processor after
   a reboot, its context was also down to 4,096 tokens, which is too small
   for any of this.

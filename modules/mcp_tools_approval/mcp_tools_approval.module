@@ -1,0 +1,21 @@
+<?php
+
+/**
+ * @file
+ * Hooks of MCP Tools - Approval, for Drupal before 11.1.
+ *
+ * Later versions run McpToolsApprovalHooks and leave these alone.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\mcp_tools_approval\Hook\McpToolsApprovalHooks;
+
+/**
+ * Implements hook_cron().
+ */
+#[LegacyHook]
+function mcp_tools_approval_cron(): void {
+  (new McpToolsApprovalHooks(\Drupal::service('mcp_tools_approval.gate')))->cron();
+}

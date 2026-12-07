@@ -11,6 +11,7 @@ use Drupal\Core\Cache\MemoryCache\MemoryCacheInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\State\StateInterface;
+use Drupal\mcp_tools\Approval\ApprovalGate;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -60,6 +61,34 @@ class McpToolCallContext {
   private array $confirmed = [];
 
   /**
+   * Calls a person approved in Drupal, let in at the door and not yet run.
+   *
+   * Each is for one tool and its arguments (ApprovalGate::key()), with
+   * the approval request it took, and is taken once by the tool's own
+   * check. Not per fiber: MCP Server's door checks a call outside the
+   * fiber the MCP SDK then runs the tool in. Cleared with the outermost
+   * call, as a yes is.
+   *
+   * @var array<int, array{0: string, 1: int}>
+   */
+  private array $admitted = [];
+
+  /**
+   * Open doors: MCP Server's door holds what it let in until its POST ends.
+   *
+   * Not a call (no correlation ID, no caches reset): the tools the POST
+   * runs are each a call of their own, as without the door.
+   */
+  private int $doors = 0;
+
+  /**
+   * The approval request a call runs on, per fiber, for the audit line.
+   *
+   * @var array<int, int>
+   */
+  private array $approved = [];
+
+  /**
    * Constructs the context.
    *
    * @param \Drupal\Core\State\StateInterface|null $state
@@ -94,6 +123,7 @@ class McpToolCallContext {
     if ($this->depth === 0) {
       $this->correlationId = $this->generateCorrelationId();
       $this->confirmed = [];
+      $this->approved = [];
       // State loads its values once per object. In the long-running stdio
       // server that would serve every call the values of the first read, so
       // each call starts like a new request: destruct() writes what the
@@ -157,7 +187,109 @@ class McpToolCallContext {
     if ($this->depth === 0) {
       $this->correlationId = NULL;
       $this->confirmed = [];
+      $this->approved = [];
+      if ($this->doors === 0) {
+        $this->admitted = [];
+      }
     }
+  }
+
+  /**
+   * MCP Server's door opens for a POST: what it lets in waits for the tools.
+   */
+  public function openDoor(): void {
+    $this->doors++;
+  }
+
+  /**
+   * The POST is done: what the door let in and no tool took goes.
+   */
+  public function closeDoor(): void {
+    if ($this->doors > 0) {
+      $this->doors--;
+    }
+    if ($this->doors === 0 && $this->depth === 0) {
+      $this->admitted = [];
+    }
+  }
+
+  /**
+   * A person approved this call in Drupal: it is confirmed, and says so.
+   *
+   * @param string $pluginId
+   *   The tool.
+   * @param int $requestId
+   *   The approval request it runs on.
+   */
+  public function markApproved(string $pluginId, int $requestId): void {
+    $this->markConfirmedByUser($pluginId);
+    $this->noteApproval($requestId);
+  }
+
+  /**
+   * The running call took this approval: for its audit line, no yes more.
+   *
+   * @param int $requestId
+   *   The approval request.
+   */
+  public function noteApproval(int $requestId): void {
+    $this->approved[self::fiber()] = $requestId;
+  }
+
+  /**
+   * The approval request the running call was approved by, or NULL.
+   */
+  public function approvalRequest(): ?int {
+    return $this->approved[self::fiber()] ?? NULL;
+  }
+
+  /**
+   * A call let in at the door with a person's approval in Drupal.
+   *
+   * @param string $pluginId
+   *   The tool.
+   * @param array $arguments
+   *   The arguments the caller sent.
+   * @param int $requestId
+   *   The approval request it took.
+   */
+  public function admitApproved(string $pluginId, array $arguments, int $requestId): void {
+    try {
+      $this->admitted[] = [ApprovalGate::key($pluginId, $arguments), $requestId];
+    }
+    catch (\InvalidArgumentException) {
+      // Arguments that cannot be compared: no call can take it.
+    }
+  }
+
+  /**
+   * Takes the approval a call was let in with: once.
+   *
+   * The tool's own check takes it when the call runs; the door takes it
+   * back for a call that did not run, to give the approval back.
+   *
+   * @param string $pluginId
+   *   The tool.
+   * @param array $arguments
+   *   The arguments, as sent (NULL for one not sent is the same).
+   *
+   * @return int|null
+   *   The approval request, or NULL when this call was not let in so.
+   */
+  public function takeAdmitted(string $pluginId, array $arguments): ?int {
+    try {
+      $key = ApprovalGate::key($pluginId, $arguments);
+    }
+    catch (\InvalidArgumentException) {
+      return NULL;
+    }
+    foreach ($this->admitted as $at => [$admitted, $requestId]) {
+      if ($admitted === $key) {
+        unset($this->admitted[$at]);
+        return $requestId;
+      }
+    }
+    return NULL;
   }
 
   /**

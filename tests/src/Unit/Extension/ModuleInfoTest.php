@@ -29,4 +29,28 @@ final class ModuleInfoTest extends UnitTestCase {
     }
   }
 
+  /**
+   * The MCP Server 1.x bridge is deprecated; every other submodule is not.
+   *
+   * His decision for 1.0.0 (2026-12-06): mcp_tools_mcp_server, which works
+   * only with MCP Server 1.x (never released, no Drupal 12), is marked
+   * deprecated, pointing to MCP Server 2.x and its Tool Bridge. It still
+   * ships and works: its README promises it stays while that bridge is
+   * pre-release, and it goes one release after the bridge is stable.
+   */
+  public function testTheMcpServerOneBridgeIsDeprecatedAndNothingElse(): void {
+    $root = dirname(__DIR__, 4);
+    $bridge = Yaml::decode((string) file_get_contents("$root/modules/mcp_tools_mcp_server/mcp_tools_mcp_server.info.yml"));
+    $this->assertSame('deprecated', $bridge['lifecycle'] ?? NULL);
+    $this->assertStringStartsWith('https://', (string) ($bridge['lifecycle_link'] ?? ''), 'Drupal needs a link that says why it is deprecated.');
+    $this->assertStringContainsString('stays', (string) file_get_contents("$root/modules/mcp_tools_mcp_server/README.md"), 'The promise to keep it while the Tool Bridge is pre-release left its README.');
+    foreach (glob("$root/modules/*/*.info.yml") ?: [] as $file) {
+      if (str_ends_with($file, '/mcp_tools_mcp_server.info.yml')) {
+        continue;
+      }
+      $info = Yaml::decode((string) file_get_contents($file));
+      $this->assertSame('experimental', $info['lifecycle'] ?? NULL, basename($file) . ' is not experimental.');
+    }
+  }
+
 }

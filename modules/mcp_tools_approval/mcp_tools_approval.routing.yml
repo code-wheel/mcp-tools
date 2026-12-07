@@ -1,0 +1,22 @@
+mcp_tools_approval.list:
+  path: '/admin/reports/mcp-tools/approvals'
+  defaults:
+    _controller: '\Drupal\mcp_tools_approval\Controller\ApprovalListController::list'
+    _title: 'MCP tool call approvals'
+  requirements:
+    _permission: 'approve mcp tool calls'
+  options:
+    # A person in a browser: not a bearer token or a key an agent holds.
+    _auth: ['cookie']
+mcp_tools_approval.decide:
+  path: '/admin/reports/mcp-tools/approvals/{request}/{op}'
+  defaults:
+    _form: '\Drupal\mcp_tools_approval\Form\DecideApprovalForm'
+    _title: 'Decide an MCP tool call'
+  requirements:
+    _permission: 'approve mcp tool calls'
+  options:
+    # A person in a browser: not a bearer token or a key an agent holds.
+    _auth: ['cookie']
+    request: '\d+'
+    op: 'approve|deny'

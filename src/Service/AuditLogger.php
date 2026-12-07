@@ -113,9 +113,13 @@ class AuditLogger implements AuditLoggerInterface {
 
     $message = 'MCP[@cid] (@transport, client: @client, scopes: @scopes): @operation on @entity_type "@entity_id" by @user (uid: @uid)';
 
-    // The client's user was asked about this call and said yes.
+    // A person approved this call in Drupal (mcp_tools_approval), or the
+    // client's user was asked about it and said yes.
     $confirmed = $this->toolCallContext->wasConfirmedByUser();
-    if ($confirmed) {
+    if (($approval = $this->toolCallContext->approvalRequest()) !== NULL) {
+      $details['approved_in_drupal'] = $approval;
+    }
+    elseif ($confirmed) {
       $details['confirmed_by_user'] = TRUE;
     }
 

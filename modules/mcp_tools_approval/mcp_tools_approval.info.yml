@@ -1,0 +1,8 @@
+name: 'MCP Tools - Approval'
+type: module
+description: 'A strong call that nobody could confirm waits for a person''s approval in Drupal, and runs once when its client makes it again.'
+core_version_requirement: ^11 || ^12
+package: MCP Tools
+lifecycle: experimental
+dependencies:
+  - mcp_tools:mcp_tools

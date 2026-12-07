@@ -1,0 +1,8 @@
+name: 'Approval test tools'
+type: module
+description: 'Destructive tools of another module, for the approval tests.'
+package: Testing
+hidden: true
+core_version_requirement: ^11 || ^12
+dependencies:
+  - tool:tool

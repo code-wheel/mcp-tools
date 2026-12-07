@@ -141,4 +141,94 @@ final class McpToolCallContextTest extends UnitTestCase {
     $this->assertFalse($context->wasConfirmedByUser());
   }
 
+  /**
+   * A call let in at the door with a person's approval: its tool takes it.
+   *
+   * By the tool and its arguments, however they were sent (the caller's
+   * arguments at the door, the inputs as Tool API set them on the tool),
+   * once, from the fiber the MCP SDK runs the tool in, and gone with the
+   * outermost call.
+   */
+  public function testACallLetInWithAnApprovalIsTakenOnce(): void {
+    $context = new McpToolCallContext();
+    $context->enter();
+    $context->admitApproved('mcp_structure_delete_content_type', ['id' => 'article', 'b' => ['y' => 2, 'x' => 1]], 7);
+    $this->assertNull($context->takeAdmitted('mcp_structure_delete_content_type', ['id' => 'page']));
+    $this->assertNull($context->takeAdmitted('mcp_structure_delete_field', ['id' => 'article', 'b' => ['x' => 1, 'y' => 2]]));
+    $taken = (new \Fiber(static fn() => $context->takeAdmitted('mcp_structure_delete_content_type', ['force' => NULL, 'b' => ['x' => 1, 'y' => 2], 'id' => 'article'])));
+    $taken->start();
+    $this->assertSame(7, $taken->getReturn(), 'The tool, in its own fiber, did not find the approval it was let in with.');
+    $this->assertNull($context->takeAdmitted('mcp_structure_delete_content_type', ['id' => 'article', 'b' => ['x' => 1, 'y' => 2]]), 'One approval let in two calls.');
+    // Not taken: gone with the call. Nor is it a yes for anything else.
+    $context->admitApproved('mcp_structure_delete_role', ['id' => 'builder'], 8);
+    $this->assertFalse($context->wasConfirmedByUser('mcp_structure_delete_role'));
+    $context->leave();
+    $this->assertNull($context->takeAdmitted('mcp_structure_delete_role', ['id' => 'builder']));
+  }
+
+  /**
+   * MCP Server's door holds what it let in until its POST ends.
+   *
+   * It is no call: each tool of the POST is a call of its own, and takes
+   * its approval there.
+   */
+  public function testTheDoorHoldsWhatItLetIn(): void {
+    $context = new McpToolCallContext();
+    $context->openDoor();
+    $this->assertFalse($context->isActive(), 'The door made a call of the POST.');
+    $context->admitApproved('a', ['id' => 1], 1);
+    $context->admitApproved('b', ['id' => 2], 2);
+    $context->enter();
+    $this->assertSame(1, $context->takeAdmitted('a', ['id' => 1]));
+    $context->leave();
+    $this->assertSame(2, $context->takeAdmitted('b', ['id' => 2]), 'The first tool of the POST took away the second one\'s approval.');
+    $context->admitApproved('c', ['id' => 3], 3);
+    $context->closeDoor();
+    $this->assertNull($context->takeAdmitted('c', ['id' => 3]), 'What the door let in outlived its POST.');
+  }
+
+  /**
+   * A call that runs on an approval says so, until it ends.
+   */
+  public function testACallOnAnApprovalSaysSo(): void {
+    $context = new McpToolCallContext();
+    $context->enter();
+    $context->markApproved('t', 9);
+    $this->assertSame(9, $context->approvalRequest());
+    $this->assertTrue($context->wasConfirmedByUser('t'));
+    $context->leave();
+    $this->assertNull($context->approvalRequest());
+  }
+
+  /**
+   * Arguments that cannot be told apart safely match nothing.
+   */
+  public function testArgumentsThatCannotBeToldApart(): void {
+    $context = new McpToolCallContext();
+    $context->admitApproved('t', ['o' => new \stdClass()], 1);
+    $this->assertNull($context->takeAdmitted('t', ['o' => new \stdClass()]));
+    $context->admitApproved('t', ['n' => INF], 2);
+    $this->assertNull($context->takeAdmitted('t', ['n' => 0]));
+    $this->assertNull($context->takeAdmitted('t', ['n' => INF]));
+    // A map with the keys 1 and 0 is not the list of its values.
+    $context->admitApproved('t', ['l' => [1 => 'a', 0 => 'b']], 3);
+    $this->assertNull($context->takeAdmitted('t', ['l' => ['b', 'a']]), 'A map matched a list.');
+    $this->assertSame(3, $context->takeAdmitted('t', ['l' => [1 => 'a', 0 => 'b']]));
+  }
+
+  /**
+   * An entity is not compared, and a noted approval is no yes.
+   */
+  public function testAnEntityIsNotComparedAndANoteIsNoYes(): void {
+    $context = new McpToolCallContext();
+    $entity = $this->createStub(\Drupal\Core\Entity\EntityInterface::class);
+    $context->admitApproved('t', ['e' => $entity], 4);
+    $this->assertNull($context->takeAdmitted('t', ['e' => $entity]));
+    $context->enter();
+    $context->noteApproval(5);
+    $this->assertSame(5, $context->approvalRequest());
+    $this->assertFalse($context->wasConfirmedByUser('t'), 'Noting an approval said yes to the whole tool.');
+    $context->leave();
+  }
+
 }

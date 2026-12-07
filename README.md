@@ -47,7 +47,8 @@ the connections, it puts our rules in front of that server's endpoint.
 It runs wherever MCP Server and its bridge run.
 
 Every submodule is marked experimental in Drupal while MCP Tools is in
-beta; the base module is not.
+beta; the base module is not. `mcp_tools_mcp_server` (MCP Server 1.x) is
+marked deprecated.
 
 ## Where to use it
 
@@ -255,9 +256,11 @@ Every tool is a plain Tool API plugin, so you do not need our server:
   a weekly CI job. See [docs/CLIENT_INTEGRATIONS.md](docs/CLIENT_INTEGRATIONS.md).
   It runs wherever MCP Server and its bridge run. MCP Tools' own server
   needs neither.
-- **MCP Server 1.x:** `mcp_tools_mcp_server` writes its tool configs
-  (`drush mcp-tools:mcp-server-sync --enable-read`). It needs
-  `drupal/mcp_server < 2.0` and is not being ported to 2.x.
+- **MCP Server 1.x (deprecated):** `mcp_tools_mcp_server` writes its tool
+  configs (`drush mcp-tools:mcp-server-sync --enable-read`). It needs
+  `drupal/mcp_server < 2.0` and is not being ported to 2.x. It stays while
+  the Tool Bridge above is pre-release, and goes one release after it is
+  stable.
 - **[Drupal AI](https://www.drupal.org/project/ai):** the optional
   `mcp_tools_ai` submodule (experimental) offers the tools to in-site
   agents as function calls. Read-only tools by default. See
@@ -344,11 +347,13 @@ real call for every tool.
 | `mcp_tools_jsonapi` | 6 | Any entity through JSON:API (needs `jsonapi`) |
 | `mcp_tools_remote_media` | 1 | Fetch a remote file and make media of it |
 
-Eight more submodules have no tools: `mcp_tools_stdio` and
+Nine more submodules have no tools: `mcp_tools_stdio` and
 `mcp_tools_remote` (our server), `mcp_tools_ai`, `mcp_tools_policy`,
 `mcp_tools_mcp_server`, `mcp_tools_observability`,
 `mcp_tools_workspaces` (AI writes wait in a core Workspace for a person),
-and `mcp_tools_oauth` (a login per Drupal user for HTTP, on Simple OAuth).
+`mcp_tools_oauth` (a login per Drupal user for HTTP, on Simple OAuth),
+and `mcp_tools_approval` (a strong call nobody could confirm waits for a
+person's approval in Drupal).
 
 Two bundles to start with:
 
@@ -480,8 +485,17 @@ rebuilt, and neither do the tools that disable a view, a theme or a
 cron job, which can be switched on again. A dry run of an import writes
 nothing, so it runs without a yes.
 
-To run these calls where nobody can be asked, untick the setting on the
-settings form, or:
+Where nobody can be asked, a person can approve the call in Drupal
+instead: enable `mcp_tools_approval` (experimental). The first call then
+waits as an approval request; someone with "Approve MCP tool calls"
+approves or denies it under Reports, "MCP tool call approvals"; and the
+same call made again (same user, same client, same arguments) runs, once,
+with every other check as usual. An approval stands for 24 hours. The
+person reads the arguments in full but for the values of secrets, no tool
+can approve, and an account an agent could log in as cannot decide.
+
+To run these calls where nobody can be asked, without a person at all,
+untick the setting on the settings form, or:
 
 ```php
 $config['mcp_tools.settings']['access']['confirm_destructive_tools'] = FALSE;

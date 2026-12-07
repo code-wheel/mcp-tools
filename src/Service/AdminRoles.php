@@ -19,6 +19,11 @@ use Drupal\user\RoleInterface;
 final class AdminRoles {
 
   /**
+   * The permission of mcp_tools_approval to decide approvals.
+   */
+  public const APPROVES = 'approve mcp tool calls';
+
+  /**
    * Role names that are refused whatever the role is.
    */
   private const NAMES = ['administrator', 'admin'];
@@ -44,7 +49,10 @@ final class AdminRoles {
       return FALSE;
     }
     $role = $entityTypeManager->getStorage('user_role')->load($roleId);
-    return $role instanceof RoleInterface && $role->isAdmin();
+    // A role that approves MCP tool calls (mcp_tools_approval) counts as
+    // one: given through MCP to an account an agent can log in as, the
+    // agent would approve its own calls.
+    return $role instanceof RoleInterface && ($role->isAdmin() || $role->hasPermission(self::APPROVES));
   }
 
 }

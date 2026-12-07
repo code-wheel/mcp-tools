@@ -1,0 +1,13 @@
+services:
+  mcp_tools_approval.gate:
+    class: Drupal\mcp_tools_approval\Service\ApprovalQueue
+    arguments:
+      - '@database'
+      - '@current_user'
+      - '@request_stack'
+      - '@datetime.time'
+      - '@private_key'
+      - '@entity_type.manager'
+      - '@mcp_tools.audit_logger'
+      - '@lock'
+  Drupal\mcp_tools_approval\Service\ApprovalQueue: '@mcp_tools_approval.gate'

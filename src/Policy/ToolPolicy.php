@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools\Policy;
 
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\mcp_tools\Approval\ApprovalGate;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\McpToolCallContext;
@@ -177,6 +178,19 @@ final class ToolPolicy {
     if (($refusal = $this->unconfirmed($definition, $values)) !== NULL) {
       return $refusal;
     }
+    $refusal = $this->decideConfirmed($definition, $values);
+    // Refused for another reason after a person's approval was taken: the
+    // call does not run, so the approval goes back.
+    if ($refusal !== NULL) {
+      $this->releaseApproval($definition, $values);
+    }
+    return $refusal;
+  }
+
+  /**
+   * The steps after the yes: the stage, other modules' tools, the limits.
+   */
+  private function decideConfirmed(ToolDefinition $definition, array $values): ?ToolRefusal {
     // A stage holds content, not config: a config change would go live at
     // once, past the person who was to look at the staged work first.
     if (($target = $this->stage?->target()) !== NULL && McpToolsToolBase::writesConfig($definition)) {
@@ -228,6 +242,27 @@ final class ToolPolicy {
    * bridge runs the tool itself.
    */
   private function unconfirmed(ToolDefinition $definition, array $values): ?ToolRefusal {
+    $refusal = $this->unconfirmedWithoutApproval($definition, $values);
+    // A person's approval in Drupal, where the site has the approval
+    // submodule, in place of the refusal.
+    if ($refusal === NULL || ($gate = ApprovalGate::get()) === NULL) {
+      return $refusal;
+    }
+    $why = $this->reasonToAsk($definition, $values) ?? sprintf("The tool '%s' says it is destructive.", (string) $definition->id());
+    $outcome = $gate->admit((string) $definition->id(), $values, $why);
+    if ($outcome->approved) {
+      // For the tool's own check, which runs after Tool API's runner set
+      // the inputs (MCP Tools' own tools hold the same rule themselves).
+      $this->callContext?->admitApproved((string) $definition->id(), $values, (int) $outcome->requestId);
+      return NULL;
+    }
+    return ToolRefusal::confirmation($outcome->message);
+  }
+
+  /**
+   * The refusal for want of a person's yes, before any approval.
+   */
+  private function unconfirmedWithoutApproval(ToolDefinition $definition, array $values): ?ToolRefusal {
     if (!$this->accessManager->destructiveToolsNeedConfirmation() || $this->callContext?->wasConfirmedByUser((string) $definition->id())) {
       return NULL;
     }
@@ -267,11 +302,25 @@ final class ToolPolicy {
   }
 
   /**
+   * Gives back the person's approval a call was let in with, if any.
+   */
+  private function releaseApproval(ToolDefinition $definition, array $values): void {
+    if (($requestId = $this->callContext?->takeAdmitted((string) $definition->id(), $values)) !== NULL) {
+      ApprovalGate::get()?->giveBack($requestId);
+    }
+  }
+
+  /**
    * Step two, for a call that was let in and then did not run.
    *
-   * Gives its count back: a refused call must not use the limit up.
+   * Gives its count back: a refused call must not use the limit up. With
+   * the call's arguments, it gives back the person's approval it was let
+   * in with too, as nothing ran.
    */
-  public function giveBack(ToolDefinition $definition): void {
+  public function giveBack(ToolDefinition $definition, ?array $values = NULL): void {
+    if ($values !== NULL) {
+      $this->releaseApproval($definition, $values);
+    }
     $this->settle($definition);
     $id = (string) $definition->id();
     if (($this->denied[$id] ?? 0) > 0) {
@@ -374,7 +423,9 @@ final class ToolPolicy {
     }
     catch (\Throwable $e) {
       if ($enforce) {
+        // It may have run in part: an approval it was let in with is spent.
         $this->giveBack($definition);
+        $this->callContext?->takeAdmitted($id, $values);
       }
       throw $e;
     }
@@ -389,7 +440,13 @@ final class ToolPolicy {
         $this->record($definition, $values, $invocation->getResult()->isSuccess());
       }
       else {
-        $this->giveBack($definition);
+        // Its approval goes back only where Tool API itself refused before
+        // the tool: its access, or for MCP Tools' own tools its input. A
+        // tool of another module can override execute() and fail with the
+        // input category after it ran: it does not get to run again on it.
+        $category = $invocation->getResult()->getFailureCategory();
+        $before = $category === FailureCategory::Access || ($category === FailureCategory::Input && McpToolsToolBase::owns($definition));
+        $this->giveBack($definition, $before ? $values : NULL);
         // Tool API denied it: the permission the tool declares, or the
         // tool's own access check. That is where MCP Tools' own tools hold
         // the scopes and the modes, so this is the line of most refusals.
@@ -398,6 +455,9 @@ final class ToolPolicy {
           $this->logRefused($definition, $values, 'tool_access');
         }
       }
+      // A tool that does not check for itself (not one of MCP Tools' own)
+      // left the approval it was let in with: it ran, so it is spent.
+      $this->callContext?->takeAdmitted($id, $values);
     }
     return $invocation;
   }

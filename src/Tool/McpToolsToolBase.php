@@ -9,6 +9,7 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mcp_tools\Approval\ApprovalGate;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ActiveWorkspace;
 use Drupal\mcp_tools\Service\McpToolCallContext;
@@ -188,9 +189,53 @@ abstract class McpToolsToolBase extends ToolBase {
     if ($reason === NULL && !$destructive) {
       return NULL;
     }
+    // A person approved this call in Drupal, and the door (the policy,
+    // MCP Server's door) let it in with that. The door had the caller's
+    // arguments; $values has every input with its default, so the inputs
+    // as they were set are what match.
+    $given = $this->givenInputs($values);
+    if (($requestId = $this->toolCallContext?->takeAdmitted((string) $this->getPluginId(), $given)) !== NULL) {
+      // For the audit line; a yes for this call alone, not the tool.
+      $this->toolCallContext->noteApproval($requestId);
+      return NULL;
+    }
     $what = $reason ?? sprintf("The tool '%s' says it is destructive.", (string) $this->getPluginId());
-    return $what . sprintf(' This site runs such a call only after a person confirmed it, and this caller (%s) did not ask anyone, so nothing was run.', $invoker)
+    $refusal = $what . sprintf(' This site runs such a call only after a person confirmed it, and this caller (%s) did not ask anyone, so nothing was run.', $invoker)
       . ' No argument changes that: do not call it again. Tell the user what you wanted to run, so a person can do it or allow it.';
+    // A person's approval in Drupal, where the site has the approval
+    // submodule, in place of the refusal.
+    if (($gate = ApprovalGate::get()) === NULL) {
+      return $refusal;
+    }
+    $outcome = $gate->admit((string) $this->getPluginId(), $given, $what);
+    if (!$outcome->approved) {
+      return $outcome->message;
+    }
+    $this->toolCallContext?->noteApproval((int) $outcome->requestId);
+    return NULL;
+  }
+
+  /**
+   * The inputs as the caller set them, without the defaults.
+   *
+   * NULL for an input that was not set, or was set to NULL (Tool API keeps
+   * a marker for that and reads it as the default), as ApprovalGate::key()
+   * reads NULL: the same as the caller's arguments at the door.
+   */
+  private function givenInputs(array $values): array {
+    try {
+      $given = $this->getInputValues();
+    }
+    catch (\Throwable) {
+      return $values;
+    }
+    $stored = $this->storage[static::STORAGE_INPUT] ?? [];
+    foreach (array_keys($given) as $name) {
+      if (is_array($stored) && array_key_exists($name, $stored) && $stored[$name] === NULL) {
+        $given[$name] = NULL;
+      }
+    }
+    return $given;
   }
 
   /**

@@ -1,0 +1,70 @@
+<?php
+
+/**
+ * @file
+ * The table of approval requests.
+ *
+ * A table, not an entity: no MCP tool (JSON:API, entity, clone, undo) can
+ * reach it, so an agent cannot approve its own call. A person decides on
+ * the admin page alone.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
+use Drupal\mcp_tools_approval\Hook\McpToolsApprovalHooks;
+
+/**
+ * Implements hook_schema().
+ */
+function mcp_tools_approval_schema(): array {
+  $schema['mcp_tools_approval'] = [
+    'description' => 'MCP tool calls that wait for, or took, a person\'s approval.',
+    'fields' => [
+      'id' => ['type' => 'serial', 'unsigned' => TRUE, 'not null' => TRUE],
+      'plugin_id' => ['type' => 'varchar', 'length' => 255, 'not null' => TRUE, 'default' => ''],
+      'call_hash' => [
+        'type' => 'varchar',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'A keyed hash of the tool and its arguments, by which the same call made again is found.',
+      ],
+      'requester_uid' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE, 'default' => 0],
+      'client' => ['type' => 'varchar', 'length' => 255, 'not null' => TRUE, 'default' => ''],
+      'arguments' => [
+        'type' => 'text',
+        'size' => 'big',
+        'not null' => FALSE,
+        'description' => 'The arguments in full but for the values of secrets, for the person who decides.',
+      ],
+      'reason' => ['type' => 'text', 'size' => 'normal', 'not null' => FALSE],
+      'status' => ['type' => 'varchar', 'length' => 16, 'not null' => TRUE, 'default' => 'pending'],
+      'created' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+      'decided' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+      'decided_by' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE, 'default' => 0],
+      'used' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+      'expires' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+    ],
+    'primary key' => ['id'],
+    'indexes' => [
+      'call' => ['call_hash', 'requester_uid'],
+      'status' => ['status', 'expires'],
+    ],
+  ];
+  return $schema;
+}
+
+/**
+ * Implements hook_requirements().
+ *
+ * Drupal 11.3 and later run McpToolsApprovalHooks::runtime() and leave this
+ * function alone.
+ */
+#[LegacyRequirementsHook]
+function mcp_tools_approval_requirements(string $phase): array {
+  if ($phase !== 'runtime') {
+    return [];
+  }
+  return (new McpToolsApprovalHooks(\Drupal::service('mcp_tools_approval.gate')))->waiting(REQUIREMENT_WARNING);
+}

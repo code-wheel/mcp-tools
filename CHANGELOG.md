@@ -4,6 +4,40 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta45] - 2026-12-07
+
+### Added
+
+- **`mcp_tools_approval` (experimental): a strong call that nobody could
+  confirm waits for a person's approval in Drupal.** A site that insists
+  on a yes refused such a call where the client cannot ask its user (and
+  for Drupal AI and MCP Server, where nobody can be asked). With this
+  submodule the first call waits as an approval request; someone with
+  "Approve MCP tool calls" approves or denies it under Reports, "MCP tool
+  call approvals"; and the same call made again, by the same user, from
+  the same client, with the same arguments, runs once, with every other
+  check as usual. An approval or a denial stands for 24 hours; a request
+  waits 7 days. Approvals are kept in a table no tool can reach; the
+  person reads the arguments in full but for the values of secrets; an
+  account a connection made or changed (one an agent could log in as)
+  cannot decide, no MCP tool gives a role that may approve, and the pages
+  take a browser login only; and the audit log names who approved, and
+  that a call ran on an approval. A call that names an entity by handle
+  does not wait. The status report says when calls wait. It works on
+  every way in: our server, the Drupal AI bridge, and MCP Server with
+  `mcp_tools_policy`, where each call of a POST needs its own approval
+  and a POST the door refuses gives its approvals back.
+
+### Deprecated
+
+- **`mcp_tools_mcp_server`, the bridge for MCP Server 1.x.** MCP Server
+  1.x never had a release and gets no Drupal 12. MCP Server 2.x serves
+  MCP Tools' tools through its own
+  [Tool Bridge](https://www.drupal.org/project/mcp_server_tool_bridge),
+  with nothing to enable on our side. The submodule still ships and
+  works: it stays while that bridge is pre-release, and is removed one
+  release after the bridge is stable (that release says so first).
+
 ## [1.0.0-beta44] - 2026-12-06
 
 ### Security

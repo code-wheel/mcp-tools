@@ -1,0 +1,4 @@
+approve mcp tool calls:
+  title: 'Approve MCP tool calls'
+  description: 'Approve or deny the strong MCP tool calls that wait for a person, under Reports. An approved call runs once, when its client makes the same call again, with every other check as usual.'
+  restrict access: true

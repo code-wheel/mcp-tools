@@ -12,6 +12,7 @@ use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mcp_tools\Approval\ApprovalGate;
 use Drupal\mcp_tools\Mcp\Error\DefaultToolErrorHandler;
 use Drupal\mcp_tools\Mcp\Error\FailureText;
 use Drupal\mcp_tools\Mcp\Error\ToolErrorHandlerInterface;
@@ -319,6 +320,13 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
           ]));
         }
       }
+    }
+
+    // A call a person approved in Drupal: with the values the policy runs
+    // it with, so that the policy gives the approval back if Tool API
+    // refuses it before the tool (its access, its input).
+    if (($approval = $this->toolCallContext?->approvalRequest()) !== NULL) {
+      $this->toolCallContext->admitApproved($pluginId, $values, $approval);
     }
 
     // The site's rules apply when this server was built with them. Another
@@ -776,6 +784,21 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
     }
 
     if (!$canAsk) {
+      // A person's approval in Drupal, where the site has the approval
+      // submodule: the call waits for it, and the same call made again
+      // takes it as the yes.
+      // Not a call that names entities by handle: a person cannot tell
+      // from here what they stand for, and a handle can be stored again.
+      if (($gate = ApprovalGate::get()) !== NULL && !self::namesEntities($definition, $arguments)) {
+        $why = $reason ?? sprintf("The tool '%s' (%s) says it is destructive.", $toolName, (string) $definition->getLabel());
+        $outcome = $gate->admit($pluginId, $arguments, $why);
+        if ($outcome->approved) {
+          $this->toolCallContext?->markApproved($pluginId, (int) $outcome->requestId);
+          return $arguments;
+        }
+        $this->policy()->logRefused($definition, $this->sanitizeArguments($arguments), ToolRefusal::CONFIRMATION);
+        return $this->confirmationRefusal($requestId, $toolName, $outcome->message);
+      }
       $this->policy()->logRefused($definition, $this->sanitizeArguments($arguments), ToolRefusal::CONFIRMATION);
       return $this->confirmationRefusal($requestId, $toolName, $cannotAsk);
     }
@@ -1103,6 +1126,18 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
    */
   private function calculateDurationMs(float $startedAt): float {
     return max(0.0, (microtime(TRUE) - $startedAt) * 1000.0);
+  }
+
+  /**
+   * Whether the call gives an entity input (by handle).
+   */
+  private static function namesEntities(ToolDefinition $definition, array $arguments): bool {
+    foreach ($definition->getInputDefinitions() as $name => $inputDefinition) {
+      if (($arguments[$name] ?? '') !== '' && $inputDefinition instanceof InputDefinitionInterface && self::isEntityType($inputDefinition->getDataType())) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
 }

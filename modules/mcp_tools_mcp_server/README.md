@@ -1,5 +1,13 @@
 # MCP Tools - MCP Server Bridge
 
+**Deprecated (from 1.0.0-beta45).** MCP Server 1.x never had a release and
+gets no Drupal 12. Use MCP Server 2.x with the
+[MCP Server Tool Bridge](https://www.drupal.org/project/mcp_server_tool_bridge):
+MCP Tools' tools work through it with nothing to enable here. This
+submodule still ships and works: it stays while that bridge is
+pre-release, and is removed one release after the bridge has a stable
+release (that release will say so first).
+
 **mcp_server 1.x only.** This submodule is not being ported to
 mcp_server 2.x: for 2.x, use the
 [MCP Server Tool Bridge](https://www.drupal.org/project/mcp_server_tool_bridge)

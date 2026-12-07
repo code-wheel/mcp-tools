@@ -1,0 +1,5 @@
+mcp_tools_approval.list:
+  title: 'MCP tool call approvals'
+  description: 'The strong MCP tool calls that wait for a person to approve or deny them.'
+  parent: system.admin_reports
+  route_name: mcp_tools_approval.list
