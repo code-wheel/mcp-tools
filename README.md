@@ -654,7 +654,9 @@ submodules disabled, and read the audit log.
   [CLIENT_INTEGRATIONS](docs/CLIENT_INTEGRATIONS.md),
   [USE_CASES](docs/USE_CASES.md), [TOOL_EXAMPLES](docs/TOOL_EXAMPLES.md),
   [TROUBLESHOOTING](docs/TROUBLESHOOTING.md),
-  [ARCHITECTURE](docs/ARCHITECTURE.md)
+  [ARCHITECTURE](docs/ARCHITECTURE.md),
+  [BENCHMARKS](docs/BENCHMARKS.md) (how it compares with the other tool
+  sets, measured)
 - **Events:** the server dispatches PSR-14 events from
   `code-wheel/mcp-events` when a tool starts, succeeds or fails. The
   optional `mcp_tools_observability` submodule writes them to the log.

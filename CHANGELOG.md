@@ -4,6 +4,31 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta46] - 2026-12-07
+
+### Added
+
+- **Benchmarks: how MCP Tools compares with the other ways to give an AI
+  tools on a Drupal site** ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)),
+  measured on one Drupal 11.4 site with MCP Server 2.x and its Tool Bridge
+  serving Tool Belt, Droost and Tool Shop side by side: the tokens of each
+  tool list (gateway mode starts an assistant at about 660 tokens), a tool
+  for 26 everyday site-building tasks (and the 6 tasks others have and MCP
+  Tools has not), a safety battery judged by the site (as an
+  administrator, MCP Tools ran 0 of 7 harmful calls while it still built),
+  the steps to a first tool call, and a site built from one brief by a
+  local model (gpt-oss:20b built all of it in 7 of 10 runs with MCP Tools,
+  in none with the others). Method, versions and what was not tested are
+  in the file.
+
+### Changed
+
+- **The project page on drupal.org is shorter:** four measured reasons, a
+  three-command start, the safety that is on from the start, and the
+  Drupal 12 steps.
+
+No change to the module's code.
+
 ## [1.0.0-beta45] - 2026-12-07
 
 ### Added
