@@ -423,8 +423,9 @@ class ContentTypeService {
   /**
    * Deletes up to FORCE_BATCH nodes of a type, each one the user may delete.
    *
-   * Each node counts against the write limits. One the user may not delete
-   * stops the call before any is deleted.
+   * Each node counts against the write limits, and a call takes no more
+   * than they allow now: the rest is for the next call. One the user may
+   * not delete stops the call before any is deleted.
    *
    * @return array
    *   ['deleted' => int], or a refusal.
@@ -432,7 +433,10 @@ class ContentTypeService {
   private function deleteContentOf(string $type): array {
     $storage = $this->entityTypeManager->getStorage('node');
     // All of the type, as the count above: the type is going away.
-    $ids = $storage->getQuery()->accessCheck(FALSE)->condition('type', $type)->sort('nid')->range(0, self::FORCE_BATCH)->execute();
+    // As many as the write limits allow now, up to a part: the rest is
+    // for the next call (with none allowed, canWrite() below says when).
+    $take = min(self::FORCE_BATCH, max(1, $this->accessManager->writeAllowance('delete')));
+    $ids = $storage->getQuery()->accessCheck(FALSE)->condition('type', $type)->sort('nid')->range(0, $take)->execute();
     $nodes = $storage->loadMultiple($ids);
     foreach ($nodes as $node) {
       if (($denied = EntityAccess::denied($node, 'delete')) !== NULL) {

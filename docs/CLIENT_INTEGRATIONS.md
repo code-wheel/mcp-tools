@@ -169,6 +169,37 @@ Three things to know before you judge a model:
 }
 ```
 
+## Claude.ai and other web apps (OAuth)
+
+A hosted app such as Claude.ai connects over HTTP with a login instead of
+a key: the user logs in to Drupal and says yes, and the app gets a token
+that Drupal's permissions limit. Experimental (`mcp_tools_oauth`, Drupal
+11, Simple OAuth 6). Tried with Claude.ai as a custom connector on
+2026-12-08: it read the site, made a draft, was refused what its user may
+not do, and refreshed its token by itself.
+
+On the site:
+
+1. `composer require drupal/simple_oauth:^6`, enable `mcp_tools_remote`
+   and `mcp_tools_oauth`, and set Simple OAuth's keys (its README).
+2. Make a scope for apps (Simple OAuth's scopes page): grant types
+   authorization code and refresh token, granting a role whose permissions
+   are what an app may do, for example `mcp_tools use content`.
+3. At `/admin/config/services/mcp-tools/oauth`: name that scope as one
+   that writes, and turn on client ID metadata documents with the host
+   `claude.ai` and that scope.
+4. Give the roles of the people who may connect an app Simple OAuth's
+   "grant simple_oauth codes" (the consent page needs it).
+5. At `/admin/config/services/mcp-tools/remote`: add the site's host name
+   under Allowed origins.
+
+In Claude.ai: Settings, Connectors, Add custom connector, with the URL
+`https://your-site.example/_mcp_tools`; then Connect, log in to Drupal and
+allow. No client ID or secret: Claude.ai names itself by its document.
+Behind Cloudflare, let Claude's agent through for `/_mcp_tools`: see
+"Hosted connectors" in [TROUBLESHOOTING.md](TROUBLESHOOTING.md). The
+details: [the OAuth README](../modules/mcp_tools_oauth/README.md).
+
 ## MCP Server 2.x (alternative transport)
 
 To serve this tool library through
@@ -182,9 +213,13 @@ drush en mcp_server mcp_server_tool_bridge
 
 1. Grant the `access mcp server` permission to the role your MCP client
    authenticates as.
-2. Expose tools at `/admin/config/services/mcp-server/tools`: one
-   config entity per MCP Tools tool you want available (the form
-   autocompletes Tool API tool names). Nothing is exposed by default.
+2. Expose the tools. In one step, with `mcp_tools_policy` enabled
+   (which also holds them to MCP Tools' rules there):
+   `drush mcp-tools:bridge` maps every enabled MCP Tools tool
+   (`--read-only` only the tools that read, `--remove` takes them away).
+   By hand: one config entity per tool at
+   `/admin/config/services/mcp-server/tools` (the form autocompletes Tool
+   API tool names). Nothing is exposed by default.
 3. Point your MCP client at mcp_server's `/mcp` endpoint.
 
 MCP Tools' own protections still apply to MCP Tools' own tools: scopes

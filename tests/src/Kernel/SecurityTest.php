@@ -151,8 +151,10 @@ class SecurityTest extends KernelTestBase {
     // Default should not be read-only (for dev convenience).
     $this->assertFalse($config->get('access.read_only_mode'));
 
-    // Rate limiting disabled by default (dev environment).
-    $this->assertFalse($config->get('rate_limiting.enabled'));
+    // Write limits on by default, with room for a site build (since
+    // 1.0.0-beta48; they were off before).
+    $this->assertTrue($config->get('rate_limiting.enabled'));
+    $this->assertSame(120, $config->get('rate_limiting.max_writes_per_minute'));
 
     // But audit logging should be enabled by default.
     $this->assertTrue($config->get('access.audit_logging'));

@@ -184,7 +184,17 @@ with Tool Belt; MCP Server with Droost, writes armed.
 | MCP Server + Droost (armed) | 0 of 10 | 3.7 | 28.5 | 9.5 | 413,762 | 29 |
 | MCP Server + Tool Belt | 0 of 10 | 1.5 | 4.5 | 1.5 | 42,432 | 13.5 |
 
-Each part, in how many of the 10 runs:
+**Since 1.0.0-beta48** (measured 2026-12-08, the same brief, model, seeds
+and settings, MCP Tools only): 10 of 10 built all 8 parts (mean 8, median
+29.5 calls, 3 failed, 180,543 prompt tokens, 16.5 seconds). The three runs
+that missed a part above had tripped on MCP Tools' own answers: a
+permission of a type not made yet was answered with unrelated names, a
+refused "administer nodes" said nothing of what to grant instead, and a
+term given as `{"tid": 1}` was dropped while the call said success. Those
+answers were fixed; in 3 of the new runs the model met one of them and
+went on. The other stacks were not run again.
+
+Each part, in how many of the 10 runs (2026-12-07):
 
 | Part | MCP Tools | Droost | Tool Belt |
 |---|---:|---:|---:|

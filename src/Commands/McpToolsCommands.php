@@ -18,6 +18,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ClientConfigGenerator;
 use Drupal\mcp_tools\Service\OtherModules;
 use Drupal\mcp_tools\Service\RateLimiter;
+use Drupal\mcp_tools\Tool\ToolChecker;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Drush\Attributes as CLI;
@@ -531,6 +532,42 @@ class McpToolsCommands extends DrushCommands {
   }
 
   /**
+   * What a model needs that a module's Tool API tools lack.
+   *
+   * For any module with Tool API tools, ours or another's: it reads their
+   * definitions and runs nothing. Exit code 1 when there are findings (a
+   * "maybe" alone does not count).
+   */
+  #[CLI\Command(name: 'mcp-tools:check-tools', aliases: ['mcp-check-tools'])]
+  #[CLI\Argument(name: 'prefix', description: 'The tools of the modules whose name starts with this, for example tool_belt or canvas_tools')]
+  #[CLI\Option(name: 'json', description: 'Print the findings as JSON')]
+  #[CLI\Usage(name: 'drush mcp-tools:check-tools tool_belt', description: "Check Tool Belt's tools")]
+  #[CLI\Usage(name: 'drush mcp-tools:check-tools mcp_tools', description: "Check MCP Tools' own tools")]
+  public function checkTools(string $prefix, array $options = ['json' => FALSE]): int {
+    $result = (new ToolChecker($this->toolManager))->check($prefix);
+    $counted = array_values(array_filter($result['findings'], static fn(array $f): bool => !str_starts_with($f['what'], 'maybe')));
+    if (!empty($options['json'])) {
+      $this->output()->writeln((string) json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+      // No tools for the prefix is not a pass (a typo, a module not on).
+      return $counted === [] && $result['tools'] > 0 ? 0 : 1;
+    }
+    if ($result['tools'] === 0) {
+      $this->io()->warning("No Tool API tools of a module whose name starts with '$prefix' are on this site (is the module enabled?).");
+      return 1;
+    }
+    $this->io()->text(sprintf('%s: %d tools, %d with findings.', $prefix, $result['tools'], $result['tools_with_findings']));
+    foreach ($result['findings'] as $finding) {
+      $this->io()->text(sprintf('  - %s [%s] %s: %s', $finding['tool'], $finding['rule'], $finding['where'], $finding['what']));
+    }
+    if ($counted === []) {
+      $this->io()->success($result['findings'] === [] ? 'Nothing found.' : 'Only "maybe" findings: read them, nothing failed.');
+      return 0;
+    }
+    $this->io()->text('What each rule means: deletes-undeclared (a delete that does not declare destructive, so no client asks first), names-missing-tool (a description names a tool that is not there), shapeless-list (a list or map whose items neither schema nor text shows), bare-input (an input with no description), unlisted-choice (maybe: a choice with its values not named).');
+    return 1;
+  }
+
+  /**
    * Apply development profile: enable core submodules and set development mode.
    */
   #[CLI\Command(name: 'mcp:dev-profile', aliases: ['mcp-dev'])]
@@ -773,7 +810,7 @@ class McpToolsCommands extends DrushCommands {
   #[CLI\Usage(name: 'drush mcp-tools:setup --http', description: 'Also the HTTP endpoint, for a remote site')]
   #[CLI\Option(name: 'bundle', description: 'site-building (default), operations, or all')]
   #[CLI\Option(name: 'other-modules', description: 'Comma-separated modules whose Tool API tools the server also offers')]
-  #[CLI\Option(name: 'no-limits', description: 'Do not turn write limits on (local work); limits already on stay on')]
+  #[CLI\Option(name: 'no-limits', description: 'Write limits off (local work): turns off the limits MCP Tools ships with; limits the site set itself stay')]
   #[CLI\Option(name: 'http', description: 'Also enable the HTTP endpoint (mcp_tools_remote)')]
   #[CLI\Option(name: 'print', description: 'Print the client config alone on stdout; write no file')]
   #[CLI\Option(name: 'path', description: 'The folder for .mcp.json, from where you run drush (default: the project root)')]
@@ -880,11 +917,22 @@ class McpToolsCommands extends DrushCommands {
     $settings->set('access.confirm_destructive_tools', TRUE)
       ->set('access.audit_logging', TRUE);
     $limitsWereOn = (bool) $settings->get('rate_limiting.enabled');
-    if (!$limitsWereOn && empty($options['no-limits'])) {
+    // The limits a new site ships with are setup's own: on such a site
+    // they count as setup's, which --no-limits may turn off. Limits the
+    // site set itself are never loosened.
+    $shipped = $limitsWereOn;
+    foreach (self::SETUP_LIMITS as $key => $value) {
+      $shipped = $shipped && (int) $settings->get("rate_limiting.$key") === $value;
+    }
+    $noLimits = !empty($options['no-limits']);
+    if (!$limitsWereOn && !$noLimits) {
       $settings->set('rate_limiting.enabled', TRUE);
       foreach (self::SETUP_LIMITS as $key => $value) {
         $settings->set("rate_limiting.$key", $value);
       }
+    }
+    elseif ($shipped && $noLimits) {
+      $settings->set('rate_limiting.enabled', FALSE);
     }
     if ($others !== []) {
       $settings->set('access.other_modules', array_values(array_unique(array_merge((array) ($settings->get('access.other_modules') ?? []), $others))));
@@ -960,8 +1008,9 @@ class McpToolsCommands extends DrushCommands {
     $perMinute = (int) $settings->get('rate_limiting.max_writes_per_minute');
     $perHour = (int) $settings->get('rate_limiting.max_writes_per_hour');
     $io->text(match (TRUE) {
-      $limitsWereOn => sprintf('Write limits were on already and stay as they are: %d a minute, %d an hour.', $perMinute, $perHour),
-      !empty($options['no-limits']) => 'Write limits stay off (--no-limits).',
+      $noLimits && ($shipped || !$limitsWereOn) => 'Write limits off (--no-limits).',
+      $noLimits => sprintf('This site set its own write limits, and they stay: %d a minute, %d an hour (--no-limits turns off only the limits MCP Tools ships with).', $perMinute, $perHour),
+      $limitsWereOn && !$shipped => sprintf('This site set its own write limits, and they stay as they are: %d a minute, %d an hour.', $perMinute, $perHour),
       default => sprintf('Write limits on: %d a minute, %d an hour (settings page, or --no-limits for local work).', $perMinute, $perHour),
     });
     if ($others !== []) {

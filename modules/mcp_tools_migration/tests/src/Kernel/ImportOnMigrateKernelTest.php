@@ -7,6 +7,7 @@ namespace Drupal\Tests\mcp_tools_migration\Kernel;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\mcp_tools_migration\Service\MigrateImport;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\taxonomy\Entity\Term;
@@ -291,6 +292,8 @@ final class ImportOnMigrateKernelTest extends KernelTestBase {
    * A big import is done in parts, and says what is left.
    */
   public function testABigImportEndsInParts(): void {
+    // Limits with room for every part: the part is RUN_SIZE here.
+    $this->config('mcp_tools.settings')->set('rate_limiting.max_writes_per_minute', 10000)->set('rate_limiting.max_writes_per_hour', 10000)->save();
     $rows = array_map(fn($i) => ['id' => (string) $i, 'title' => "Row $i"], range(1, 250));
     $calls = 0;
     do {
@@ -301,6 +304,76 @@ final class ImportOnMigrateKernelTest extends KernelTestBase {
     $this->assertSame(3, $calls, 'A run of 250 rows did not end in three parts of 100.');
     $this->assertSame(0, $result['data']['remaining']);
     $this->assertCount(250, $this->titles());
+  }
+
+  /**
+   * Under the write limits a new site has, a part is what they allow.
+   *
+   * With limits on by default (1.0.0-beta48), the second part of 100 rows
+   * was refused whole when 20 writes of the minute were left. Now it runs
+   * those 20 and says how many are left; with none left it is refused with
+   * the wait, and writes nothing.
+   */
+  public function testUnderTheWriteLimitsAnImportRunsWhatTheyAllow(): void {
+    $perMinute = (int) $this->config('mcp_tools.settings')->get('rate_limiting.max_writes_per_minute');
+    $this->assertTrue((bool) $this->config('mcp_tools.settings')->get('rate_limiting.enabled'));
+    $this->assertGreaterThan(MigrateImport::RUN_SIZE, $perMinute);
+    $this->assertLessThan(2 * MigrateImport::RUN_SIZE, $perMinute);
+    $rows = array_map(fn($i) => ['id' => (string) $i, 'title' => "Row $i"], range(1, 250));
+
+    $first = $this->import()->importFromJson('article', $rows, 'id');
+    $this->assertTrue($first['success'], json_encode($first));
+    $this->assertCount(MigrateImport::RUN_SIZE, $this->titles());
+
+    $second = $this->import()->importFromJson('article', $rows, 'id');
+    $this->assertTrue($second['success'], 'The part the limits allow was refused whole: ' . json_encode($second));
+    $this->assertCount($perMinute, $this->titles());
+    $this->assertSame(250 - $perMinute, $second['data']['remaining'] ?? NULL, json_encode($second['data'] ?? []));
+    $this->assertStringContainsString('call again', (string) ($second['message'] ?? json_encode($second)));
+
+    $third = $this->import()->importFromJson('article', $rows, 'id');
+    $this->assertFalse($third['success'], 'A call with no write left in the minute wrote.');
+    $this->assertStringContainsString('Rate limit', (string) ($third['error'] ?? ''));
+    $this->assertCount($perMinute, $this->titles(), 'A refused call wrote rows.');
+  }
+
+  /**
+   * A reference item with no id fails its row, not the whole import.
+   *
+   * Review of beta48: FieldValue refuses such an item since 14a55af4; the
+   * exception ended the import (nothing written, the row not named).
+   */
+  public function testAReferenceItemWithNoIdFailsItsRowOnly(): void {
+    $rows = [
+      ['id' => '1', 'title' => 'Good'],
+      ['id' => '2', 'title' => 'Bad tag', 'field_tags' => [['name' => 'Italian']]],
+      ['id' => '3', 'title' => 'Also good'],
+    ];
+    $result = $this->import()->importFromJson('article', $rows, 'id');
+    $this->assertTrue($result['success'], json_encode($result));
+    $this->assertSame(['Good', 'Also good'], $this->titles());
+    $failed = json_encode($result['data']['failed'] ?? []);
+    $this->assertStringContainsString('Row 2', $failed);
+    $this->assertStringContainsString('field_tags', $failed);
+  }
+
+  /**
+   * A part that ends on the last row is done.
+   *
+   * Review of beta48: under 120 writes a minute, 120 rows went 100, then the
+   * last 20 with "not done, 0 rows are left: call again".
+   */
+  public function testAPartThatEndsOnTheLastRowIsDone(): void {
+    $perMinute = (int) $this->config('mcp_tools.settings')->get('rate_limiting.max_writes_per_minute');
+    $rows = array_map(fn($i) => ['id' => (string) $i, 'title' => "Row $i"], range(1, $perMinute));
+    $first = $this->import()->importFromJson('article', $rows, 'id');
+    $this->assertFalse((bool) ($first['data']['done'] ?? TRUE));
+    $second = $this->import()->importFromJson('article', $rows, 'id');
+    $this->assertTrue($second['success'], json_encode($second));
+    $this->assertCount($perMinute, $this->titles());
+    $this->assertTrue((bool) ($second['data']['done'] ?? FALSE), 'The last part said it was not done: ' . ($second['message'] ?? ''));
+    $this->assertSame(0, $second['data']['remaining'] ?? NULL);
+    $this->assertStringNotContainsString('call again', (string) ($second['message'] ?? ''));
   }
 
   /**

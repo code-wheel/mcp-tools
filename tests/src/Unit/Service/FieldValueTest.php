@@ -54,6 +54,7 @@ final class FieldValueTest extends UnitTestCase {
       'a reference by number' => ['entity_reference', 5, ['target_id' => 5]],
       'a reference by number as text' => ['entity_reference', '5', ['target_id' => 5]],
       'a reference given whole' => ['entity_reference', ['target_id' => 5], ['target_id' => 5]],
+      'references by number in a list' => ['entity_reference', [1, '2'], [1, '2']],
       'a date' => ['datetime', '2024-01-15', ['value' => '2024-01-15']],
       'no as text' => ['boolean', 'false', FALSE],
       'no as a word' => ['boolean', 'no', FALSE],
@@ -82,6 +83,63 @@ final class FieldValueTest extends UnitTestCase {
       'a number with a fraction' => ['integer', '1.9'],
       'a decimal that is a word' => ['decimal', 'lots'],
     ];
+  }
+
+  /**
+   * A reference to the field's own target type, by the usual id key.
+   *
+   * @dataProvider references
+   */
+  #[\PHPUnit\Framework\Attributes\DataProvider('references')]
+  public function testAReferenceByItsUsualIdKeyIsStored(string $type, string $target, mixed $given, mixed $stored): void {
+    $definition = $this->createStub(FieldDefinitionInterface::class);
+    $definition->method('getType')->willReturn($type);
+    $definition->method('getName')->willReturn('field_ref');
+    $definition->method('getSetting')->willReturn($target);
+    $this->assertSame($stored, FieldValue::normalize($this->createStub(EntityTypeManagerInterface::class), $definition, $given));
+  }
+
+  /**
+   * Field type, target type, given, stored.
+   */
+  public static function references(): array {
+    return [
+      // Benchmark 2026-12-07: [{"tid": "1"}] on a term field was dropped,
+      // and the content was "created and published" with no tag.
+      'a term by tid' => ['entity_reference', 'taxonomy_term', [['tid' => '1']], [['target_id' => 1]]],
+      'any target by id, one item' => ['entity_reference', 'user', ['id' => 7], ['target_id' => 7]],
+      'a node by nid' => ['entity_reference', 'node', [['nid' => 3], ['target_id' => 4]], [['target_id' => 3], ['target_id' => 4]]],
+      'an image by fid, with its alt' => ['image', 'file', [['fid' => 9, 'alt' => 'A cat']], [['target_id' => 9, 'alt' => 'A cat']]],
+      'items keyed by number, not from 0' => ['entity_reference', 'node', ['1' => ['target_id' => 5], '2' => ['nid' => 6]], ['1' => ['target_id' => 5], '2' => ['target_id' => 6]]],
+    ];
+  }
+
+  /**
+   * An id key of another entity type is refused, not taken as the target.
+   *
+   * Review of beta48: {"nid": 12} on a user reference stored user 12.
+   */
+  public function testAnIdKeyOfAnotherTypeIsRefused(): void {
+    $definition = $this->createStub(FieldDefinitionInterface::class);
+    $definition->method('getType')->willReturn('entity_reference');
+    $definition->method('getName')->willReturn('field_owner');
+    $definition->method('getSetting')->willReturn('user');
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('field_owner takes each item as {"target_id": <the id of the user>}; an item had nid.');
+    FieldValue::normalize($this->createStub(EntityTypeManagerInterface::class), $definition, [['nid' => 12]]);
+  }
+
+  /**
+   * A reference item with no id at all is refused, not dropped.
+   */
+  public function testAReferenceItemWithNoIdIsRefused(): void {
+    $definition = $this->createStub(FieldDefinitionInterface::class);
+    $definition->method('getType')->willReturn('entity_reference');
+    $definition->method('getName')->willReturn('field_cuisine');
+    $definition->method('getSetting')->willReturn('taxonomy_term');
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('field_cuisine takes each item as {"target_id": <the id of the taxonomy_term>}');
+    FieldValue::normalize($this->createStub(EntityTypeManagerInterface::class), $definition, [['name' => 'Italian']]);
   }
 
   /**

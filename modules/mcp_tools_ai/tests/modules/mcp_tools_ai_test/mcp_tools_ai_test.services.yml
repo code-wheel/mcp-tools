@@ -1,0 +1,5 @@
+services:
+  mcp_tools_ai_test.name_reader:
+    class: Drupal\mcp_tools_ai_test\EventSubscriber\NameReader
+    tags:
+      - { name: event_subscriber }

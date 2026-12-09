@@ -82,8 +82,10 @@ rate_limits:
 
 # Rate limiting for write operations (production hardening).
 rate_limiting:
-  # Enable/disable rate limiting for write operations.
-  enabled: false
+  # Enable/disable rate limiting for write operations. On for a new site,
+  # with room for a site build and an import (the numbers below are
+  # drush mcp-tools:setup's). A site that updates keeps its own setting.
+  enabled: true
   # Whether to include the (client-provided) X-MCP-Client-Id header in the
   # rate-limit bucket identifier.
   #
@@ -91,13 +93,13 @@ rate_limiting:
   # malicious client can spoof this header to bypass per-client rate limits.
   trust_client_id_header: false
   # Maximum write operations per minute per client.
-  max_writes_per_minute: 30
+  max_writes_per_minute: 120
   # Maximum write operations per hour per client.
-  max_writes_per_hour: 500
+  max_writes_per_hour: 2000
   # Maximum delete operations per hour per client.
-  max_deletes_per_hour: 50
+  max_deletes_per_hour: 100
   # Maximum structure changes (content types, fields, roles) per hour.
-  max_structure_changes_per_hour: 100
+  max_structure_changes_per_hour: 300
 
 # SSRF protection - allowed hosts for URL fetching.
 allowed_hosts:

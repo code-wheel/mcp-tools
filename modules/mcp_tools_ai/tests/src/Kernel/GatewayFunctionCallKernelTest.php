@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_ai\Kernel;
 
+use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionOutput;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 
@@ -97,6 +98,38 @@ final class GatewayFunctionCallKernelTest extends KernelTestBase {
       $property = new \ReflectionProperty($manager->createInstance($id), 'data_type_converter_manager');
       $this->assertNotNull($property->getValue($manager->createInstance($id)), $id);
     }
+  }
+
+  /**
+   * Arguments the run function cannot read are answered, not thrown.
+   *
+   * Drupal AI reads a model's arguments into the function call before it
+   * runs it, as YAML for an object, and throws for one it cannot read; the
+   * agent's whole run ended ("Malformed inline YAML string", gpt-oss:20b,
+   * 2 of 72 tasks with the three, 2026-12-08). The function call of one
+   * tool answered this already.
+   */
+  public function testArgumentsThatCannotBeReadAreAnsweredNotThrown(): void {
+    $this->installConfig(['system']);
+    $this->setUpCurrentUser([], [], TRUE);
+    $manager = $this->container->get('plugin.manager.ai.function_calls');
+    $input = $manager->createInstance('mcp_tools_gateway:mcp_tools_execute_tool')->normalize();
+
+    foreach (['a string left open' => '{"name":"system.site}', 'a brace too many' => '{"name":"system.site"}}'] as $case => $arguments) {
+      // The way an agent gets there: from the model's call to the plugin.
+      $fc = $manager->convertToolResponseToObject(new ToolsFunctionOutput($input, 'call_1', ['tool_name' => 'mcp_tools_get_config', 'arguments' => $arguments]));
+      $fc->execute();
+      $result = json_decode($fc->getReadableOutput(), TRUE);
+      $this->assertIsArray($result, $case . ': ' . $fc->getReadableOutput());
+      $this->assertFalse($result['success'], $case);
+      $this->assertStringContainsString('"arguments"', $result['message'], $case);
+      $this->assertStringContainsString('Nothing was run', $result['message'], $case);
+    }
+
+    // Arguments that can be read go to the tool.
+    $fc = $manager->convertToolResponseToObject(new ToolsFunctionOutput($input, 'call_2', ['tool_name' => 'mcp_tools_get_config', 'arguments' => ['name' => 'system.site']]));
+    $fc->execute();
+    $this->assertSame('system.site', json_decode($fc->getReadableOutput(), TRUE)['data']['name'] ?? NULL, $fc->getReadableOutput());
   }
 
   /**

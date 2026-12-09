@@ -37,7 +37,7 @@ final class FieldValue {
     }
     return match ($definition->getType()) {
       'text', 'text_long', 'text_with_summary' => TextFormat::fieldValue($entityTypeManager, $value),
-      'entity_reference', 'image', 'file' => is_array($value) ? $value : ['target_id' => self::whole($value)],
+      'entity_reference', 'image', 'file' => is_array($value) ? self::references($definition, $value) : ['target_id' => self::whole($value)],
       'link' => is_array($value) ? $value : ['uri' => self::linkUri((string) $value)],
       'datetime' => is_array($value) ? $value : ['value' => $value],
       'boolean' => is_string($value) || is_int($value) ? (filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $value) : $value,
@@ -96,6 +96,43 @@ final class FieldValue {
       return $value;
     }
     return 'internal:/' . ltrim($value, '/');
+  }
+
+  /**
+   * Reference items, with an id given by its usual name as target_id.
+   *
+   * {"tid": 1} on a term field means target_id 1; Drupal took the item as
+   * empty and dropped it, and the call said success (benchmark,
+   * 2026-12-07). Each key only for its own target type (nid on a user
+   * reference is not a user's id); "id" for any. An item with keys and no
+   * id it can take is refused.
+   *
+   * @throws \InvalidArgumentException
+   *   When an item names no entity.
+   */
+  private static function references(FieldDefinitionInterface $definition, array $value): array {
+    // Items keyed by number are items (Drupal takes deltas); a map of named
+    // keys is one item.
+    $single = $value !== [] && array_filter(array_keys($value), 'is_int') !== array_keys($value);
+    $items = $single ? [$value] : $value;
+    // The usual id key of the field's own target type, and "id" for any.
+    $target = (string) ($definition->getSetting('target_type') ?? '');
+    $usual = ['tid' => 'taxonomy_term', 'nid' => 'node', 'uid' => 'user', 'mid' => 'media', 'fid' => 'file'];
+    $own = array_search($target, $usual, TRUE);
+    $keys = array_flip(array_filter(['id', $own === FALSE ? NULL : $own]));
+    foreach ($items as $delta => $item) {
+      if (!is_array($item) || array_intersect_key($item, array_flip(['target_id', 'target_uuid', 'entity'])) !== []) {
+        continue;
+      }
+      $ids = array_intersect_key($item, $keys);
+      if (count($ids) === 1) {
+        $key = (string) array_key_first($ids);
+        $items[$delta] = ['target_id' => self::whole($item[$key])] + array_diff_key($item, [$key => TRUE]);
+        continue;
+      }
+      throw new \InvalidArgumentException(sprintf('%s takes each item as {"target_id": <the id of the %s>}; an item had %s.', $definition->getName(), (string) ($definition->getSetting('target_type') ?? 'entity'), $item === [] ? 'nothing' : implode(', ', array_map('strval', array_keys($item)))));
+    }
+    return $single ? $items[0] : $items;
   }
 
   /**

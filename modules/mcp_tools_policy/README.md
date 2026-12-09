@@ -52,6 +52,22 @@ Mind the default scopes. They are `read` on a fresh site, so with this
 module on, write tools of other modules are refused on MCP Server until
 you add `write`.
 
+## In one step
+
+```bash
+drush en mcp_tools_policy
+drush mcp-tools:bridge              # every enabled MCP Tools tool
+drush mcp-tools:bridge --read-only  # only the tools that read
+drush mcp-tools:bridge --remove     # take MCP Tools' mappings away
+```
+
+Tool Bridge serves a Tool API tool once it has a config of its own (a
+form per tool). The command makes one for each tool of an enabled MCP
+Tools module, named as the tool (clients see `tool_api__<tool id>`), and
+leaves the mappings of other modules alone. A run again maps only what is
+new. Many tools cost a client many tokens on every connection (about 300
+a tool): map the submodules you use, or use `--read-only`.
+
 ## How
 
 It is a PSR-15 middleware tagged `mcp_server.transport_middleware`,

@@ -1,0 +1,8 @@
+name: 'MCP Tools - AI Function Calls test'
+type: module
+description: 'A provider that plays an OpenAI-style model, for the tests of MCP Tools - AI Function Calls.'
+package: Testing
+hidden: true
+core_version_requirement: ^11 || ^12
+dependencies:
+  - ai:ai

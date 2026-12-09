@@ -4,6 +4,74 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta48] - 2026-12-09
+
+### Added
+
+- **`drush mcp-tools:check-tools <module>`**: what a model needs that a
+  module's Tool API tools lack (a delete not declared destructive, a
+  description naming a tool that is not there, a list whose items are not
+  shown, an input with no description, a choice with no values named). It
+  reads the definitions and runs nothing. MCP Tools' own 245 tools have no
+  finding. For tool authors: docs/TOOL_AUTHORS.md.
+- **`drush mcp-tools:bridge`** (in `mcp_tools_policy`): for a site on MCP
+  Server, maps every enabled MCP Tools tool into its Tool Bridge in one
+  step, where each needed a form (`--read-only`, `--remove`; mappings of
+  other modules are left alone). mcp_tools_policy holds them to MCP
+  Tools' rules there.
+- **docs/STABILITY.md and docs/tool-contract.json**: what holds from one
+  release to the next (tool names, inputs, outputs), checked on every
+  release.
+
+### Changed
+
+- **Write limits are on for a new site** (120 writes a minute, 2,000 an
+  hour, 100 deletes and 300 structure changes an hour: the numbers
+  `drush mcp-tools:setup` gives). Safe by default without setup. A site
+  that updates keeps its own setting. `drush mcp-tools:setup --no-limits`
+  turns off the limits MCP Tools ships with; limits a site set itself
+  stay. The development preset (`drush mcp:dev-profile`) turns them off.
+- **A tool that works in parts does what the limits allow, and says to
+  call again.** An import runs up to 100 rows, or fewer when the limits
+  allow fewer now; a content type deleted with its content takes as many
+  items as they allow. Before, the whole call was refused with "split it
+  into calls", which a caller cannot do for a type.
+
+### Fixed
+
+- **What a small model tripped on in the zero-to-one benchmark** (3 of 10
+  runs missed a part): a permission of a content type or vocabulary that
+  is not there yet ("create recipe content" before the type) now says to
+  create the type first, and names the types there are, where it offered
+  unrelated names; a refused "administer nodes" names the type's own
+  permissions to grant instead; and a reference given as `{"tid": 1}`
+  (or nid, uid, mid, fid, id) is stored as that target, where it was
+  dropped while the call said success. A reference item with no id at
+  all is refused.
+- **A refused key or login token gets `error="invalid_token"` in its 401**
+  (RFC 6750). A client takes that as the signal to refresh its token or
+  log in again. Found with Claude.ai: after its tokens were revoked it
+  sent the old one, got a 401 without the error and waited for a person
+  to press Connect. A request that sent no key or token gets no error
+  code, as before.
+- **The 401 also names the scopes to ask for** (`scope="…"`, the names the
+  site mapped, as the protected resource document lists them). MCP's
+  authorization spec asks a server for it, and a client asks for those
+  scopes before it falls back to the document.
+- **A Drupal AI agent's run no longer ends when its model calls a function
+  the agent does not have** (`mcp_tools_ai`). Drupal AI 1.5 and 1.6 end
+  the run there; local models do it now and then, most often by calling a
+  tool by the name the gateway's find gave. An agent with
+  `mcp_tools_execute_tool` now runs that tool through it, under its rules;
+  any other is told nothing ran, and goes on. A call of a function the
+  agent was not given is never run, where a streamed one of an action or
+  of another agent's tool ran before. No patch for Drupal AI is needed:
+  remove the one the README gave before, which drops the call.
+- **The gateway's run function answers arguments it cannot read**
+  (`mcp_tools_ai`), as the function call of one tool did: JSON with a
+  string left open or a brace too many ended the agent's run in Drupal AI
+  ("Malformed inline YAML string"); now the model is told and nothing runs.
+
 ## [1.0.0-beta47] - 2026-12-08
 
 ### Added

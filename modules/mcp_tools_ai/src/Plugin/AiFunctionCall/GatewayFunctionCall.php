@@ -41,13 +41,16 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 )]
 final class GatewayFunctionCall extends FunctionCallBase implements ExecutableFunctionCallInterface {
 
+  use UnreadableArgumentsTrait;
+
   /**
    * How to run a tool, after what find and describe say.
    *
-   * An agent has only these three functions, and Drupal AI ends the agent's
-   * whole run when a model calls a name it does not have (gpt-oss:20b, 30
-   * of 72 tasks in job 34, 2026-11-27). The MCP gateway takes a tool's own
-   * name; here it must go through the run function.
+   * An agent has only these three functions. The MCP gateway takes a
+   * tool's own name; here it must go through the run function. A model
+   * that calls the tool's name anyway (gpt-oss:20b, 30 of 72 tasks in job
+   * 34, 2026-11-27) is sent through it by MissingFunctionCallSubscriber,
+   * where Drupal AI ended the agent's whole run; the hint saves the turn.
    */
   private const RUN_HINT = "\nThis agent runs a tool only through mcp_tools_execute_tool, with tool_name and arguments: call no other name.";
 
@@ -101,6 +104,11 @@ final class GatewayFunctionCall extends FunctionCallBase implements ExecutableFu
    *   Unused. Drupal 12 adds it to ExecutableInterface::execute().
    */
   public function execute(?object $object = NULL): void {
+    $unreadable = $this->unreadableMessage();
+    if ($unreadable !== NULL) {
+      $this->output = self::payload(FALSE, $unreadable);
+      return;
+    }
     $gateway = new ToolApiGateway($this->toolManager, new ToolApiSchemaConverter(), new NullLogger(), TRUE, 'mcp_tools', NULL, NULL, $this->accessManager);
     try {
       $this->output = match ($this->getPluginDefinition()['gateway_tool'] ?? '') {

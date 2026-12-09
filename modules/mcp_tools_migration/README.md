@@ -156,5 +156,6 @@ columns is reported under `failed`.
 ## Security
 
 Imports need write access through the MCP Tools access manager, and each
-row counts against the write limits. An undo counts each entity it
+row counts against the write limits. A call runs up to 100 rows, or fewer
+when the write limits allow fewer now, and says how many are left. An undo counts each entity it
 deletes. Every import is logged by the audit logger.

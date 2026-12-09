@@ -45,11 +45,38 @@ class RateLimiterKernelTest extends KernelTestBase {
   }
 
   /**
-   * Tests rate limiting is disabled by default.
+   * Tests rate limiting is on for a new site (since 1.0.0-beta48).
+   *
+   * It was off by default until the strategy's B1 (2026-12-08): safe by
+   * default, with setup's room for a site build.
    */
-  public function testRateLimitingDisabledByDefault(): void {
+  public function testRateLimitingEnabledByDefault(): void {
     $status = $this->rateLimiter->getStatus();
-    $this->assertFalse($status['enabled']);
+    $this->assertTrue($status['enabled']);
+    $this->assertSame(120, (int) $this->config('mcp_tools.settings')->get('rate_limiting.max_writes_per_minute'));
+  }
+
+  /**
+   * The allowance: what the client may write now, in every window it counts.
+   */
+  public function testAllowance(): void {
+    $this->config('mcp_tools.settings')->set('rate_limiting.enabled', FALSE)->save();
+    $this->assertSame(PHP_INT_MAX, $this->rateLimiter->allowance(), 'Limits off still capped a part.');
+
+    $this->config('mcp_tools.settings')
+      ->set('rate_limiting.enabled', TRUE)
+      ->set('rate_limiting.max_writes_per_minute', 10)
+      ->set('rate_limiting.max_writes_per_hour', 100)
+      ->set('rate_limiting.max_deletes_per_hour', 4)
+      ->save();
+    $this->assertSame(10, $this->rateLimiter->allowance());
+    $this->assertSame(4, $this->rateLimiter->allowance('delete'), 'A delete is capped by the delete limit too.');
+    $this->assertTrue($this->rateLimiter->checkLimit('write', 7)['allowed']);
+    $this->assertSame(3, $this->rateLimiter->allowance());
+    $this->assertSame(3, $this->rateLimiter->allowance('delete'), 'A delete is capped by the writes left in the minute too.');
+    $this->assertTrue($this->rateLimiter->checkLimit('write', 3)['allowed']);
+    $this->assertSame(0, $this->rateLimiter->allowance());
+    $this->assertFalse($this->rateLimiter->checkLimit('write', 1)['allowed']);
   }
 
   /**

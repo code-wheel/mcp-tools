@@ -45,7 +45,11 @@ API keys keep working as before.
 ## For MCP clients
 
 A request without a valid token gets a 401 with
-`WWW-Authenticate: Bearer resource_metadata="…"`. That document,
+`WWW-Authenticate: Bearer resource_metadata="…", scope="…"` (the scope
+names the site mapped; no `scope` while none is). When it sent a token
+we refuse (revoked, expired, unknown), the header also says
+`error="invalid_token"` (RFC 6750), and a client can refresh or log in
+again by itself. That document,
 `/.well-known/oauth-protected-resource` (RFC 9728), names the site as the
 authorization server, and `/.well-known/oauth-authorization-server`
 (RFC 8414) gives Simple OAuth's endpoints: `/oauth/authorize`,

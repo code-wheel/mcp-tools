@@ -57,7 +57,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'settings' => new InputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup('Formatter settings'),
-      description: new TranslatableMarkup("The formatter's own settings, as an object: image_style for an image, link for a reference label, and so on. A key the formatter does not have is answered with those it has."),
+      description: new TranslatableMarkup("The formatter's own settings, as an object, e.g. {\"image_style\": \"thumbnail\"} for an image, {\"link\": true} for a reference label. A key the formatter does not have is answered with those it has."),
       required: FALSE,
     ),
     'label' => new InputDefinition(

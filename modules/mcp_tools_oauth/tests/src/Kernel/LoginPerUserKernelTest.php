@@ -317,6 +317,58 @@ final class LoginPerUserKernelTest extends KernelTestBase {
   }
 
   /**
+   * A token we refuse is called invalid; no token at all is not.
+   *
+   * RFC 6750 §3.1: a refused token gets error="invalid_token", the signal a
+   * client takes to refresh or log in again. Found with Claude.ai
+   * (2026-12-08): after every token was revoked it sent its old one, got a
+   * 401 without the error and waited for a person to press Connect. A
+   * request with no token gets no error code (the same section).
+   */
+  public function testARefusedTokenIsCalledInvalid(): void {
+    $initialize = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '2025-06-18', 'capabilities' => new \stdClass(), 'clientInfo' => ['name' => 'test', 'version' => '1']]];
+    $token = $this->token('mcp:write');
+    $taken = $this->post($token, $initialize);
+    $this->assertSame(200, $taken->getStatusCode(), substr((string) $taken->getContent(), 0, 300));
+
+    $storage = $this->container->get('entity_type.manager')->getStorage('oauth2_token');
+    foreach ($storage->loadMultiple() as $entity) {
+      $entity->revoke();
+      $entity->save();
+    }
+    foreach (['a revoked token' => $token, 'an unknown token' => 'not-a-token'] as $what => $bearer) {
+      $response = $this->post($bearer, $initialize);
+      $this->assertSame(401, $response->getStatusCode(), "$what was taken.");
+      $challenge = (string) $response->headers->get('WWW-Authenticate');
+      $this->assertStringContainsString('error="invalid_token"', $challenge, "The 401 for $what does not call it invalid.");
+      $this->assertStringContainsString('resource_metadata="', $challenge, "The 401 for $what no longer says where to log in.");
+    }
+
+    $none = $this->post('', $initialize);
+    $this->assertSame(401, $none->getStatusCode());
+    $this->assertStringNotContainsString('error=', (string) $none->headers->get('WWW-Authenticate'), 'A request with no token got an error code.');
+    $this->assertStringContainsString('resource_metadata="', (string) $none->headers->get('WWW-Authenticate'));
+  }
+
+  /**
+   * A 401 names the scopes to ask for, as scopes_supported does.
+   *
+   * MCP's authorization spec (2026-07-28): a server SHOULD put `scope` in
+   * the 401's WWW-Authenticate, and a client asks for that before it falls
+   * back to scopes_supported. No scope mapped: none named.
+   */
+  public function testA401NamesTheScopesToAskFor(): void {
+    $initialize = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '2025-06-18', 'capabilities' => new \stdClass(), 'clientInfo' => ['name' => 'test', 'version' => '1']]];
+    $challenge = (string) $this->post('', $initialize)->headers->get('WWW-Authenticate');
+    $this->assertStringContainsString(', scope="mcp:write"', $challenge);
+
+    $this->config('mcp_tools_oauth.settings')->set('scopes', ['write' => [], 'admin' => []])->save();
+    $challenge = (string) $this->post('', $initialize)->headers->get('WWW-Authenticate');
+    $this->assertStringNotContainsString('scope=', $challenge, 'A 401 named a scope while none is mapped.');
+    $this->assertStringContainsString('resource_metadata="', $challenge);
+  }
+
+  /**
    * A token Simple OAuth does not take gets a 401 that says where to log in.
    */
   public function testABadTokenIsToldWhereToLogIn(): void {

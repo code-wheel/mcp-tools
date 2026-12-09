@@ -98,7 +98,7 @@ drush mcp-tools:setup
 line.) `mcp-tools:setup` enables the server (STDIO) and the site-building tool
 submodules, turns the safety on (a yes before anything destructive, the
 audit log), turns write limits on with room when they are off (120 writes
-a minute), and writes `.mcp.json` for Claude Code in the project root,
+a minute; a new site has them on already), and writes `.mcp.json` for Claude Code in the project root,
 keeping the other servers in it. It only tightens: a site set stricter
 (read-only, config-only, limits of its own) stays so, and it says so. A
 `drupal` entry already in `.mcp.json` is kept as it is (its scope, user,
@@ -194,7 +194,8 @@ connection may do. See "Access control" below.
 
 `drush mcp-tools:client-config > .mcp.json` writes the config for your
 client. [docs/CLIENT_INTEGRATIONS.md](docs/CLIENT_INTEGRATIONS.md) has
-ready examples.
+ready examples, and how to connect Claude.ai as a custom connector (over
+OAuth, with `mcp_tools_oauth`).
 
 ### Remote: HTTP (experimental)
 
@@ -272,7 +273,8 @@ Every tool is a plain Tool API plugin, so you do not need our server:
 
 - **[MCP Server](https://www.drupal.org/project/mcp_server) 2.x** with
   its [Tool Bridge](https://www.drupal.org/project/mcp_server_tool_bridge).
-  You pick each exposed tool in the bridge's settings. MCP Tools' own
+  You pick each exposed tool in the bridge's settings, or map them all
+  at once with `drush mcp-tools:bridge` (from `mcp_tools_policy`). MCP Tools' own
   tools keep their scope and permission checks there. For the tools of
   other modules, the optional `mcp_tools_policy` submodule adds the same
   rules on MCP Server's HTTP endpoint. Tested before each release and by
@@ -640,9 +642,15 @@ Every other permission that Drupal marks "restrict access" needs the
 - The audit log has every write, and the calls that were refused (by the
   site's rules, by the user's no, or by a tool's access check), with the
   user and with secrets taken out. It is Drupal's log: enable `dblog` or `syslog` to keep it.
-- Write limits per minute and per hour, when rate limiting is on. A
-  batch or an import counts each item. Two costly read tools are
-  limited too (broken links, content search).
+- Write limits per minute and per hour, on for a new site (120 writes a
+  minute, 2,000 an hour; an updated site keeps its setting). A batch or an
+  import counts each item; an import or a type deleted with its content
+  goes in parts the limits allow and says to call again. They count per
+  client: on MCP Tools' own server by its API key or login (HTTP) or its
+  process (STDIO), on the other
+  ways in (Drupal AI, MCP Server) by the address, so people behind one
+  office address or an unknown proxy share them there. Two costly read
+  tools are limited too (broken links, content search).
 - The remote endpoint is closed at the routing layer: a client that is
   not allowed gets a 404.
 - Arguments a tool does not know are refused, not dropped.
@@ -688,7 +696,10 @@ submodules disabled, and read the audit log.
   [TROUBLESHOOTING](docs/TROUBLESHOOTING.md),
   [ARCHITECTURE](docs/ARCHITECTURE.md),
   [BENCHMARKS](docs/BENCHMARKS.md) (how it compares with the other tool
-  sets, measured)
+  sets, measured), [STABILITY](docs/STABILITY.md) (what holds from one
+  release to the next), [TOOL_AUTHORS](docs/TOOL_AUTHORS.md) (for
+  authors of Tool API tools: what makes models use them well, and the
+  check)
 - **Events:** the server dispatches PSR-14 events from
   `code-wheel/mcp-events` when a tool starts, succeeds or fails. The
   optional `mcp_tools_observability` submodule writes them to the log.
@@ -699,6 +710,7 @@ drush mcp:servers                       # the server profiles
 drush mcp:server-info --server=default --tools --resources --prompts
 drush mcp:server-smoke --server=default # does the server start?
 drush mcp:dev-profile                   # the development preset (see docs/QUICKSTART.md)
+drush mcp-tools:check-tools tool_belt   # what a model needs that a module's tools lack
 ```
 
 - **Tests:** `../vendor/bin/phpunit` from the module folder.

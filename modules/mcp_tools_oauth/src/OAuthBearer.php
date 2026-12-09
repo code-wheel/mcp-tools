@@ -109,7 +109,18 @@ final class OAuthBearer implements BearerAuthInterface {
    */
   public function challenge(Request $request): string {
     $metadata = Url::fromRoute('mcp_tools_oauth.protected_resource', [], ['absolute' => TRUE])->toString();
-    return 'Bearer realm="mcp_tools_remote", resource_metadata="' . $metadata . '"';
+    $challenge = 'Bearer realm="mcp_tools_remote", resource_metadata="' . $metadata . '"';
+    // The scopes to ask for (MCP's authorization spec: a client asks for
+    // these before it falls back to scopes_supported). Only names a quoted
+    // string can carry as they are (RFC 6749 scope-token).
+    $names = array_filter(
+      ScopeNames::supported($this->configFactory, $this->cimdClients),
+      static fn(string $name): bool => preg_match('/^[\x21\x23-\x5B\x5D-\x7E]+$/', $name) === 1,
+    );
+    if ($names !== []) {
+      $challenge .= ', scope="' . implode(' ', $names) . '"';
+    }
+    return $challenge;
   }
 
 }

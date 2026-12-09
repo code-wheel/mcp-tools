@@ -287,7 +287,10 @@ class MigrationService {
     if (($denied = EntityAccess::createDenied($entityType, $bundle)) !== NULL) {
       return $denied;
     }
-    if (!$this->accessManager->canWrite('write', min(MigrateImport::RUN_SIZE, max(1, count($items))))) {
+    // A part is RUN_SIZE rows, or what the write limits allow now: the rest
+    // is for the next call (with none allowed, canWrite() says when).
+    $partSize = min(MigrateImport::RUN_SIZE, max(1, count($items)), max(1, $this->accessManager->writeAllowance('write')));
+    if (!$this->accessManager->canWrite('write', $partSize)) {
       return $this->accessManager->getWriteAccessDenied();
     }
 
@@ -447,7 +450,14 @@ class MigrationService {
           $row[$field] = $refs;
           continue;
         }
-        $row[$field] = $field === 'status' ? (int) (bool) $given : $this->normalizeFieldValue($field, $given, $definitions);
+        try {
+          $row[$field] = $field === 'status' ? (int) (bool) $given : $this->normalizeFieldValue($field, $given, $definitions);
+        }
+        catch (\InvalidArgumentException $e) {
+          // A value with no plain meaning (a reference item with no id):
+          // this row fails, the others go on.
+          $problems[] = $e->getMessage();
+        }
       }
       if ($labelField !== NULL && empty($row[$labelField])) {
         $problems[] = ucfirst($labelField) . ' is required.';
@@ -513,7 +523,7 @@ class MigrationService {
     try {
       $this->migrateImport->save($importId, $entityType, $bundle, $key, $rows, $fields, $defaults, array_values($selfFields));
       $this->migrateImport->rerunGone($importId, array_keys($rows));
-      $run = $this->migrateImport->run($importId, count($rows));
+      $run = $this->migrateImport->run($importId, count($rows), $partSize);
     }
     catch (\Exception $e) {
       $this->auditLogger->logFailure('import_content', 'migration', $importId, ['error' => $e->getMessage()]);
@@ -552,6 +562,9 @@ class MigrationService {
     $message = sprintf('%d created, %d updated, %d there already, %d failed.', $created, $updated, count($existing), count($failed));
     if (!$run['done']) {
       $message .= sprintf(' %d rows are left: call again with the same rows and key to go on.', $run['remaining']);
+      if ($partSize < MigrateImport::RUN_SIZE && $partSize < count($items)) {
+        $message .= sprintf(' The write limits allowed %d rows in this call; the next part may have to wait for them.', $partSize);
+      }
     }
     if ($run['reset']) {
       $message .= ' An earlier run of this import had stopped halfway; it was reset.';

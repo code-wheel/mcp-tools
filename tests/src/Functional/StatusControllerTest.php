@@ -93,8 +93,9 @@ class StatusControllerTest extends BrowserTestBase {
     $this->drupalGet('/admin/config/services/mcp-tools/status');
 
     $this->assertSession()->pageTextContains('Rate Limiting Status');
-    // Default is disabled.
-    $this->assertSession()->pageTextContains('Rate limiting is DISABLED');
+    // On by default since 1.0.0-beta48.
+    $this->assertSession()->pageTextContains('Rate limiting is ENABLED');
+    $this->assertSession()->pageTextNotContains('Rate limiting is DISABLED');
   }
 
   /**
@@ -136,9 +137,10 @@ class StatusControllerTest extends BrowserTestBase {
     $this->drupalGet('/admin/config/services/mcp-tools/status');
 
     $this->assertSession()->pageTextContains('Security Recommendations');
-    // Default config has read-only disabled and rate limiting disabled.
+    // Default config has read-only disabled; rate limiting is on (since
+    // 1.0.0-beta48), so there is no warning about it.
     $this->assertSession()->pageTextContains('Read-only mode is disabled');
-    $this->assertSession()->pageTextContains('Rate limiting is disabled');
+    $this->assertSession()->pageTextNotContains('Rate limiting is disabled');
   }
 
   /**

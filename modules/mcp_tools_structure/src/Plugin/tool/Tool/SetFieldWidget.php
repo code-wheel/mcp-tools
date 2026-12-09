@@ -57,7 +57,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'settings' => new InputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup('Widget settings'),
-      description: new TranslatableMarkup("The widget's own settings, as an object: placeholder or size for a text field, and so on. A key the widget does not have is answered with those it has."),
+      description: new TranslatableMarkup("The widget's own settings, as an object, e.g. {\"placeholder\": \"Your name\", \"size\": 40} for a text field. A key the widget does not have is answered with those it has."),
       required: FALSE,
     ),
     'weight' => new InputDefinition(

@@ -31,6 +31,22 @@ interface RateLimiterInterface {
   public function checkLimit(string $operationType = 'write', int $items = 1): array;
 
   /**
+   * How many items of this type the client may write now.
+   *
+   * For a tool that works in parts (an import, a type's content deleted
+   * with it): it does this many now and says to call again, where a call
+   * of more would be refused whole. PHP_INT_MAX while the limits are off.
+   * It counts nothing: checkLimit() still checks and counts the part.
+   *
+   * @param string $operationType
+   *   The type of operation: 'write', 'delete', 'structure', 'admin'.
+   *
+   * @return int
+   *   The items left in every window the type counts in, 0 or more.
+   */
+  public function allowance(string $operationType = 'write'): int;
+
+  /**
    * Check if an expensive read operation is allowed.
    *
    * These limits are separate from write operation rate limiting and are meant

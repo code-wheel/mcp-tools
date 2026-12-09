@@ -470,7 +470,7 @@ final class ApprovalQueueKernelTest extends KernelTestBase {
     $policy->run($role, ['id' => 'builder', 'no_such_input' => 1], new Invoker('mcp_tools_ai'));
     $this->approveOnTheForm(1);
     $outcome = $policy->run($role, ['id' => 'builder', 'no_such_input' => 1], new Invoker('mcp_tools_ai'));
-    $this->assertFalse($outcome instanceof ToolRefusal || $outcome->hasExecuted(), 'Tool API ran a call with an input the tool does not have.');
+    $this->assertFalse($outcome instanceof ToolRefusal || $outcome->hasExecuted(), 'Tool API ran a call with an input the tool does not have, or it was refused: ' . ($outcome instanceof ToolRefusal ? "$outcome->reason: $outcome->message" : 'it ran'));
     $this->assertSame('approved', $this->row(1)['status'], 'A call Tool API refused before the tool spent its approval.');
 
     // The tool ran and failed: it is spent.
@@ -487,6 +487,8 @@ final class ApprovalQueueKernelTest extends KernelTestBase {
     $state->set('foreign_tool_test.wrote', TRUE);
     $policy->run($delete, [], new Invoker('mcp_tools_ai'));
     $this->approveOnTheForm(3);
+    // Fresh counters: a new site has limits on, so the calls above counted.
+    $this->container->get('mcp_tools.rate_limiter')->resetLimits();
     $this->config('mcp_tools.settings')->set('rate_limiting.enabled', TRUE)->set('rate_limiting.max_writes_per_minute', 1)->save();
     $this->assertNotInstanceOf(ToolRefusal::class, $policy->run($write, [], new Invoker('mcp_tools_ai')));
     $state->set('foreign_tool_test.wrote', TRUE);

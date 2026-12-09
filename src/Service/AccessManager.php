@@ -294,6 +294,23 @@ class AccessManager implements AccessManagerInterface {
   }
 
   /**
+   * How many items of this type the write limits let the client write now.
+   *
+   * For a tool that works in parts: it does this many and says to call
+   * again. canWrite() still checks and counts them. PHP_INT_MAX while the
+   * limits are off.
+   *
+   * @param string $operationType
+   *   The type of operation: 'write', 'delete', 'structure'.
+   *
+   * @return int
+   *   The items allowed now, 0 or more.
+   */
+  public function writeAllowance(string $operationType = 'write'): int {
+    return $this->rateLimiter?->allowance($operationType) ?? PHP_INT_MAX;
+  }
+
+  /**
    * Last rate limit error, if any.
    */
   protected ?array $lastRateLimitError = NULL;

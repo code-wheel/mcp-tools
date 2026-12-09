@@ -187,6 +187,27 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
     $this->assertSame(401, $response->getStatusCode());
   }
 
+  /**
+   * A key we refuse is called invalid (RFC 6750 §3.1), in either header.
+   */
+  public function testHandleCallsARefusedKeyInvalid(): void {
+    $remoteConfig = $this->createRemoteConfig(['enabled' => TRUE]);
+    $configFactory = $this->setupConfigFactory($remoteConfig);
+    $this->apiKeyManager->method('validate')->willReturn(NULL);
+    $controller = $this->createController($configFactory);
+
+    foreach (['Authorization' => 'Bearer invalid-key', 'X-MCP-Api-Key' => 'invalid-key'] as $header => $value) {
+      $request = Request::create('/_mcp_tools', 'POST');
+      $request->headers->set($header, $value);
+      $request->headers->set('Accept', 'application/json, text/event-stream');
+
+      $response = $controller->handle($request);
+
+      $this->assertSame(401, $response->getStatusCode());
+      $this->assertSame('Bearer realm="mcp_tools_remote", error="invalid_token"', $response->headers->get('WWW-Authenticate'), $header);
+    }
+  }
+
   public function testHandleExtractsApiKeyFromBearerHeader(): void {
     $remoteConfig = $this->createRemoteConfig(['enabled' => TRUE, 'uid' => 0]);
     $configFactory = $this->setupConfigFactory($remoteConfig);

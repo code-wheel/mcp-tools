@@ -95,6 +95,8 @@ final class ForceDeleteTypeKernelTest extends KernelTestBase {
    */
   public function testABigTypeGoesInParts(): void {
     $this->setUpCurrentUser([], [], TRUE);
+    // Limits with room for a whole part: the part is FORCE_BATCH here.
+    $this->roomyLimits();
     $over = ContentTypeService::FORCE_BATCH - 3 + 1;
     for ($i = 0; $i < $over; $i++) {
       Node::create(['type' => 'page', 'title' => "More $i", 'uid' => 1])->save();
@@ -110,6 +112,51 @@ final class ForceDeleteTypeKernelTest extends KernelTestBase {
     $this->assertTrue($ok, $message);
     $this->assertSame(1, $data['deleted_content'] ?? NULL, $message);
     $this->assertNull(NodeType::load('page'));
+  }
+
+  /**
+   * Under the write limits a new site has, the part is what they allow.
+   *
+   * With limits on by default (1.0.0-beta48), a type with more content
+   * than the limits allow at once was refused whole, with "split it into
+   * calls", which a caller cannot do for a type. Now each call deletes what
+   * the limits allow and says to call again; with nothing allowed, it is
+   * refused with the wait, and nothing is deleted.
+   */
+  public function testUnderTheWriteLimitsABigTypeGoesInTheirParts(): void {
+    $this->setUpCurrentUser([], [], TRUE);
+    $deletesPerHour = (int) $this->config('mcp_tools.settings')->get('rate_limiting.max_deletes_per_hour');
+    $this->assertTrue((bool) $this->config('mcp_tools.settings')->get('rate_limiting.enabled'));
+    $this->assertLessThan(ContentTypeService::FORCE_BATCH, $deletesPerHour);
+    for ($i = 0; $i < $deletesPerHour + 10; $i++) {
+      Node::create(['type' => 'page', 'title' => "More $i", 'uid' => 1])->save();
+    }
+    $before = $this->stored('page');
+
+    // The call counts one delete for the type, then one per node.
+    $part = $deletesPerHour - 1;
+    [$ok, $message, $data] = $this->delete('page');
+    $this->assertTrue($ok, $message);
+    $this->assertSame($part, $data['deleted_content'] ?? NULL, $message);
+    $this->assertSame($before - $part, $this->stored('page'));
+    $this->assertNotNull(NodeType::load('page'), 'The type went while it had content.');
+    $this->assertStringContainsString('call again with force', $message);
+
+    [$ok, $message] = $this->delete('page');
+    $this->assertFalse($ok, 'A call with no delete left in the hour deleted: ' . $message);
+    $this->assertStringContainsString('Rate limit', $message);
+    $this->assertSame($before - $part, $this->stored('page'), 'A refused call deleted content.');
+  }
+
+  /**
+   * Write limits with room for anything these tests do.
+   */
+  private function roomyLimits(): void {
+    $this->config('mcp_tools.settings')
+      ->set('rate_limiting.max_writes_per_minute', 10000)
+      ->set('rate_limiting.max_writes_per_hour', 10000)
+      ->set('rate_limiting.max_deletes_per_hour', 10000)
+      ->save();
   }
 
   /**

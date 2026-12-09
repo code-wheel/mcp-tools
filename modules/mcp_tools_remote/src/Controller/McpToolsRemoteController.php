@@ -123,7 +123,14 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
     }
     if (!$key && !$grant) {
       $response = new JsonResponse(['error' => 'Authentication required'], 401);
-      $response->headers->set('WWW-Authenticate', $this->bearerAuth?->challenge($request) ?? 'Bearer realm="mcp_tools_remote"');
+      $challenge = $this->bearerAuth?->challenge($request) ?? 'Bearer realm="mcp_tools_remote"';
+      // A key or token that was sent and refused is called invalid (RFC
+      // 6750 §3.1): a client takes it as the signal to refresh or log in
+      // again. A request that sent none gets no error code.
+      if ($apiKey !== NULL && $apiKey !== '') {
+        $challenge .= ', error="invalid_token"';
+      }
+      $response->headers->set('WWW-Authenticate', $challenge);
       return $response;
     }
 

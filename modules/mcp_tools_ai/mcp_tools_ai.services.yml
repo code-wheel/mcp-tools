@@ -1,0 +1,11 @@
+services:
+  logger.channel.mcp_tools_ai:
+    parent: logger.channel_base
+    arguments: ['mcp_tools_ai']
+
+  mcp_tools_ai.missing_function_call_subscriber:
+    class: Drupal\mcp_tools_ai\EventSubscriber\MissingFunctionCallSubscriber
+    arguments:
+      - '@logger.channel.mcp_tools_ai'
+    tags:
+      - { name: event_subscriber }

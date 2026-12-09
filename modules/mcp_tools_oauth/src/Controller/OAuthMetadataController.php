@@ -9,6 +9,7 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Url;
 use Drupal\mcp_tools_oauth\Cimd\CimdClients;
+use Drupal\mcp_tools_oauth\ScopeNames;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -48,16 +49,7 @@ final class OAuthMetadataController implements ContainerInjectionInterface {
    *   The names.
    */
   private function scopes(): array {
-    $mapped = (array) ($this->configFactory->get('mcp_tools_oauth.settings')->get('scopes') ?? []);
-    // The scopes a client known by its document may ask for are named too:
-    // such a client learns them here.
-    $names = $this->cimdClients?->enabled() ? $this->cimdClients->scopes() : [];
-    foreach ($mapped as $list) {
-      foreach ((array) $list as $name) {
-        $names[] = (string) $name;
-      }
-    }
-    return array_values(array_unique($names));
+    return ScopeNames::supported($this->configFactory, $this->cimdClients);
   }
 
   /**

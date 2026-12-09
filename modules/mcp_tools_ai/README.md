@@ -76,20 +76,28 @@ offered there either.
 ## When a model calls a function the agent does not have
 
 Drupal AI 1.5 and 1.6 end the agent's whole run then ("Typed property
-ToolsFunctionOutput::$name must not be accessed before initialization").
-Local models do it now and then. A small patch makes Drupal AI skip such
-a call instead. Ours, for the OpenAI-style providers (Ollama among them);
-it fits 1.5.3 and 1.6.0-beta1:
+ToolsFunctionOutput::$name must not be accessed before initialization", or
+"Function with name ... not found" for a streamed answer). Local models do
+it now and then, most often by calling a tool by the name find gave. This
+module answers such a call instead, and the run goes on:
 
-```bash
-composer config allow-plugins.cweagans/composer-patches true
-composer require cweagans/composer-patches
-mkdir -p patches
-curl -fL -o patches/ai-unknown-function-call.patch https://raw.githubusercontent.com/code-wheel/mcp-tools/1.0.0-beta33/docs/patches/ai-1.x-unknown-function-call.patch
-composer config --merge --json extra.patches '{"drupal/ai": {"Skip a call to a function the agent lacks": "patches/ai-unknown-function-call.patch"}}'
-composer patches-relock
-composer patches-repatch
-```
+- An agent with `mcp_tools_execute_tool` runs the name as a tool through
+  it, with that function's rules: the tool's own access, the site's scopes
+  and limits, and only the operations in `exposed_operations`.
+- Any other agent is told it has no such function and nothing was run, by
+  the function call "MCP Tools: answer to a call of a missing function".
+  It is listed among the tools an agent can be given; it is not one to
+  give an agent.
+
+A call is never run under a function its agent was not given: Drupal AI
+looks a name up among all of the site's function calls, so before, a
+streamed call of an action or another agent's tool ran. Calls of the
+agent's own functions are left as they are. This holds for every agent on
+the site, not only ones with MCP Tools' functions.
+
+Before 1.0.0-beta48 this README gave a patch for Drupal AI that skipped
+such a call. Remove it if you applied it: with it, the call is gone before
+this module can answer it, and the model hears nothing.
 
 ## How it works
 

@@ -1,0 +1,7 @@
+name: 'Tool check test'
+type: module
+description: 'Tool API tools with the faults drush mcp-tools:check-tools finds, for tests.'
+package: Testing
+core_version_requirement: ^11 || ^12
+dependencies:
+  - tool:tool

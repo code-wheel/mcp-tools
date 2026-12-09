@@ -103,6 +103,39 @@ final class SetupCommandKernelTest extends KernelTestBase {
   }
 
   /**
+   * A new site has write limits on before anyone runs setup, with room.
+   *
+   * Safe by default (strategy B1, 2026-12-08): `drush en mcp_tools` alone
+   * gives the limits setup gives, so a site that skips setup is not left
+   * without them. The shipped numbers are setup's, so the two cannot drift.
+   */
+  public function testANewSiteHasWriteLimitsOn(): void {
+    $settings = \Drupal::config('mcp_tools.settings');
+    $this->assertTrue((bool) $settings->get('rate_limiting.enabled'), 'A new site has write limits off.');
+    foreach (McpToolsCommands::SETUP_LIMITS as $key => $value) {
+      $this->assertSame($value, (int) $settings->get("rate_limiting.$key"), "rate_limiting.$key ships different from setup's.");
+    }
+    $this->assertFalse((bool) $settings->get('rate_limiting.trust_client_id_header'));
+  }
+
+  /**
+   * --no-limits turns off only the limits MCP Tools shipped, never a site's.
+   */
+  public function testNoLimitsKeepsASitesOwnLimits(): void {
+    \Drupal::configFactory()->getEditable('mcp_tools.settings')
+      ->set('rate_limiting.enabled', TRUE)
+      ->set('rate_limiting.max_writes_per_minute', 10)
+      ->set('rate_limiting.max_writes_per_hour', 100)
+      ->save();
+    [$code, $said] = $this->runSetup(['no-limits' => TRUE]);
+    $this->assertSame(0, $code, $said);
+    $settings = \Drupal::config('mcp_tools.settings');
+    $this->assertTrue((bool) $settings->get('rate_limiting.enabled'), '--no-limits turned off limits the site set.');
+    $this->assertSame(10, (int) $settings->get('rate_limiting.max_writes_per_minute'));
+    $this->assertStringContainsString('own write limits', $said, 'It did not say why the limits stayed.');
+  }
+
+  /**
    * Other modules' tools, in one step; a module that has none is refused.
    */
   public function testOtherModulesTools(): void {

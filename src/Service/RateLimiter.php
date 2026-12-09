@@ -132,6 +132,36 @@ class RateLimiter implements RateLimiterInterface {
   }
 
   /**
+   * {@inheritdoc}
+   */
+  public function allowance(string $operationType = 'write'): int {
+    $config = $this->configFactory->get('mcp_tools.settings');
+    if (!$config->get('rate_limiting.enabled')) {
+      return PHP_INT_MAX;
+    }
+    $operationType = strtolower(trim($operationType));
+    if ($operationType === 'admin') {
+      $operationType = 'structure';
+    }
+    // The windows checkAndRecord() checks for this type.
+    $windows = [['write', 'minute', 60], ['write', 'hour', 3600]];
+    if (in_array($operationType, ['delete', 'structure'], TRUE)) {
+      $windows[] = [$operationType, 'hour', 3600];
+    }
+    $clientId = $this->getClientIdentifier();
+    $now = time();
+    $left = PHP_INT_MAX;
+    foreach ($windows as [$type, $window, $seconds]) {
+      $limitKey = $this->getLimitKey($type, $window);
+      $limit = (int) ($config->get("rate_limiting.$limitKey") ?? self::DEFAULT_LIMITS[$limitKey] ?? PHP_INT_MAX);
+      $data = $this->counter(self::STATE_PREFIX . "$clientId.$type.$window", ['count' => 0, 'window_start' => $now]);
+      $used = $now - (int) $data['window_start'] >= $seconds ? 0 : (int) $data['count'];
+      $left = min($left, max(0, $limit - $used));
+    }
+    return $left;
+  }
+
+  /**
    * Runs a check or a count under the client's lock.
    *
    * @return mixed

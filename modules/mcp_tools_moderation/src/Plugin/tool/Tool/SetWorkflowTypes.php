@@ -33,13 +33,13 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'add' => new InputDefinition(
       data_type: 'list',
       label: new TranslatableMarkup('Add'),
-      description: new TranslatableMarkup('Content types to put under it, by machine name.'),
+      description: new TranslatableMarkup('Content types to put under it, by machine name, e.g. ["article", "page"].'),
       required: FALSE,
     ),
     'remove' => new InputDefinition(
       data_type: 'list',
       label: new TranslatableMarkup('Remove'),
-      description: new TranslatableMarkup('Content types to take out of it, by machine name.'),
+      description: new TranslatableMarkup('Content types to take out of it, by machine name, e.g. ["page"].'),
       required: FALSE,
     ),
   ],

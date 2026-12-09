@@ -261,13 +261,14 @@ class MigrateImport {
   }
 
   /**
-   * Runs up to RUN_SIZE rows of an import.
+   * Runs up to RUN_SIZE rows of an import, or fewer when $size says so.
    *
    * @return array{saved: string[], failed: array<string, string>, done: bool, remaining: int, reset: bool}
    *   The keys saved, the keys that failed with why, whether the import is
    *   done, the rows not yet run, and whether a stale run had to be reset.
    */
-  public function run(string $id, int $rowCount): array {
+  public function run(string $id, int $rowCount, int $size = self::RUN_SIZE): array {
+    $size = max(1, min(self::RUN_SIZE, $size));
     $migration = $this->migrationManager->createInstance($id);
     $reset = FALSE;
     // A run that died leaves the migration busy for good. In one request
@@ -278,8 +279,8 @@ class MigrateImport {
     }
     $saved = [];
     $failed = [];
-    $stopWhenFull = function () use ($migration, &$saved, &$failed): void {
-      if (count($saved) + count($failed) >= self::RUN_SIZE) {
+    $stopWhenFull = function () use ($migration, &$saved, &$failed, $size): void {
+      if (count($saved) + count($failed) >= $size) {
         $migration->interruptMigration(MigrationInterface::RESULT_INCOMPLETE);
       }
     };
@@ -310,8 +311,12 @@ class MigrateImport {
     }
     $this->keepDeleteOnUndo($migration, array_intersect_key($deleteOnUndo, array_flip($saved)));
     $failed = array_diff_key($failed, array_flip($saved));
-    $remaining = max(0, $rowCount - (int) $migration->getIdMap()->processedCount());
-    $done = $result !== MigrationInterface::RESULT_INCOMPLETE;
+    // Left: the rows never run, and the rows marked to run again (an update
+    // of rows an earlier run made). A part stopped right after the last of
+    // them is done: Migrate says incomplete for any stopped run.
+    $idMap = $migration->getIdMap();
+    $remaining = max(0, $rowCount - (int) $idMap->processedCount()) + (int) $idMap->updateCount();
+    $done = $result !== MigrationInterface::RESULT_INCOMPLETE || $remaining === 0;
     return [
       'saved' => $saved,
       'failed' => $failed,

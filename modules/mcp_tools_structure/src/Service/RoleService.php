@@ -676,9 +676,25 @@ class RoleService {
     }
 
     if (!empty($invalid)) {
+      // A permission of a type or vocabulary that is not there yet: Drupal
+      // makes it with the type. Say that, not the closest other names.
+      $missing = [];
+      foreach ($invalid as $i => $permission) {
+        if (($what = $this->missingBundle($permission)) !== NULL) {
+          $missing[$what][] = $permission;
+          unset($invalid[$i]);
+        }
+      }
+      $said = [];
+      foreach ($missing as $what => $names) {
+        $said[] = sprintf('Drupal has no permission %s yet: there is %s. Create it first (%s), then grant its permissions.', implode(', ', array_map(static fn($n) => "'$n'", $names)), $what, str_starts_with($what, 'no vocabulary') ? 'mcp_structure_setup_taxonomy or mcp_structure_create_vocabulary' : (str_starts_with($what, 'no media type') ? 'a media type tool' : 'mcp_structure_create_content_type'));
+      }
+      if ($invalid !== []) {
+        $said[] = 'Invalid permissions: ' . implode(', ', $invalid) . '. ' . $this->meant(array_values($invalid), $allPermissions);
+      }
       return [
         'valid' => FALSE,
-        'error' => 'Invalid permissions: ' . implode(', ', $invalid) . '. ' . $this->meant($invalid, $allPermissions),
+        'error' => implode(' ', $said),
       ];
     }
 
@@ -687,7 +703,7 @@ class RoleService {
       $refused[] = 'Cannot grant dangerous permissions via MCP: ' . implode(', ', $dangerous) . '. A person can grant them on the permissions page.';
     }
     if (!empty($needAdminScope)) {
-      $refused[] = 'Not granted, these are for trusted roles only and need the admin scope: ' . implode(', ', $needAdminScope) . '.';
+      $refused[] = 'Not granted, these are for trusted roles only and need the admin scope: ' . implode(', ', $needAdminScope) . '.' . $this->narrowerHint($needAdminScope, $roleId);
     }
     if (!empty($forEveryone)) {
       $refused[] = 'Not granted to the role "' . $roleId . '", which is every visitor or every logged-in user. These are for trusted roles only: ' . implode(', ', $forEveryone) . '.';
@@ -772,6 +788,58 @@ class RoleService {
       ['restrict_access' => $restricted],
       ' Drupal marks these for trusted roles only: ' . implode(', ', $restricted) . '. The audit log names them.',
     ];
+  }
+
+  /**
+   * What is missing for a permission Drupal makes with a bundle, or NULL.
+   *
+   * "create recipe content" exists once the type "recipe" does, and so on
+   * for vocabularies and media types. NULL when the name is not of that
+   * shape, or the bundle is there (then the name itself is wrong).
+   */
+  private function missingBundle(string $permission): ?string {
+    $verbs = '(?:create|edit own|edit any|delete own|delete any|view|revert|delete)';
+    $shapes = [
+      ['/^' . $verbs . ' ([a-z0-9_]+) (?:content|revisions)$/', 'node_type', 'no content type'],
+      ['/^(?:create|edit|delete) terms in ([a-z0-9_]+)$/', 'taxonomy_vocabulary', 'no vocabulary'],
+      ['/^' . $verbs . ' ([a-z0-9_]+) media(?: revisions)?$/', 'media_type', 'no media type'],
+    ];
+    foreach ($shapes as [$pattern, $bundleType, $what]) {
+      // A word of a permission's name is no bundle: "delete any content".
+      if (preg_match($pattern, $permission, $m) && !in_array($m[1], ['any', 'own', 'all', 'published', 'unpublished'], TRUE) && $this->entityTypeManager->hasDefinition($bundleType)) {
+        $storage = $this->entityTypeManager->getStorage($bundleType);
+        if ($storage->load($m[1]) !== NULL) {
+          return NULL;
+        }
+        // The ones there are, for a name that was nearly right.
+        $there = array_slice(array_map('strval', array_keys($storage->loadMultiple())), 0, 10);
+        return "$what '{$m[1]}'" . ($there === [] ? '' : ' (there are: ' . implode(', ', $there) . ')');
+      }
+    }
+    return NULL;
+  }
+
+  /**
+   * For a refused permission over all content, the narrower ones to grant.
+   *
+   * A model that wants a role to edit one type asks for "administer nodes";
+   * told only that it is refused, it gave up on the role (benchmark,
+   * 2026-12-07). The type's own permissions are what it meant. (Core does
+   * not mark "administer taxonomy" for trusted roles: it is granted.)
+   */
+  private function narrowerHint(array $refused, ?string $roleId = NULL): string {
+    $hint = '';
+    if (array_intersect($refused, ['administer nodes', 'bypass node access']) && $this->entityTypeManager->hasDefinition('node_type')) {
+      $types = array_slice(array_map('strval', array_keys($this->entityTypeManager->getStorage('node_type')->loadMultiple())), 0, 5);
+      // Not editing anyone's content for every visitor or logged-in user:
+      // validatePermissions() refuses that there.
+      $everyone = in_array($roleId, [RoleInterface::ANONYMOUS_ID, RoleInterface::AUTHENTICATED_ID], TRUE);
+      $grant = $everyone ? 'create %1$s content, edit own %1$s content' : 'create %1$s content, edit own %1$s content, edit any %1$s content';
+      $hint .= $types === []
+        ? ' For content of one type, create the type first, then grant its own permissions (' . sprintf($grant, 'TYPE') . ').'
+        : sprintf(' For content of one type, grant that type\'s own permissions instead, for example: ' . $grant . ' (content types here: %2$s).', $types[0], implode(', ', $types));
+    }
+    return $hint;
   }
 
   /**
