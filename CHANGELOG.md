@@ -4,6 +4,60 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta47] - 2026-12-08
+
+### Added
+
+- **`drush mcp-tools:setup`: after `drush en mcp_tools`, one command to
+  a connected assistant.** It enables the server (STDIO) and a bundle of tool
+  submodules (`site-building` by default, `operations`, or `all`, never
+  the ones that change how calls behave: approval, staging, OAuth, the MCP
+  Server policy), turns the safety on (a yes before anything destructive,
+  the audit log), turns write limits on with room for a site build and an
+  import when they are off (120 writes a minute, 2,000 an hour;
+  `--no-limits` for local work), and writes `.mcp.json` for Claude Code,
+  keeping the other servers in it (`--print` prints it alone and writes no
+  file). It only tightens: a site set stricter (read-only, config-only, no
+  write scope, limits of its own: the production preset) stays so, and it
+  says so. A `drupal` entry already in `.mcp.json` is kept as it is (its
+  scope, user, options); setup only adds what is asked for (`--all-tools`
+  for other modules, `--uid`).
+  `--other-modules=canvas_tools,tool_belt` also offers those modules' Tool
+  API tools under the same rules (a project's name stands for its
+  submodules), and it names the ones it found on the site. `--http` also
+  enables the HTTP endpoint and says how to make a key.
+- **Drupal Canvas through MCP Tools:** with Acquia's Canvas Tools,
+  `drush mcp-tools:setup --other-modules=canvas_tools` offers its 21
+  tools under MCP Tools' rules. Tried with Canvas Tools 1.0.0-beta2 and
+  Canvas 1.13 on Drupal 11.4: a Canvas page was listed, created and found
+  on the site.
+
+### Fixed
+
+- **A host the HTTP endpoint refuses is logged and explained.** Reached by
+  a host name not in Allowed origins, the endpoint answered with the MCP
+  SDK's bare 403 "Invalid Host header" and logged nothing, so a site on a
+  new address failed after the client's login with no trace. It now logs
+  the host and what to set (the drush line adds the host, it does not
+  replace the first entry), at the same point and for the same hosts, with
+  mcp/sdk 0.9 and later; with older versions the SDK decides alone. The
+  settings form no longer calls Allowed origins optional: without it the
+  endpoint answers localhost only. `drush mcp-tools:setup --http` says so.
+
+### Tried
+
+- **Claude.ai as a hosted connector over OAuth works**, through a tunnel to
+  a test site: Claude.ai made its client from its client ID metadata
+  document, the login and the consent page worked, it spoke MCP
+  2026-07-28, listed the content types, created an article as a draft, was
+  refused publishing it (the test user lacked the right), and refreshed its
+  token by itself. On the first try its tool calls were blocked by
+  Cloudflare, which stops AI agents (`Claude-User`) on quick tunnels and,
+  by default, on new domains: `docs/TROUBLESHOOTING.md` says what to
+  allow. The OAuth README now names
+  the permission the person approving an app needs ("grant simple_oauth
+  codes").
+
 ## [1.0.0-beta46] - 2026-12-07
 
 ### Added

@@ -83,8 +83,8 @@ class RemoteSettingsForm extends ConfigFormBase {
 
     $form['allowed_origins'] = [
       '#type' => 'textarea',
-      '#title' => $this->t('Allowed origins (optional)'),
-      '#description' => $this->t('Defense-in-depth against DNS rebinding. MCP Streamable HTTP requires Origin validation. When provided, requests must match by <code>Origin</code>/<code>Referer</code>/<code>Host</code>. One host per line (examples: <code>localhost</code>, <code>example.com</code>, <code>*.example.com</code>). If empty, requests with an <code>Origin</code> header must match the request <code>Host</code>.'),
+      '#title' => $this->t('Allowed origins'),
+      '#description' => $this->t('The host names this endpoint answers, one per line, against DNS rebinding. Needed for any address other than localhost: list the exact host name a client calls (<code>example.com</code>, or a tunnel address), or the endpoint refuses its requests with a 403 and logs the host. A wildcard (<code>*.example.com</code>) matches the <code>Origin</code> and <code>Referer</code> of a request, but not its <code>Host</code>, so list each host name too. If empty, only localhost is answered, and a request with an <code>Origin</code> header must match the request <code>Host</code>.'),
       '#default_value' => implode("\n", $config->get('allowed_origins') ?? []),
       '#rows' => 4,
     ];

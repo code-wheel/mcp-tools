@@ -14,8 +14,14 @@ Common issues and fixes for MCP Tools.
 - **403 Access denied**: server profile access callback blocked the request, or scopes are disallowed for the profile.
 - **406 Not acceptable**: the endpoint requires `Accept: application/json, text/event-stream` for POST and `Accept: text/event-stream` for GET.
 - **500 Missing dependency**: install `mcp/sdk` via Composer for Streamable HTTP support.
-- **403 Forbidden: Invalid Host header**: mcp/sdk 0.3+ enables DNS-rebinding protection that only allows localhost by default. Add your site's public hostname (or full origin, e.g. `https://example.com`) to the Origin allowlist at `/admin/config/services/mcp-tools/remote`. The configured hostnames are passed to the middleware. Wildcard patterns (`*.example.com`) are matched by the module's own Origin check but not by the SDK host check, so list the exact endpoint hostname too.
+- **403 Forbidden: Invalid Host header**: mcp/sdk 0.3+ enables DNS-rebinding protection that only allows localhost by default. Add your site's public hostname (or full origin, e.g. `https://example.com`) to Allowed origins at `/admin/config/services/mcp-tools/remote`, or `drush config:set mcp_tools_remote.settings allowed_origins.N example.com`, where N is one past the highest index already there (`drush config:get mcp_tools_remote.settings allowed_origins` shows them; 0 for the first; a used N replaces that entry). The site's log names the refused host and gives the command with its N. Wildcard patterns (`*.example.com`) are matched by the module's own Origin check but not by the SDK host check, so list the exact endpoint hostname too.
 - **Execution user errors**: set a valid uid in remote settings. If uid 1 is configured, the "Use site admin (uid 1)" checkbox must be enabled.
+
+## Hosted connectors (Claude.ai and other web apps)
+
+- **Claude says the site "refused Claude's request" after you logged in, and the site's log has nothing**: something in front of the site stopped the request. Cloudflare blocks AI agents by default on new domains, among them Claude's (`Claude-User`), on every path but `/.well-known`, with a 403 "Your request was blocked." So the login and the token work and the tool calls never reach Drupal. Let the agent through for `/_mcp_tools` (in Cloudflare: Security, Bots, or a WAF custom rule that skips for that path). A Cloudflare quick tunnel (`trycloudflare.com`) blocks it with no setting to change: use another tunnel to try a connector.
+- **403 Forbidden: Invalid Host header** after the login: the site's public host name is not in Allowed origins (above).
+- **"The 'grant simple_oauth codes' permission is required."** on the consent page: the person approving the app needs that permission (Simple OAuth's). Give it to the roles of the people who may connect an app.
 
 ## STDIO (mcp_tools_stdio)
 

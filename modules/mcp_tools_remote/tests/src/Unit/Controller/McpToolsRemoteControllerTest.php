@@ -22,6 +22,8 @@ use Drupal\mcp_tools_remote\Controller\McpToolsRemoteController;
 use Drupal\mcp_tools_remote\Service\ApiKeyManager;
 use Drupal\Tests\UnitTestCase;
 use Drupal\user\UserInterface;
+use Composer\InstalledVersions;
+use GuzzleHttp\Psr7\ServerRequest;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -702,6 +704,56 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
       ['localhost', '127.0.0.1', '[::1]'],
       $method->invoke($controller, $remoteConfig),
     );
+  }
+
+  /**
+   * A host outside the allowed origins is refused, logged and explained.
+   */
+  public function testRefusedHostLogsTheHostAndWhatToSet(): void {
+    $remoteConfig = $this->createRemoteConfig(['allowed_origins' => ['example.com', '*.example.org']]);
+    $this->logger = $this->createMock(LoggerInterface::class);
+    $controller = $this->createController($this->setupConfigFactory($remoteConfig));
+    $method = new \ReflectionMethod($controller, 'refusedHost');
+    $request = fn(string $host) => new ServerRequest('POST', 'http://localhost/_mcp_tools', ['Host' => $host]);
+    // The gate, against the installed SDK's version (not against itself).
+    $hostAlone = version_compare((string) InstalledVersions::getVersion('mcp/sdk'), '0.9.0-dev', '>=');
+    $this->assertSame($hostAlone, (new \ReflectionMethod(McpToolsRemoteController::class, 'sdkChecksHostAlone'))->invoke(NULL));
+    if (!$hostAlone) {
+      // Up to mcp/sdk 0.8 the SDK decides alone, as before.
+      $this->logger->expects($this->never())->method('warning');
+      $this->assertNull($method->invoke($controller, $request('a-tunnel.ngrok-free.dev'), $remoteConfig));
+      return;
+    }
+    // The hint adds the host after the two entries (index 2), not over the
+    // first one (index 0).
+    $this->logger->expects($this->exactly(2))->method('warning')
+      ->with($this->logicalAnd($this->stringContains('allowed origins'), $this->stringContains('allowed_origins.@next')), $this->logicalOr(
+        $this->equalTo(['@host' => 'a-tunnel.ngrok-free.dev', '@next' => 2]),
+        $this->equalTo(['@host' => 'shop.example.org', '@next' => 2]),
+      ));
+
+    $response = $method->invoke($controller, $request('A-Tunnel.ngrok-free.dev'), $remoteConfig);
+    $this->assertSame(403, $response->getStatusCode());
+    $this->assertStringContainsString('Invalid Host header', (string) $response->getContent());
+    // A wildcard entry does not admit a host: the SDK matches exact names.
+    $this->assertSame(403, $method->invoke($controller, $request('shop.example.org'), $remoteConfig)->getStatusCode());
+
+    // What the SDK lets through, this lets through: listed hosts, any port.
+    $this->assertNull($method->invoke($controller, $request('example.com'), $remoteConfig));
+    $this->assertNull($method->invoke($controller, $request('EXAMPLE.com:8443'), $remoteConfig));
+    $this->assertNull($method->invoke($controller, $request('localhost:8898'), $remoteConfig));
+    $this->assertNull($method->invoke($controller, $request('[::1]:80'), $remoteConfig));
+  }
+
+  /**
+   * A '*' entry admits any host, as it does in the SDK (on every version).
+   */
+  public function testRefusedHostLetsAnyHostThroughForStar(): void {
+    $remoteConfig = $this->createRemoteConfig(['allowed_origins' => ['*']]);
+    $controller = $this->createController($this->setupConfigFactory($remoteConfig));
+    $method = new \ReflectionMethod($controller, 'refusedHost');
+    $request = new ServerRequest('POST', 'http://localhost/_mcp_tools', ['Host' => 'anything.example']);
+    $this->assertNull($method->invoke($controller, $request, $remoteConfig));
   }
 
   /**

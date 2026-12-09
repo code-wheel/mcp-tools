@@ -2,6 +2,20 @@
 
 A working MCP server in a few minutes, on a local site.
 
+## The short way
+
+```bash
+composer require drupal/mcp_tools
+drush en mcp_tools -y
+drush mcp-tools:setup
+```
+
+It enables the server and the site-building tools, turns the safety on,
+turns write limits on with room, and writes `.mcp.json` for Claude Code.
+Open Claude Code in your project folder and ask. `drush mcp-tools:setup
+--help` has the options (more tools, other modules' tools, no limits,
+HTTP). The steps below are the same by hand.
+
 ## 1) Enable the modules
 
 ```bash

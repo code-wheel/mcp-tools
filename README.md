@@ -90,9 +90,32 @@ A workflow that fits:
 
 ```bash
 composer require drupal/mcp_tools
-drush en mcp_tools
+drush en mcp_tools -y
+drush mcp-tools:setup
 ```
 
+(Drush offers a module's commands once it is enabled, hence the second
+line.) `mcp-tools:setup` enables the server (STDIO) and the site-building tool
+submodules, turns the safety on (a yes before anything destructive, the
+audit log), turns write limits on with room when they are off (120 writes
+a minute), and writes `.mcp.json` for Claude Code in the project root,
+keeping the other servers in it. It only tightens: a site set stricter
+(read-only, config-only, limits of its own) stays so, and it says so. A
+`drupal` entry already in `.mcp.json` is kept as it is (its scope, user,
+options); setup only adds what you ask for (`--all-tools` for other
+modules, `--uid`). Open Claude Code in that folder and ask.
+
+- `--bundle=operations` adds cron, batch, analysis and config;
+  `--bundle=all` every tool submodule this site can run (never the ones
+  that change how calls behave: approval, staging, OAuth).
+- `--other-modules=canvas_tools,tool_belt` also offers those modules'
+  Tool API tools, under the same rules; it names the ones it found.
+- `--no-limits` for local work; `--print` to print the config alone on
+  stdout and write no file (the modules and settings are still set);
+  `--path` for another folder (from where you run drush); `--http` for a
+  remote site (it says how to make a key and which host names to allow).
+
+To pick by hand instead: `drush en mcp_tools` and the submodules you need.
 Settings are at `/admin/config/services/mcp-tools`.
 
 ### Drupal 12
@@ -135,7 +158,7 @@ What we ran on Drupal 12.0.0-beta2 and 12.0.0-rc1: a new site built with
 these steps, our server over STDIO and HTTP with the official JavaScript
 and Python clients, and our unit and kernel tests. On rc1 also the tests
 of `mcp_tools_ai` with Drupal AI 1.6.0-beta1 (on a new site with
-`field_validation` 3.0.1 and no lenient entry for it), and of the submodules for
+`field_validation` 3.0.2 and no lenient entry for it, 2026-12-08), and of the submodules for
 Pathauto, Migrate Plus, Search API, Trash and Metatag (2.2.8) with their
 Drupal 12 releases. Not yet: every tool on Drupal 12.
 
@@ -512,6 +535,15 @@ Two of our tools also take a confirm flag: deleting a piece of content
 with all its translations, and exporting configuration.
 
 ### Tools of other modules
+
+The short way: `drush mcp-tools:setup --other-modules=canvas_tools`
+(a project's name stands for its submodules with tools) ticks the module
+and writes the client's config with `--all-tools`. For example, Drupal
+Canvas pages through Acquia's
+[Canvas Tools](https://www.drupal.org/project/canvas_tools): tried with
+Canvas Tools 1.0.0-beta2 and Canvas 1.13 on Drupal 11.4 (2026-12-08), its
+21 tools were offered, and a page was listed, created and found on the
+site (Canvas Tools does not allow Drupal 12 yet).
 
 With `--all-tools` (or `include_all_tools` in a server profile, or
 "Expose all Tool API tools" for the HTTP endpoint) the server also runs

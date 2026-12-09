@@ -148,7 +148,7 @@ or one form save a step (checks that change nothing are not counted).
 
 | Path | Steps | More tools |
 |---|---:|---|
-| MCP Tools, STDIO (`composer require`, `drush en`, `drush mcp-tools:client-config`) | 3 | none: a connection sees every tool it may call |
+| MCP Tools, STDIO (`composer require`, `drush en mcp_tools`, `drush mcp-tools:setup`; from 1.0.0-beta47 setup also turns write limits on and keeps other servers in `.mcp.json`) | 3 | none: a connection sees every tool it may call |
 | MCP Tools, HTTP with an API key | about 5 | none |
 | MCP Server + Tool Bridge + a tool set, STDIO | 8 | one form per tool |
 | MCP Server + Tool Bridge, HTTP with OAuth | 16 | one form per tool |

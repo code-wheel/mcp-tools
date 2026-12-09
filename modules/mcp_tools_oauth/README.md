@@ -53,8 +53,14 @@ authorization server, and `/.well-known/oauth-authorization-server`
 
 ## Hosted apps an admin did not add first (client ID metadata documents)
 
-Off by default, and experimental. Not yet tried with a real hosted app:
-no test site of ours has a public https address.
+Off by default, and experimental. Tried with Claude.ai as a custom
+connector on 2026-12-08, through a tunnel to a test site: it made its
+client from its document (`https://claude.ai/oauth/mcp-oauth-client-metadata`),
+the login and the consent page worked, it spoke MCP 2026-07-28, listed
+the content types, created an article (a draft), was refused when it tried
+to publish it (the user lacked the right), and refreshed its five-minute
+token by itself. If its tool calls never arrive, see "Hosted connectors"
+in `docs/TROUBLESHOOTING.md`.
 
 MCP 2026-07-28 names this in place of dynamic client registration. A
 hosted app that no one registered on your site names itself by the https
@@ -129,6 +135,11 @@ the draft's exception for fetching from localhost while developing.
 2. Make the scopes a client may ask for, each granting a role or a
    permission, and a consumer (a client) that may use them.
 3. Enable this module, and name the scopes that give write or admin.
+4. Give Simple OAuth's "grant simple_oauth codes" permission to the roles
+   of the people who may connect an app: approving one on the consent
+   page needs it.
+5. On the HTTP endpoint's settings, list the site's public host name under
+   Allowed origins: without it the endpoint answers localhost only.
 
 ## Limits
 

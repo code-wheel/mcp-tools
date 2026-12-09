@@ -395,6 +395,11 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
     $psrHttpFactory = new PsrHttpFactory($httpFactory, $httpFactory, $httpFactory, $httpFactory);
     $psrRequest = $psrHttpFactory->createRequest($request);
 
+    $refused = $this->refusedHost($psrRequest, $remoteConfig);
+    if ($refused !== NULL) {
+      return $refused;
+    }
+
     $transport = $this->createTransport($psrRequest, $httpFactory, $remoteConfig);
 
     $psrResponse = $server->run($transport);
@@ -496,6 +501,62 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
     }
 
     return array_values(array_unique($allowedHosts));
+  }
+
+  /**
+   * Refuses a Host the SDK's DNS rebinding check would refuse, and says why.
+   *
+   * The SDK answers such a request with a bare 403 "Forbidden: Invalid Host
+   * header." and logs nothing, so a site reached by a new address (a tunnel,
+   * a new domain, a proxy that passes its own Host) fails after the client's
+   * login with no trace on the site. This makes the same decision, with the
+   * same host list and matching, logs the host and what to set, and answers
+   * with the same 403. Only from mcp/sdk 0.9, whose check this is: up to
+   * 0.8 the SDK compared the Origin's host when there was one, not Host, so
+   * there it decides alone, as before.
+   *
+   * @return \Symfony\Component\HttpFoundation\Response|null
+   *   The 403, or NULL when the SDK would let the request through.
+   */
+  protected function refusedHost(ServerRequestInterface $psrRequest, $remoteConfig): ?Response {
+    if (!self::sdkChecksHostAlone()) {
+      return NULL;
+    }
+    $header = $psrRequest->getHeaderLine('Host');
+    if (str_starts_with($header, '[')) {
+      $closing = strpos($header, ']');
+      $hostname = $closing === FALSE ? '' : substr($header, 0, $closing + 1);
+    }
+    else {
+      $hostname = explode(':', $header, 2)[0];
+    }
+    $hostname = strtolower($hostname);
+    $allowed = $this->dnsRebindAllowedHosts($remoteConfig);
+    if ($hostname !== '' && (in_array('*', $allowed, TRUE) || in_array($hostname, $allowed, TRUE))) {
+      return NULL;
+    }
+    // One past the highest index adds the host (a smaller one replaces an
+    // entry; a list may have gaps after a delete).
+    $keys = array_filter(array_keys((array) ($remoteConfig->get('allowed_origins') ?? [])), 'is_int');
+    $next = $keys === [] ? 0 : max($keys) + 1;
+    $this->logger->warning(
+      'Refused an MCP request for the host "@host": the remote endpoint answers only the host names in its allowed origins, and localhost. Add this exact host name (a wildcard entry does not count here) at /admin/config/services/mcp-tools/remote, or: drush config:set mcp_tools_remote.settings allowed_origins.@next @host',
+      ['@host' => $hostname, '@next' => $next],
+    );
+    return new JsonResponse([
+      'error' => 'Forbidden: Invalid Host header. This host is not among the allowed origins of the endpoint; the site log says what to set.',
+    ], 403, ['Cache-Control' => 'no-store']);
+  }
+
+  /**
+   * Whether the installed mcp/sdk checks Host alone (0.9 and later).
+   *
+   * From 0.9 its DnsRebindingProtectionMiddleware takes a list of full
+   * origins of its own, and checks Host against the host list.
+   */
+  protected static function sdkChecksHostAlone(): bool {
+    return class_exists(DnsRebindingProtectionMiddleware::class)
+      && self::constructorAccepts(DnsRebindingProtectionMiddleware::class, 'allowedOrigins');
   }
 
   /**
