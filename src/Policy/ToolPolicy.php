@@ -11,6 +11,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\mcp_tools\Service\RateLimiter;
+use Drupal\mcp_tools\Tool\AlwaysAsksInterface;
 use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\DryRunInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
@@ -263,7 +264,9 @@ final class ToolPolicy {
    * The refusal for want of a person's yes, before any approval.
    */
   private function unconfirmedWithoutApproval(ToolDefinition $definition, array $values): ?ToolRefusal {
-    if (!$this->accessManager->destructiveToolsNeedConfirmation() || $this->callContext?->wasConfirmedByUser((string) $definition->id())) {
+    $class = $definition->getClass();
+    $alwaysAsks = is_string($class) && is_a($class, AlwaysAsksInterface::class, TRUE);
+    if ((!$this->accessManager->destructiveToolsNeedConfirmation() && !$alwaysAsks) || $this->callContext?->wasConfirmedByUser((string) $definition->id())) {
       return NULL;
     }
     // A session that may not run the tool at all is refused for that, as
@@ -275,7 +278,6 @@ final class ToolPolicy {
     if ($reason !== NULL) {
       return ToolRefusal::confirmation($reason . ' This site runs such a call only after a person confirmed it. Nobody was asked, so nothing was run. No argument changes that: do not call it again. Tell the user what you wanted to run, so a person can do it or allow it.');
     }
-    $class = $definition->getClass();
     $dryRun = is_string($class) && is_a($class, DryRunInterface::class, TRUE) && $class::isDryRun($values);
     if ($definition->get('destructive') === TRUE && !$dryRun) {
       return ToolRefusal::confirmation(sprintf("The tool '%s' says it is destructive, and this site runs such a tool only after a person confirmed it. Nobody was asked, so the tool was not run. No argument changes that: do not call it again. Tell the user what you wanted to run, so a person can do it or allow it.", (string) $definition->id()));

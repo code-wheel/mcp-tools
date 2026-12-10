@@ -38,3 +38,15 @@ services:
       - '@mcp_tools.tool_call_context'
     tags:
       - { name: event_subscriber }
+
+  mcp_tools_config.module_enabler:
+    class: Drupal\mcp_tools_config\Service\ModuleEnabler
+    arguments:
+      - '@extension.list.module'
+      - '@module_handler'
+      - '@module_installer'
+      - '@mcp_tools.access_manager'
+      - '@mcp_tools.audit_logger'
+      - '@messenger'
+      - '@kernel'
+      - '@current_user'

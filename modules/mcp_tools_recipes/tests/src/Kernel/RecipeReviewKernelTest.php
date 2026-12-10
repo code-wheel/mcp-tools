@@ -380,4 +380,31 @@ final class RecipeReviewKernelTest extends KernelTestBase {
   }
 
 
+  /**
+   * A recipe is not a way around the modules never enabled through MCP.
+   *
+   * mcp_config_enable_module refuses MCP Tools' own modules, other ways in
+   * for AI clients and modules that run PHP; a recipe that installs one,
+   * itself or in a recipe it includes, could enable it all the same.
+   */
+  public function testARecipeIsNotAWayAroundTheModulesNeverEnabled(): void {
+    $service = $this->service();
+    $created = $service->createRecipe('widen', 'Gives the agent more.', ['install' => ['mcp_tools_cache']]);
+    $this->assertFalse($created['success'], json_encode($created));
+    $this->assertStringContainsString('not enabled through MCP', $created['error']);
+    $this->assertDirectoryDoesNotExist($this->recipeRoot . '/recipes/widen');
+
+    // By hand, one recipe in another.
+    foreach (['inner' => ['name' => 'Inner', 'type' => 'Site', 'install' => ['mcp_tools_cache']], 'outer' => ['name' => 'Outer', 'type' => 'Site', 'recipes' => ['inner']]] as $name => $recipe) {
+      mkdir($this->recipeRoot . "/recipes/$name");
+      file_put_contents($this->recipeRoot . "/recipes/$name/recipe.yml", Yaml::encode($recipe));
+    }
+    $validated = $service->validateRecipe('outer');
+    $this->assertFalse($validated['data']['valid'] ?? TRUE, json_encode($validated));
+    $this->assertStringContainsString('mcp_tools_cache', json_encode($validated['data']['errors']));
+    $applied = $service->applyRecipe('outer');
+    $this->assertFalse($applied['success'], json_encode($applied));
+    $this->assertFalse(\Drupal::moduleHandler()->moduleExists('mcp_tools_cache'));
+  }
+
 }

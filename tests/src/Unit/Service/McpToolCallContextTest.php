@@ -231,4 +231,47 @@ final class McpToolCallContextTest extends UnitTestCase {
     $context->leave();
   }
 
+  /**
+   * A container rebuilt inside a call does not cut it off from its yes.
+   *
+   * A tool that enables a module or clears all caches rebuilds the
+   * container inside the call, and the new container makes a new instance
+   * of this service. The STDIO server's handler kept the old one: a yes or
+   * an approval it noted there was missing from the one the tool asked,
+   * and the approval queue opened a second request for a call a person had
+   * approved (1.0.0-beta49's sweep).
+   */
+  public function testANewInstanceInsideACallJoinsIt(): void {
+    $before = new McpToolCallContext();
+    $before->enter();
+    $before->markConfirmedByUser('mcp_config_enable_module');
+    $before->admitApproved('mcp_config_enable_module', ['module' => 'telephone'], 7);
+    $id = $before->getCorrelationId();
+
+    // The container is rebuilt.
+    $after = new McpToolCallContext();
+    $this->assertTrue($after->isActive());
+    $this->assertSame($id, $after->getCorrelationId());
+    $this->assertTrue($after->wasConfirmedByUser('mcp_config_enable_module'));
+    $this->assertSame(7, $after->takeAdmitted('mcp_config_enable_module', ['module' => 'telephone']));
+
+    // Its own container's copies are emptied when it first enters the call,
+    // once: the outermost enter() reached only the old container's.
+    $config = $this->createMock(\Drupal\Core\Config\ConfigFactoryInterface::class);
+    $config->expects($this->once())->method('reset');
+    $rebuilt = new McpToolCallContext(NULL, $config);
+    $rebuilt->enter();
+    $rebuilt->enter();
+    $rebuilt->leave();
+    $rebuilt->leave();
+
+    $before->leave();
+    $this->assertFalse($after->isActive());
+
+    // One made with no call running keeps nothing of the last.
+    $later = new McpToolCallContext();
+    $this->assertNull($later->getCorrelationId());
+    $this->assertFalse($later->wasConfirmedByUser('mcp_config_enable_module'));
+  }
+
 }

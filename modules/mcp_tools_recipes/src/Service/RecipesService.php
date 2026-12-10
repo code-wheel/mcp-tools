@@ -15,6 +15,7 @@ use Drupal\Core\State\StateInterface;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\ModulesNeverEnabled;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Yaml\Yaml;
 
@@ -261,6 +262,11 @@ class RecipesService {
         elseif ($themes === NULL || !$themes->exists($extension)) {
           $errors[] = sprintf('Required module "%s" is not available.', $extension);
         }
+      }
+      // A module never enabled through MCP, in this recipe or one it
+      // includes: a recipe is not a way around that list.
+      foreach ($this->modulesNeverEnabledIn($recipePath) as $module => $why) {
+        $errors[] = sprintf('The recipe installs "%s", which is not enabled through MCP: %s.', $module, $why);
       }
       // Then Drupal's own checks, the ones it runs before it applies a
       // recipe: the file's constraints, the recipes it needs, config actions.
@@ -592,6 +598,28 @@ class RecipesService {
       return $denied;
     }
 
+    // A module never enabled through MCP, named here or in a recipe this
+    // one includes: not written, so not applied either.
+    $never = [];
+    foreach ((array) ($config['install'] ?? []) as $module) {
+      if (is_string($module) && ($why = ModulesNeverEnabled::why($module)) !== NULL) {
+        $never[$module] = $why;
+      }
+    }
+    foreach ((array) ($config['recipes'] ?? []) as $included) {
+      if (is_string($included) && ($path = $this->findRecipe($included))) {
+        $never += $this->modulesNeverEnabledIn($path);
+      }
+    }
+    if ($never !== []) {
+      $module = array_key_first($never);
+      return [
+        'success' => FALSE,
+        'error' => sprintf('The recipe would install "%s", which is not enabled through MCP: %s. Nothing was written.', $module, $never[$module]),
+        'code' => 'VALIDATION_ERROR',
+      ];
+    }
+
     // Validate recipe name (machine name format).
     if (!preg_match('/^[a-z][a-z0-9_]*$/', $name)) {
       return [
@@ -822,6 +850,78 @@ class RecipesService {
       }
     }
     return array_values(array_unique($found));
+  }
+
+  /**
+   * The extensions a recipe installs, with the recipes it includes.
+   *
+   * @param string $recipeName
+   *   The recipe's machine name.
+   *
+   * @return string[]
+   *   Their names. Empty for a recipe that is not there.
+   */
+  public function installsIn(string $recipeName): array {
+    $path = (string) $this->findRecipe($recipeName);
+    return $path === '' ? [] : array_values(array_unique($this->installLists($path)));
+  }
+
+  /**
+   * The modules a recipe installs that are never enabled through MCP.
+   *
+   * @param string $recipePath
+   *   Path to the recipe directory.
+   *
+   * @return array<string, string>
+   *   Why, by module name.
+   */
+  protected function modulesNeverEnabledIn(string $recipePath): array {
+    $never = [];
+    foreach ($this->installLists($recipePath) as $extension) {
+      if (($why = ModulesNeverEnabled::why($extension)) !== NULL) {
+        $never[$extension] = $why;
+      }
+    }
+    return $never;
+  }
+
+  /**
+   * The install lists of a recipe and of the recipes it includes.
+   *
+   * Found the way Drupal finds an included recipe: next to the recipe
+   * first, then by name.
+   *
+   * @param string $recipePath
+   *   Path to the recipe directory.
+   * @param array $seen
+   *   Paths that were looked at already.
+   *
+   * @return string[]
+   *   The extension names, in order, with repeats.
+   */
+  protected function installLists(string $recipePath, array &$seen = []): array {
+    if ($recipePath === '' || isset($seen[$recipePath])) {
+      return [];
+    }
+    $seen[$recipePath] = TRUE;
+    try {
+      $recipeData = Yaml::parseFile($recipePath . '/recipe.yml');
+    }
+    catch (\Exception $e) {
+      return [];
+    }
+    $found = array_values(array_filter((array) ($recipeData['install'] ?? []), 'is_string'));
+    foreach ((array) ($recipeData['recipes'] ?? []) as $dependency) {
+      if (!is_string($dependency)) {
+        continue;
+      }
+      $next = dirname($recipePath) . '/' . basename($dependency);
+      $path = is_dir($next) ? $next : $this->findRecipe($dependency);
+      if ($path) {
+        $found = array_merge($found, $this->installLists($path, $seen));
+      }
+    }
+    return $found;
   }
 
   /**

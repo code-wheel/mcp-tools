@@ -862,6 +862,42 @@
                 }
             }
         },
+        "mcp_config_enable_module": {
+            "destructive": true,
+            "read_only": false,
+            "inputs": {
+                "allow_experimental": {
+                    "type": [
+                        "boolean"
+                    ],
+                    "required": false
+                },
+                "module": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": true
+                }
+            },
+            "outputs": {
+                "data": {
+                    "type": [
+                        "array",
+                        "object"
+                    ]
+                },
+                "message": {
+                    "type": [
+                        "string"
+                    ]
+                },
+                "success": {
+                    "type": [
+                        "boolean"
+                    ]
+                }
+            }
+        },
         "mcp_config_export": {
             "destructive": true,
             "read_only": false,

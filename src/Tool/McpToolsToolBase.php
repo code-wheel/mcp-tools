@@ -176,7 +176,7 @@ abstract class McpToolsToolBase extends ToolBase {
    *   The values of the call.
    */
   private function unconfirmedFor(array $values): ?string {
-    if ($this->accessManager === NULL || !$this->accessManager->destructiveToolsNeedConfirmation() || $this->toolCallContext?->wasConfirmedByUser($this->getPluginId())) {
+    if ($this->accessManager === NULL || (!$this->accessManager->destructiveToolsNeedConfirmation() && !$this instanceof AlwaysAsksInterface) || $this->toolCallContext?->wasConfirmedByUser($this->getPluginId())) {
       return NULL;
     }
     $invoker = $this->getInvoker()?->id;

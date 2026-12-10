@@ -91,6 +91,13 @@ class UndoService {
     if (isset($record['undone_by'])) {
       return ['success' => FALSE, 'error' => "The call '$callId' was undone already.", 'code' => 'ALREADY_UNDONE'];
     }
+    if (($extensions = $this->extensionsChanged($record['changes'])) !== []) {
+      return [
+        'success' => FALSE,
+        'error' => sprintf("Nothing was undone: the call %s enabled or uninstalled %s. Undo does not change the list of modules and themes: written back, a module drops off the list with its tables and config left, and the site can break. Uninstalling a module is for the Extend page (drush pm:uninstall), and it deletes what the module stored; a theme, for the Appearance page.", $callId, implode(', ', $extensions)),
+        'code' => 'NOT_UNDOABLE',
+      ];
+    }
     // Drupal's access for each change, as on the site (EntityAccess): an
     // undo deletes what a call made, makes again what it deleted, and puts
     // back what it changed. Undoing one's own "made" deleted it whoever may
@@ -161,6 +168,36 @@ class UndoService {
         'message' => sprintf('Undone: %d changes of the call %s.', count($done), $callId),
       ],
     ];
+  }
+
+  /**
+   * The modules and themes a call enabled or uninstalled.
+   *
+   * By the list in core.extension as the call found it and as it is now.
+   * A recipe can enable modules, and mcp_config_enable_module does.
+   *
+   * @param array<int, array<string, mixed>> $changes
+   *   The call's changes.
+   *
+   * @return string[]
+   *   Their names; none when the call changed neither list.
+   */
+  protected function extensionsChanged(array $changes): array {
+    foreach ($changes as $change) {
+      if ($change['kind'] !== 'config' || $change['name'] !== 'core.extension') {
+        continue;
+      }
+      $before = (array) ($change['data_before'] ?? []);
+      $now = (array) $this->configFactory->get('core.extension')->getRawData();
+      $names = [];
+      foreach (['module', 'theme'] as $list) {
+        $was = array_keys((array) ($before[$list] ?? []));
+        $is = array_keys((array) ($now[$list] ?? []));
+        $names = array_merge($names, array_diff($is, $was), array_diff($was, $is));
+      }
+      return array_values(array_unique($names));
+    }
+    return [];
   }
 
   /**

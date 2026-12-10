@@ -4,6 +4,57 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta49] - 2026-12-09
+
+### Added
+
+- **`mcp_config_enable_module`** (`mcp_tools_config`): enable a module that
+  is already in the site's codebase, with the modules it needs, after the
+  checks the Extend page makes (the module list read again, Drupal core
+  and PHP versions, the versions a module asks of the modules it needs,
+  Drupal's checks before an install). It never downloads code: for a
+  module that is not there it says `composer require drupal/<name>` (the
+  user's) and names close names that are there. It needs the admin scope
+  and Drupal's "administer modules", on every site, and is refused in
+  config-only mode (an install can make content). The answer names what
+  got enabled and the new permissions no role has yet. Uninstalling is not
+  offered.
+- **A person's yes before every module is enabled, on every site.** Other
+  strong calls follow the site's setting for a client that cannot ask;
+  this one does not (a new `AlwaysAsksInterface`): a client that cannot
+  ask its user, Drupal AI and MCP Server are refused, or the approval
+  queue decides.
+- **Modules never enabled through MCP**, by this tool or by a recipe
+  (`mcp_recipes_create` and `mcp_recipes_apply`, nested recipes too): MCP
+  Tools' own, other ways in for AI clients (MCP Server, the mcp module,
+  Tool API's AI connector), web APIs an AI client's login could use
+  outside MCP Tools' rules (JSON:API, REST, GraphQL), and modules that run
+  PHP or show the site's secrets (devel, php, views_php, webprofiler,
+  masquerade, backup_migrate and others). The tool also refuses modules
+  that bring Tool API tools (which tools an agent gets is the user's to
+  choose), experimental modules unless `allow_experimental`, deprecated,
+  hidden and test modules. The question for a recipe no person has read
+  now names what it installs.
+
+### Fixed
+
+- **Undo no longer writes the module list back** (`mcp_tools_undo`). A call
+  that enabled or uninstalled a module or theme (a recipe can) was "undone"
+  by putting `core.extension` back: the module dropped off the list with
+  its tables and config left, and the site could break. Such a call is now
+  refused whole, also on the undo page.
+- **A long STDIO session kept a call's yes and approval only until the
+  first container rebuild.** After a tool that clears all caches or enables
+  a module, a yes the user gave, or an approval a person granted in the
+  queue, was missing from the tool's own check: the call was refused again,
+  and the queue opened a second request for an approved call. Audit lines
+  after such a rebuild had no call ID. The call's state now lasts as long
+  as the call.
+- **`mcp_tools_check_security_updates` named an output key that is not
+  there** ("security"); it is `is_security_update`.
+- **The project page said 7 of 10 for the zero-to-one benchmark**; it is 10
+  of 10 since 1.0.0-beta48.
+
 ## [1.0.0-beta48] - 2026-12-09
 
 ### Added

@@ -2,7 +2,7 @@
 
 Configuration management for MCP Tools.
 
-## Tools (5)
+## Tools (6)
 
 | Tool | Description |
 |------|-------------|
@@ -11,6 +11,26 @@ Configuration management for MCP Tools.
 | `mcp_config_mcp_changes` | List config created/modified via MCP |
 | `mcp_config_diff` | Show diff between active and sync config |
 | `mcp_config_preview` | Dry-run mode: preview what an operation would do |
+| `mcp_config_enable_module` | Enable a module that is in the codebase, with the modules it needs (a person's yes first, on every site) |
+
+
+## Enabling a module
+
+`mcp_config_enable_module` enables a module that is already in the
+codebase; adding code (`composer require`, Project Browser) stays the
+user's. It runs only after a person's yes: the client's user, where the
+client can ask, or a person in Drupal through the approval queue
+(`mcp_tools_approval`). A client that cannot ask is refused, whatever
+"Strong calls need a confirmation" says. It needs the admin scope and
+Drupal's "administer modules".
+
+Never enabled through MCP, by this tool or a recipe: MCP Tools' own
+modules (`drush mcp-tools:setup` adds them), other ways in for AI clients,
+web APIs (JSON:API, REST, GraphQL), and modules that run PHP or show the
+site's secrets. The tool also refuses modules that bring Tool API tools,
+experimental modules unless `allow_experimental`, and deprecated, hidden
+and test modules. Undo does not take a module back out: uninstall it on
+the Extend page if you must (it deletes what the module stored).
 
 ## Why This Matters
 

@@ -291,6 +291,7 @@ This page is generated. Do not edit it by hand.
 - `mcp_config_diff` `{"config_name":"system.site"}`
 - `mcp_config_preview` `{"operation":"create_role","params":{"id":"sweep_preview","label":"Sweep preview"}}`
 - `mcp_config_export` `{"confirm":true}`
+- `mcp_config_enable_module` `{"module":"telephone"}`
 
 ## Recipes and templates
 

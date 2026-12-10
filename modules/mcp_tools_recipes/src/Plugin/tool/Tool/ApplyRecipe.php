@@ -108,10 +108,12 @@ class ApplyRecipe extends McpToolsToolBase implements AsksFirstInterface {
     if ($unreviewed === []) {
       return NULL;
     }
+    $installs = $this->recipesService->installsIn($recipeName);
     return sprintf(
-      'The recipe "%s" would be applied. It was written through MCP and no person has reviewed it (%s). A recipe can change any config and grant any permission.',
+      'The recipe "%s" would be applied. It was written through MCP and no person has reviewed it (%s). A recipe can change any config and grant any permission.%s',
       $recipeName,
       implode(', ', $unreviewed),
+      $installs === [] ? '' : ' It installs: ' . implode(', ', $installs) . '.',
     );
   }
 

@@ -16,7 +16,7 @@ You: "Create a blog with articles, categories, tags, and an editor role"
 AI:  Creates the content type, fields, vocabularies, role, and permissions
 ```
 
-- **245 tools:** 25 read-only tools in the base module and 220 more in 33
+- **246 tools:** 25 read-only tools in the base module and 221 more in 33
   optional submodules. They are [Tool API](https://www.drupal.org/project/tool)
   plugins.
 - **Its own MCP server:** STDIO through Drush for local work, HTTP with
@@ -330,7 +330,7 @@ model.
 The base module also offers read-only MCP resources (for example
 `drupal://site/status`) and prompts (for example `mcp_tools/site-brief`).
 
-### Submodules: 220 tools in 33 submodules
+### Submodules: 221 tools in 33 submodules
 
 Enable what you need. Each submodule lists its tools in its own
 `README.md`, and [docs/TOOL_EXAMPLES.md](docs/TOOL_EXAMPLES.md) has a
@@ -351,7 +351,7 @@ real call for every tool.
 | `mcp_tools_theme` | 8 | Theme settings, enable and disable |
 | `mcp_tools_layout_builder` | 9 | Layout sections, blocks, plugins (needs `layout_builder`) |
 | `mcp_tools_recipes` | 6 | Drupal Recipes. Needs the `admin` scope. |
-| `mcp_tools_config` | 5 | Configuration diff, export, change tracking, preview |
+| `mcp_tools_config` | 6 | Configuration diff, export, change tracking, preview; enable a module that is in the codebase |
 | `mcp_tools_paragraphs` | 6 | Paragraph types and fields (needs `paragraphs`) |
 | `mcp_tools_moderation` | 8 | Content moderation (needs `content_moderation`) |
 | `mcp_tools_scheduler` | 5 | Scheduled publishing (needs `scheduler`) |

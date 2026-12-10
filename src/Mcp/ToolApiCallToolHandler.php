@@ -24,6 +24,7 @@ use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\mcp_tools\Service\OtherModules;
 use Drupal\mcp_tools\Service\JsonText;
 use Drupal\mcp_tools\Service\SecretRedactor;
+use Drupal\mcp_tools\Tool\AlwaysAsksInterface;
 use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\DryRunInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
@@ -752,7 +753,10 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
     $canAsk = class_exists(ElicitationSchema::class)
       && \Fiber::getCurrent() !== NULL
       && (new ClientGateway($session))->supportsElicitation();
-    $siteInsists = (bool) $this->accessManager?->destructiveToolsNeedConfirmation();
+    // A tool that always asks (AlwaysAsksInterface) is not left to the
+    // site's setting: enabling a module runs code on the site.
+    $siteInsists = (bool) $this->accessManager?->destructiveToolsNeedConfirmation()
+      || (is_string($class) && is_a($class, AlwaysAsksInterface::class, TRUE));
     if (!$canAsk && !$siteInsists) {
       return $arguments;
     }

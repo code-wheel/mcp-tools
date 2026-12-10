@@ -225,4 +225,31 @@ final class UndoKernelTest extends KernelTestBase {
     $this->assertNull($storage->load($record->id()), 'A call older than keep_days was kept.');
   }
 
+  /**
+   * A call that enabled a module is not undone by writing the list back.
+   *
+   * Undo puts back what a call changed, and the module list is a setting
+   * (core.extension). Written back, the module drops off the list with its
+   * tables, config and field types left: not an uninstall, and a site that
+   * breaks. A recipe can enable modules, and mcp_config_enable_module does.
+   */
+  public function testACallThatEnabledAModuleIsNotUndone(): void {
+    $call = $this->call(function () {
+      $this->container->get('module_installer')->install(['contextual']);
+    });
+    // The install rebuilt the container: the next request sets its scopes.
+    \Drupal::service('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $result = \Drupal::service('mcp_tools_undo.undo')->undo($call);
+    $this->assertFalse($result['success'] ?? TRUE, json_encode($result));
+    $this->assertStringContainsString('contextual', $result['error']);
+    $this->assertStringContainsString('Nothing was undone', $result['error']);
+    $this->assertTrue(\Drupal::moduleHandler()->moduleExists('contextual'));
+    $this->assertArrayHasKey('contextual', \Drupal::config('core.extension')->get('module'));
+
+    // A person's undo on the site is refused the same way.
+    $byPerson = \Drupal::service('mcp_tools_undo.undo')->undo($call, TRUE);
+    $this->assertFalse($byPerson['success'] ?? TRUE, json_encode($byPerson));
+    $this->assertArrayHasKey('contextual', \Drupal::config('core.extension')->get('module'));
+  }
+
 }

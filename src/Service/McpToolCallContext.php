@@ -35,58 +35,56 @@ use Symfony\Component\HttpFoundation\RequestStack;
 class McpToolCallContext {
 
   /**
-   * The depth.
+   * The state of the call that is running, for the whole PHP process.
    *
-   * @var int
+   * A call outlives this service: a tool that enables a module or clears
+   * all caches rebuilds the container inside the call, and the new
+   * container makes a new instance. The STDIO server's handler kept the old
+   * one, so a yes or an approval it noted there was missing from the new
+   * one the tool asked (the approval queue opened a second request for a
+   * call a person had approved, 1.0.0-beta49's sweep), and the audit lines
+   * after the rebuild had no call ID. Every instance reads and writes this
+   * one state, as AccessManager keeps the STDIO session's scopes.
+   *
+   * - depth: how deep the calls are nested;
+   * - correlationId: the ID of the outermost call;
+   * - confirmed: the yeses of the client's user, by fiber, then by plugin
+   *   ID. One flag for the process was a yes for every call in it: a call
+   *   that the STDIO server ran in another fiber while the asked one
+   *   waited, and a tool that a confirmed tool called (audit of
+   *   1.0.0-beta43). "*" is a yes for any tool of that fiber's call;
+   * - admitted: calls a person approved in Drupal, let in at the door and
+   *   not yet run, each for one tool and its arguments
+   *   (ApprovalGate::key()) with the approval request it took, taken once
+   *   by the tool's own check. Not per fiber: MCP Server's door checks a
+   *   call outside the fiber the MCP SDK then runs the tool in. Cleared
+   *   with the outermost call, as a yes is;
+   * - doors: open doors. MCP Server's door holds what it let in until its
+   *   POST ends. Not a call (no correlation ID, no caches reset): the tools
+   *   the POST runs are each a call of their own, as without the door;
+   * - approved: the approval request a call runs on, per fiber, for the
+   *   audit line.
+   *
+   * @var array{depth: int, correlationId: ?string, confirmed: array<int, array<string, true>>, admitted: array<int, array{0: string, 1: int}>, doors: int, approved: array<int, int>}
    */
-  private int $depth = 0;
+  private static array $call = self::IDLE;
 
   /**
-   * The correlation id.
-   *
-   * @var string|null
+   * The state with no call running.
    */
-  private ?string $correlationId = NULL;
-
   /**
-   * The yeses of the client's user: by fiber, then by plugin ID.
-   *
-   * One flag for the process was a yes for every call in it: a call that
-   * the STDIO server ran in another fiber while the asked one waited, and
-   * a tool that a confirmed tool called (audit of 1.0.0-beta43). "*" is a
-   * yes for any tool of that fiber's call.
-   *
-   * @var array<int, array<string, true>>
+   * The call this instance last emptied its container's copies for.
    */
-  private array $confirmed = [];
+  private ?string $freshFor = NULL;
 
-  /**
-   * Calls a person approved in Drupal, let in at the door and not yet run.
-   *
-   * Each is for one tool and its arguments (ApprovalGate::key()), with
-   * the approval request it took, and is taken once by the tool's own
-   * check. Not per fiber: MCP Server's door checks a call outside the
-   * fiber the MCP SDK then runs the tool in. Cleared with the outermost
-   * call, as a yes is.
-   *
-   * @var array<int, array{0: string, 1: int}>
-   */
-  private array $admitted = [];
-
-  /**
-   * Open doors: MCP Server's door holds what it let in until its POST ends.
-   *
-   * Not a call (no correlation ID, no caches reset): the tools the POST
-   * runs are each a call of their own, as without the door.
-   */
-  private int $doors = 0;
-
-  /**
-   * The approval request a call runs on, per fiber, for the audit line.
-   *
-   * @var array<int, int>
-   */
-  private array $approved = [];
+  private const IDLE = [
+    'depth' => 0,
+    'correlationId' => NULL,
+    'confirmed' => [],
+    'admitted' => [],
+    'doors' => 0,
+    'approved' => [],
+  ];
 
   /**
    * Constructs the context.
@@ -114,16 +112,28 @@ class McpToolCallContext {
     private readonly ?CacheBackendInterface $accessPolicyMemoryCache = NULL,
     private readonly ?EntityFieldManagerInterface $entityFieldManager = NULL,
     private readonly ?RequestStack $requestStack = NULL,
-  ) {}
+  ) {
+    // Made while a call runs (a container rebuilt inside it): that call
+    // goes on. Otherwise nothing of an earlier one is kept.
+    if (self::$call['depth'] === 0 && self::$call['doors'] === 0) {
+      self::$call = self::IDLE;
+    }
+  }
 
   /**
    * Mark the beginning of a tool call.
    */
   public function enter(): void {
-    if ($this->depth === 0) {
-      $this->correlationId = $this->generateCorrelationId();
-      $this->confirmed = [];
-      $this->approved = [];
+    if (self::$call['depth'] === 0) {
+      self::$call['correlationId'] = $this->generateCorrelationId();
+      self::$call['confirmed'] = [];
+      self::$call['approved'] = [];
+    }
+    // Each instance empties its own container's copies once per call: one
+    // made by a container rebuilt inside the call holds services of its own,
+    // which the outermost enter() did not reach.
+    if ($this->freshFor !== self::$call['correlationId']) {
+      $this->freshFor = self::$call['correlationId'];
       // State loads its values once per object. In the long-running stdio
       // server that would serve every call the values of the first read, so
       // each call starts like a new request: destruct() writes what the
@@ -174,22 +184,22 @@ class McpToolCallContext {
         $_SERVER['REQUEST_TIME_FLOAT'] = microtime(TRUE);
       }
     }
-    $this->depth++;
+    self::$call['depth']++;
   }
 
   /**
    * Mark the end of a tool call.
    */
   public function leave(): void {
-    if ($this->depth > 0) {
-      $this->depth--;
+    if (self::$call['depth'] > 0) {
+      self::$call['depth']--;
     }
-    if ($this->depth === 0) {
-      $this->correlationId = NULL;
-      $this->confirmed = [];
-      $this->approved = [];
-      if ($this->doors === 0) {
-        $this->admitted = [];
+    if (self::$call['depth'] === 0) {
+      self::$call['correlationId'] = NULL;
+      self::$call['confirmed'] = [];
+      self::$call['approved'] = [];
+      if (self::$call['doors'] === 0) {
+        self::$call['admitted'] = [];
       }
     }
   }
@@ -198,18 +208,18 @@ class McpToolCallContext {
    * MCP Server's door opens for a POST: what it lets in waits for the tools.
    */
   public function openDoor(): void {
-    $this->doors++;
+    self::$call['doors']++;
   }
 
   /**
    * The POST is done: what the door let in and no tool took goes.
    */
   public function closeDoor(): void {
-    if ($this->doors > 0) {
-      $this->doors--;
+    if (self::$call['doors'] > 0) {
+      self::$call['doors']--;
     }
-    if ($this->doors === 0 && $this->depth === 0) {
-      $this->admitted = [];
+    if (self::$call['doors'] === 0 && self::$call['depth'] === 0) {
+      self::$call['admitted'] = [];
     }
   }
 
@@ -233,14 +243,14 @@ class McpToolCallContext {
    *   The approval request.
    */
   public function noteApproval(int $requestId): void {
-    $this->approved[self::fiber()] = $requestId;
+    self::$call['approved'][self::fiber()] = $requestId;
   }
 
   /**
    * The approval request the running call was approved by, or NULL.
    */
   public function approvalRequest(): ?int {
-    return $this->approved[self::fiber()] ?? NULL;
+    return self::$call['approved'][self::fiber()] ?? NULL;
   }
 
   /**
@@ -255,7 +265,7 @@ class McpToolCallContext {
    */
   public function admitApproved(string $pluginId, array $arguments, int $requestId): void {
     try {
-      $this->admitted[] = [ApprovalGate::key($pluginId, $arguments), $requestId];
+      self::$call['admitted'][] = [ApprovalGate::key($pluginId, $arguments), $requestId];
     }
     catch (\InvalidArgumentException) {
       // Arguments that cannot be compared: no call can take it.
@@ -283,9 +293,9 @@ class McpToolCallContext {
     catch (\InvalidArgumentException) {
       return NULL;
     }
-    foreach ($this->admitted as $at => [$admitted, $requestId]) {
+    foreach (self::$call['admitted'] as $at => [$admitted, $requestId]) {
       if ($admitted === $key) {
-        unset($this->admitted[$at]);
+        unset(self::$call['admitted'][$at]);
         return $requestId;
       }
     }
@@ -302,7 +312,7 @@ class McpToolCallContext {
    *   The tool the yes was for, or NULL for any tool of this call.
    */
   public function markConfirmedByUser(?string $pluginId = NULL): void {
-    $this->confirmed[self::fiber()][$pluginId ?? '*'] = TRUE;
+    self::$call['confirmed'][self::fiber()][$pluginId ?? '*'] = TRUE;
   }
 
   /**
@@ -312,7 +322,7 @@ class McpToolCallContext {
    *   The tool that asks, or NULL for a yes to anything in this call.
    */
   public function wasConfirmedByUser(?string $pluginId = NULL): bool {
-    $mine = $this->confirmed[self::fiber()] ?? [];
+    $mine = self::$call['confirmed'][self::fiber()] ?? [];
     return $pluginId === NULL ? $mine !== [] : isset($mine['*']) || isset($mine[$pluginId]);
   }
 
@@ -328,14 +338,14 @@ class McpToolCallContext {
    * Returns whether a tool call is currently executing.
    */
   public function isActive(): bool {
-    return $this->depth > 0;
+    return self::$call['depth'] > 0;
   }
 
   /**
    * Returns a correlation ID for the current tool call (if active).
    */
   public function getCorrelationId(): ?string {
-    return $this->correlationId;
+    return self::$call['correlationId'];
   }
 
   /**

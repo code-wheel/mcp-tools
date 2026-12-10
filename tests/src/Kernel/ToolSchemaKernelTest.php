@@ -91,7 +91,8 @@ final class ToolSchemaKernelTest extends KernelTestBase {
     // mcp_content_edit_text, 166 with mcp_content_embed_markup, 169 with
     // the three revision tools, 170 with mcp_moderation_review_queue, 171
     // with mcp_moderation_set_workflow_types (beta33).
-    $this->assertCount(173, $mcpDefinitions);
+    // 174 with mcp_config_enable_module (beta49).
+    $this->assertCount(174, $mcpDefinitions);
 
     $converter = new ToolApiSchemaConverter();
     foreach ($mcpDefinitions as $pluginId => $definition) {
