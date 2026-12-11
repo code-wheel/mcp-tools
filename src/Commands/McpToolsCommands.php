@@ -140,6 +140,7 @@ class McpToolsCommands extends DrushCommands {
       'mcp_tools_sitemap' => 'Sitemap (requires simple_sitemap)',
       'mcp_tools_entity_clone' => 'Entity clone (requires entity_clone)',
       'mcp_tools_ultimate_cron' => 'Ultimate Cron (requires ultimate_cron)',
+      'mcp_tools_field_group' => 'Field groups (requires field_group)',
     ];
 
     // Infrastructure submodules.

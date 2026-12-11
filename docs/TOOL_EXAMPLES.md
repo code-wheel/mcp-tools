@@ -25,6 +25,8 @@ This page is generated. Do not edit it by hand.
 - `mcp_structure_add_field` `{"bundle":"sweep_page","field_name":"sweep_level","field_type":"list_integer","label":"Level","allowed_values":[1,2]}`
 - `mcp_structure_set_field_display` `{"bundle":"sweep_page","field_name":"sweep_note","formatter":"string","settings":{"link_to_entity":true},"label":"hidden","weight":-5}`
 - `mcp_structure_set_field_widget` `{"bundle":"sweep_page","field_name":"sweep_note","widget":"string_textfield","settings":{"placeholder":"Sweep note"},"weight":-4}`
+- `mcp_field_group_set` `{"bundle":"sweep_page","group_name":"sweep_group","label":"Sweep group","children":["sweep_note"]}`
+- `mcp_field_group_list` `{"bundle":"sweep_page"}`
 - `mcp_structure_scaffold_content_type` `{"id":"sweep_event","label":"Sweep event","fields":[{"name":"place","type":"string","label":"Place"}],"include_body":true}`
 - `mcp_structure_create_role` `{"id":"sweep_role","label":"Sweep role","permissions":["access content"]}`
 - `mcp_structure_grant_permissions` `{"role":"sweep_role","permissions":["view own unpublished content"]}`

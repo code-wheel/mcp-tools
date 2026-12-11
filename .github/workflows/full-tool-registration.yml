@@ -1,6 +1,6 @@
 # =============================================================================
 # Full Tool Registration Workflow
-# Installs optional contrib dependencies and verifies all 227 tools register.
+# Installs optional contrib dependencies and verifies all 246 tools register.
 # Intended for scheduled/manual runs (not every PR) to keep CI fast and stable.
 # =============================================================================
 
@@ -21,7 +21,7 @@ env:
 
 jobs:
   all-tools-register:
-    name: Verify All 227 Tools Register
+    name: Verify All 246 Tools Register
     runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
     services:
       mysql:
@@ -63,6 +63,7 @@ jobs:
           # Optional contrib dependencies for all submodules.
           composer require \
             drupal/entity_clone:^2@beta \
+            "drupal/field_group:^4.1 || ^5@beta" \
             drupal/metatag \
             drupal/migrate_plus:^6 \
             drupal/migrate_tools:^6 \
@@ -107,7 +108,7 @@ jobs:
 
           # Enable all submodules.
           for module in mcp_tools_analysis mcp_tools_batch mcp_tools_blocks mcp_tools_cache mcp_tools_config \
-                        mcp_tools_content mcp_tools_cron mcp_tools_entity_clone mcp_tools_image_styles \
+                        mcp_tools_content mcp_tools_cron mcp_tools_entity_clone mcp_tools_field_group mcp_tools_image_styles \
                         mcp_tools_jsonapi mcp_tools_layout_builder mcp_tools_media mcp_tools_menus mcp_tools_metatag \
                         mcp_tools_migration mcp_tools_moderation mcp_tools_paragraphs mcp_tools_pathauto \
                         mcp_tools_recipes mcp_tools_redirect mcp_tools_scheduler mcp_tools_search_api \
@@ -124,11 +125,11 @@ jobs:
           MCP_TOOL_COUNT=$(./vendor/bin/drush eval '$defs = \Drupal::service("plugin.manager.tool")->getDefinitions(); $defs = array_filter($defs, static fn($def): bool => str_starts_with($def->getProvider(), "mcp_tools")); echo count($defs);')
           echo "Registered MCP Tools tools: $MCP_TOOL_COUNT"
 
-          if [ "$MCP_TOOL_COUNT" -ne 227 ]; then
-            echo "ERROR: Expected 227 MCP Tools tools, found $MCP_TOOL_COUNT"
+          if [ "$MCP_TOOL_COUNT" -ne 246 ]; then
+            echo "ERROR: Expected 246 MCP Tools tools, found $MCP_TOOL_COUNT"
             exit 1
           fi
-          echo "✓ All tools registered (227)"
+          echo "✓ All tools registered (246)"
 
       - name: Verify all tool schemas convert
         run: |
@@ -179,7 +180,7 @@ jobs:
         with:
           node-version: '20'
 
-      # Calls all 227 tools with real arguments through the STDIO server
+      # Calls all 246 tools with real arguments through the STDIO server
       # and the official JS SDK client. The script lives only in the dev
       # repo; the public mirror strips scripts/ on sync.
       - name: Call every tool for real

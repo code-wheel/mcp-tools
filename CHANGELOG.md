@@ -4,6 +4,21 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta50] - 2026-12-10
+
+### Added
+
+- **`mcp_tools_field_group`**, a new submodule for
+  [Field Group](https://www.drupal.org/project/field_group) (4.1 on
+  Drupal 11, 5.x for Drupal 12): group the fields of a form or a display
+  in details, fieldsets and tabs, as the content types of Drupal CMS do.
+  `mcp_field_group_set` makes or changes a group (label, format, the
+  fields and groups it holds, its parent, weight and format settings), and
+  `mcp_field_group_list` shows the groups and the fields in none. A field
+  is held by one group: put in another, it leaves the first. A tab goes in
+  a tabs group. Only fields shown on that form or display can be grouped.
+  It needs the write scope and Drupal's access to the form or display.
+
 ## [1.0.0-beta49] - 2026-12-09
 
 ### Added

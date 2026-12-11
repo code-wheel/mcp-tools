@@ -1,0 +1,10 @@
+services:
+  mcp_tools_field_group.field_group:
+    class: Drupal\mcp_tools_field_group\Service\FieldGroupService
+    arguments:
+      - '@entity_type.manager'
+      - '@entity_display.repository'
+      - '@plugin.manager.field_group.formatters'
+      - '@config.typed'
+      - '@mcp_tools.access_manager'
+      - '@mcp_tools.audit_logger'

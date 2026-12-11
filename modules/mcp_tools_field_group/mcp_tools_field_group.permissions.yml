@@ -1,0 +1,4 @@
+mcp_tools use field_group:
+  title: 'Use MCP field group tools (category: field_group)'
+  description: 'List and set the field groups of forms and displays via MCP.'
+  restrict access: true

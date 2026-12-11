@@ -165,6 +165,7 @@ class StatusController extends ControllerBase {
           'mcp_tools_sitemap' => $this->t('Sitemap (requires simple_sitemap)'),
           'mcp_tools_entity_clone' => $this->t('Entity clone (requires entity_clone)'),
           'mcp_tools_ultimate_cron' => $this->t('Ultimate Cron (requires ultimate_cron)'),
+          'mcp_tools_field_group' => $this->t('Field groups (requires field_group)'),
         ],
       ],
       'infra' => [

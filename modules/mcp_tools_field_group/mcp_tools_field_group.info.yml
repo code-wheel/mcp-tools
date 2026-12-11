@@ -1,0 +1,9 @@
+name: 'MCP Tools - Field Group'
+type: module
+description: 'Field Group: group the fields of a form or a display in details, fieldsets and tabs.'
+package: MCP Tools
+core_version_requirement: ^11 || ^12
+dependencies:
+  - mcp_tools:mcp_tools
+  - field_group:field_group
+lifecycle: experimental

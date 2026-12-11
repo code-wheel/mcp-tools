@@ -16,7 +16,7 @@ You: "Create a blog with articles, categories, tags, and an editor role"
 AI:  Creates the content type, fields, vocabularies, role, and permissions
 ```
 
-- **246 tools:** 25 read-only tools in the base module and 221 more in 33
+- **248 tools:** 25 read-only tools in the base module and 223 more in 34
   optional submodules. They are [Tool API](https://www.drupal.org/project/tool)
   plugins.
 - **Its own MCP server:** STDIO through Drush for local work, HTTP with
@@ -330,7 +330,7 @@ model.
 The base module also offers read-only MCP resources (for example
 `drupal://site/status`) and prompts (for example `mcp_tools/site-brief`).
 
-### Submodules: 221 tools in 33 submodules
+### Submodules: 223 tools in 34 submodules
 
 Enable what you need. Each submodule lists its tools in its own
 `README.md`, and [docs/TOOL_EXAMPLES.md](docs/TOOL_EXAMPLES.md) has a
@@ -356,6 +356,7 @@ real call for every tool.
 | `mcp_tools_moderation` | 8 | Content moderation (needs `content_moderation`) |
 | `mcp_tools_scheduler` | 5 | Scheduled publishing (needs `scheduler`) |
 | `mcp_tools_metatag` | 5 | Meta tags (needs `metatag`) |
+| `mcp_tools_field_group` | 2 | Field groups on forms and displays: details, fieldsets, tabs (needs `field_group`) |
 | `mcp_tools_image_styles` | 7 | Image styles and effects |
 | `mcp_tools_cache` | 6 | Cache clear, invalidate, rebuild |
 | `mcp_tools_cron` | 5 | Cron jobs and queues |

@@ -2306,6 +2306,145 @@
                 }
             }
         },
+        "mcp_field_group_list": {
+            "destructive": false,
+            "read_only": true,
+            "inputs": {
+                "bundle": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": true
+                },
+                "context": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": false
+                },
+                "entity_type": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": false
+                },
+                "mode": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": false
+                }
+            },
+            "outputs": {
+                "data": {
+                    "type": [
+                        "array",
+                        "object"
+                    ]
+                },
+                "message": {
+                    "type": [
+                        "string"
+                    ]
+                },
+                "success": {
+                    "type": [
+                        "boolean"
+                    ]
+                }
+            }
+        },
+        "mcp_field_group_set": {
+            "destructive": true,
+            "read_only": false,
+            "inputs": {
+                "bundle": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": true
+                },
+                "children": {
+                    "type": [
+                        "array"
+                    ],
+                    "items": [],
+                    "required": false
+                },
+                "context": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": false
+                },
+                "entity_type": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": false
+                },
+                "format_settings": {
+                    "type": [
+                        "object"
+                    ],
+                    "required": false
+                },
+                "format_type": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": false
+                },
+                "group_name": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": true
+                },
+                "label": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": false
+                },
+                "mode": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": false
+                },
+                "parent": {
+                    "type": [
+                        "string"
+                    ],
+                    "required": false
+                },
+                "weight": {
+                    "type": [
+                        "integer"
+                    ],
+                    "required": false
+                }
+            },
+            "outputs": {
+                "data": {
+                    "type": [
+                        "array",
+                        "object"
+                    ]
+                },
+                "message": {
+                    "type": [
+                        "string"
+                    ]
+                },
+                "success": {
+                    "type": [
+                        "boolean"
+                    ]
+                }
+            }
+        },
         "mcp_generate_alt_text": {
             "destructive": false,
             "read_only": false,
