@@ -8,20 +8,10 @@ use Drupal\ai\Attribute\FunctionCall;
 use Drupal\ai\Base\FunctionCallBase;
 use Drupal\ai\Service\FunctionCalling\ExecutableFunctionCallInterface;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
-use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\mcp_tools\Mcp\GatewayRunner;
 use Drupal\mcp_tools\Mcp\ToolApiGateway;
-use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
-use Drupal\mcp_tools\Mcp\ToolInputValidator;
-use Drupal\mcp_tools\Policy\ToolPolicy;
-use Drupal\mcp_tools\Policy\ToolRefusal;
-use Drupal\mcp_tools\Service\AccessManager;
-use Drupal\mcp_tools\Tool\McpToolsToolBase;
-use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\Invoker;
-use Drupal\tool\Tool\ToolDefinition;
-use Drupal\tool\Tool\ToolOperation;
-use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -55,19 +45,9 @@ final class GatewayFunctionCall extends FunctionCallBase implements ExecutableFu
   private const RUN_HINT = "\nThis agent runs a tool only through mcp_tools_execute_tool, with tool_name and arguments: call no other name.";
 
   /**
-   * The Tool API plugin manager.
+   * What finds, describes and runs a tool, with the site's rules around it.
    */
-  protected PluginManagerInterface $toolManager;
-
-  /**
-   * What runs a tool: Tool API's runner, with the site's rules around it.
-   */
-  protected ToolPolicy $toolPolicy;
-
-  /**
-   * The scopes and modes of this site.
-   */
-  protected AccessManager $accessManager;
+  protected GatewayRunner $runner;
 
   /**
    * The config factory, for the operations opened to Drupal AI.
@@ -90,9 +70,7 @@ final class GatewayFunctionCall extends FunctionCallBase implements ExecutableFu
       $container->get('ai.context_definition_normalizer'),
       $container->get('plugin.manager.ai_data_type_converter'),
     );
-    $instance->toolManager = $container->get('plugin.manager.tool');
-    $instance->toolPolicy = $container->get('mcp_tools.tool_policy');
-    $instance->accessManager = $container->get('mcp_tools.access_manager');
+    $instance->runner = $container->get('mcp_tools.gateway_runner');
     $instance->configFactory = $container->get('config.factory');
     return $instance;
   }
@@ -109,12 +87,13 @@ final class GatewayFunctionCall extends FunctionCallBase implements ExecutableFu
       $this->output = self::payload(FALSE, $unreadable);
       return;
     }
-    $gateway = new ToolApiGateway($this->toolManager, new ToolApiSchemaConverter(), new NullLogger(), TRUE, 'mcp_tools', NULL, NULL, $this->accessManager);
+    // Drupal AI's gateway reaches other modules' tools too, as before.
+    $gateway = $this->runner->gateway(TRUE);
     try {
       $this->output = match ($this->getPluginDefinition()['gateway_tool'] ?? '') {
         ToolApiGateway::DISCOVER_TOOL => self::text($gateway->discoverTools($this->value('query'), $this->value('limit') === NULL ? NULL : (int) $this->value('limit'))) . self::RUN_HINT,
         ToolApiGateway::GET_INFO_TOOL => self::text($gateway->getToolInfo((string) $this->value('tool_name'))) . self::RUN_HINT,
-        ToolApiGateway::EXECUTE_TOOL => $this->run($gateway, (string) $this->value('tool_name'), $this->value('arguments')),
+        ToolApiGateway::EXECUTE_TOOL => $this->run((string) $this->value('tool_name'), $this->value('arguments')),
         default => 'Error: no gateway tool is bound to this function call.',
       };
     }
@@ -125,33 +104,15 @@ final class GatewayFunctionCall extends FunctionCallBase implements ExecutableFu
 
   /**
    * Runs one tool by its name, as the function call of that tool would.
+   *
+   * GatewayRunner, which MCP Server's run tool shares: only an operation
+   * this site opened to Drupal AI, then the tool's rules.
    */
-  private function run(ToolApiGateway $gateway, string $name, mixed $arguments): string {
-    $info = $gateway->getToolProvider()->getTool($name);
-    $definition = $info === NULL ? NULL : $this->toolManager->getDefinition((string) ($info->metadata['plugin_id'] ?? $name), FALSE);
-    if (!$definition instanceof ToolDefinition) {
-      return self::payload(FALSE, "Unknown tool '$name'." . ToolApiGateway::FIND_HINT);
-    }
-    $operation = ($definition->getOperation() ?? ToolOperation::Transform)->value;
+  private function run(string $name, mixed $arguments): string {
     $exposed = $this->configFactory->get('mcp_tools_ai.settings')->get('exposed_operations') ?? ['read', 'explain'];
-    $open = array_map('strtolower', (array) $exposed);
-    if (!in_array($operation, $open, TRUE)) {
-      $opened = implode(', ', $open);
-      return self::payload(FALSE, "$name is a '$operation' tool, and this site opens only $opened tools to Drupal AI. Nothing was run.");
-    }
-    $arguments = is_array($arguments) ? $arguments : [];
-    $check = (new ToolInputValidator(new ToolApiSchemaConverter(), new NullLogger()))->validate($definition, $arguments);
-    if (!$check['valid']) {
-      $problems = array_map(static fn(array $error): string => trim(($error['path'] ?? '') . ' ' . ($error['message'] ?? '')), $check['errors']);
-      return self::payload(FALSE, 'Nothing was run: the arguments do not fit the tool. ' . implode('; ', $problems) . ' ' . ToolApiGateway::GET_INFO_TOOL . ' gives its inputs.');
-    }
-    $outcome = $this->toolPolicy->run($definition, $arguments, new Invoker('mcp_tools_ai'));
-    if ($outcome instanceof ToolRefusal) {
-      return self::payload(FALSE, $outcome->message, $outcome->reason === ToolRefusal::LIMIT ? ['retry_after' => $outcome->retryAfter] : []);
-    }
-    $result = $outcome->getResult();
-    $denied = !$outcome->hasExecuted() && $result->getFailureCategory() === FailureCategory::Access;
-    return self::payload($result->isSuccess(), $denied ? 'Access denied.' : McpToolsToolBase::plainMessage($result->getMessage()), [], $result->getContextValues());
+    $outcome = $this->runner->run($name, $arguments, new Invoker('mcp_tools_ai'), (array) $exposed, 'Drupal AI', TRUE);
+    $extra = array_key_exists('retry_after', $outcome) ? ['retry_after' => $outcome['retry_after']] : [];
+    return self::payload($outcome['success'], $outcome['message'], $extra, $outcome['data']);
   }
 
   /**

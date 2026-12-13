@@ -98,7 +98,7 @@ your results by hand may differ.
 
 Inside the site, with Drupal AI and our `mcp_tools_ai` bridge
 (experimental): `gpt-oss:20b` did 11, 12 and 12 with 1.0.0-beta21, given
-the 72 tools of seven of our modules. All 248 do not fit a local model's
+the 72 tools of seven of our modules. All 251 do not fit a local model's
 context that way. The one miss was an error of Drupal AI itself, when
 the model called a function it had not been offered.
 
@@ -217,6 +217,12 @@ drush en mcp_server mcp_server_tool_bridge
    (which also holds them to MCP Tools' rules there):
    `drush mcp-tools:bridge` maps every enabled MCP Tools tool
    (`--read-only` only the tools that read, `--remove` takes them away).
+   `drush mcp-tools:bridge --gateway` maps only the gateway's three
+   tools, `tool_api__mcp_gateway_find`, `tool_api__mcp_gateway_describe`
+   and `tool_api__mcp_gateway_run`: the client reaches every MCP Tools
+   tool through them, as with our own server's gateway mode, and each tool
+   that is run keeps its own rules. The role needs
+   `mcp_tools use gateway` too.
    By hand: one config entity per tool at
    `/admin/config/services/mcp-server/tools` (the form autocompletes Tool
    API tool names). Nothing is exposed by default.

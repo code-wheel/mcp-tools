@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools_policy\Commands;
 
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Tool\GatewayToolInterface;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolOperation;
 use Drush\Attributes as CLI;
@@ -45,14 +46,31 @@ class McpToolsPolicyCommands extends DrushCommands {
   #[CLI\Command(name: 'mcp-tools:bridge', aliases: ['mcp-bridge'])]
   #[CLI\Option(name: 'read-only', description: 'Map only the tools that read')]
   #[CLI\Option(name: 'remove', description: "Take away MCP Tools' mappings (and only those)")]
+  #[CLI\Option(name: 'gateway', description: "Map only the gateway's three tools (find, describe, run), which reach every tool")]
   #[CLI\Usage(name: 'drush mcp-tools:bridge', description: 'Serve every enabled MCP Tools tool through MCP Server')]
   #[CLI\Usage(name: 'drush mcp-tools:bridge --read-only', description: 'Serve only the tools that read')]
-  public function bridge(array $options = ['read-only' => FALSE, 'remove' => FALSE]): int {
+  #[CLI\Usage(name: 'drush mcp-tools:bridge --gateway', description: 'Serve the gateway: every tool through three, for about 660 tokens')]
+  public function bridge(array $options = ['read-only' => FALSE, 'remove' => FALSE, 'gateway' => FALSE]): int {
+    $gatewayAsked = !empty($options['gateway']);
+    if ($gatewayAsked && !empty($options['read-only']) && empty($options['remove'])) {
+      $this->io()->error("--read-only picks the tools that read, one by one, and would leave out the gateway's run. With --gateway, what run may do is what the connection may do: give MCP Server's connections only the read scope (Default scopes, in MCP Tools' settings). Nothing was mapped.");
+      return 1;
+    }
     $storage = $this->entityTypeManager->getStorage('mcp_tool_config');
     $ours = [];
+    $oneByOne = [];
     foreach ($this->toolManager->getDefinitions() as $id => $definition) {
       if ($definition instanceof ToolDefinition && str_starts_with((string) ($definition->getProvider() ?? ''), 'mcp_tools')) {
-        $ours[(string) $id] = $definition;
+        // The gateway's three reach every tool: mapped with --gateway, not
+        // among the tools mapped one by one. --remove alone takes away
+        // both; with --gateway, the three only.
+        $gateway = is_a((string) $definition->getClass(), GatewayToolInterface::class, TRUE);
+        if ((!empty($options['remove']) && !$gatewayAsked) || $gateway === $gatewayAsked) {
+          $ours[(string) $id] = $definition;
+        }
+        elseif (!$gateway) {
+          $oneByOne[(string) $id] = $definition;
+        }
       }
     }
     $existing = [];
@@ -100,6 +118,13 @@ class McpToolsPolicyCommands extends DrushCommands {
     }
 
     $this->io()->success(sprintf('Mapped %d MCP Tools tools into Tool Bridge%s.', $made, $already ? " ($already were mapped already)" : ''));
+    if ($gatewayAsked) {
+      $this->io()->text("Clients see them as tool_api__mcp_gateway_find, tool_api__mcp_gateway_describe and tool_api__mcp_gateway_run. Each tool that is run keeps its own rules and permission; a user needs 'Use the MCP Tools gateway on MCP Server' to call the three.");
+      $still = count(array_intersect_key($existing, $oneByOne));
+      if ($still > 0) {
+        $this->io()->note(sprintf("%d MCP Tools tools are still mapped one by one, and a client is sent each of them too (about %s tokens). For the gateway alone: drush mcp-tools:bridge --remove, then drush mcp-tools:bridge --gateway.", $still, number_format($still * 300)));
+      }
+    }
     foreach ($skipped as $id) {
       $this->io()->text("Not mapped: $id (a config of that name is there, for another tool).");
     }
@@ -107,8 +132,8 @@ class McpToolsPolicyCommands extends DrushCommands {
       'MCP Server lists them as tool_api__<tool id>, for example tool_api__mcp_create_content.',
       "mcp_tools_policy holds them to MCP Tools' rules there: scopes, read-only mode, write limits, the audit log, a yes before a strong call.",
     ]);
-    if ($made + $already > 60) {
-      $this->io()->note(sprintf("%d tools cost a client about %s tokens of tool descriptions on every connection. Map fewer with --read-only, or use MCP Tools' own server in gateway mode (about 660 tokens for all of them).", $made + $already, number_format(($made + $already) * 300)));
+    if (!$gatewayAsked && $made + $already > 60) {
+      $this->io()->note(sprintf("%d tools cost a client about %s tokens of tool descriptions on every connection. Map fewer with --read-only, or only the gateway with --gateway (about 660 tokens for all of them).", $made + $already, number_format(($made + $already) * 300)));
     }
     return 0;
   }

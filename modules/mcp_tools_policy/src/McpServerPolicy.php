@@ -15,9 +15,7 @@ use Drupal\mcp_tools\Policy\ToolRefusal;
 use Drupal\tool\Tool\ToolDefinition;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Utils;
-use Mcp\Event\ErrorEvent;
 use Mcp\Schema\JsonRpc\Error;
-use Mcp\Event\ResponseEvent;
 use Mcp\Schema\JsonRpc\Request;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -66,11 +64,20 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
 
   /**
    * {@inheritdoc}
+   *
+   * The MCP SDK's events are in Mcp\Event up to mcp/sdk 0.9 and in
+   * Mcp\Server\Event from 0.10, which MCP Server 2.0.0-beta8 and its
+   * bridge's 1.0.0-beta6 ask for. The dispatcher names an event by its
+   * class: listening under the 0.9 names only, no call through MCP Server
+   * on 0.10 had its audit line, and no count was given back (the Drupal 12
+   * trial, 2026-12-13). Both names are listened to; a site has one SDK.
    */
   public static function getSubscribedEvents(): array {
     return [
-      ResponseEvent::class => 'onResponse',
-      ErrorEvent::class => 'onError',
+      'Mcp\Server\Event\ResponseEvent' => 'onResponse',
+      'Mcp\Event\ResponseEvent' => 'onResponse',
+      'Mcp\Server\Event\ErrorEvent' => 'onError',
+      'Mcp\Event\ErrorEvent' => 'onError',
     ];
   }
 
@@ -228,8 +235,12 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
 
   /**
    * A call that was let in has an answer: its audit line.
+   *
+   * @param object $event
+   *   The SDK's ResponseEvent: Mcp\Server\Event\ResponseEvent (mcp/sdk 0.10)
+   *   or Mcp\Event\ResponseEvent (0.9 and before), alike in what is read.
    */
-  public function onResponse(ResponseEvent $event): void {
+  public function onResponse(object $event): void {
     $call = $this->take($event->getRequest());
     if ($call === NULL) {
       return;
@@ -248,8 +259,12 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
    * as far as anyone can tell. Its count stays and its line says it
    * failed: every error gave the count back and left no line, a write
    * that threw halfway among them (audit of 1.0.0-beta43).
+   *
+   * @param object $event
+   *   The SDK's ErrorEvent: Mcp\Server\Event\ErrorEvent (mcp/sdk 0.10) or
+   *   Mcp\Event\ErrorEvent (0.9 and before), alike in what is read.
    */
-  public function onError(ErrorEvent $event): void {
+  public function onError(object $event): void {
     $call = $this->take($event->getRequest());
     if ($call === NULL) {
       return;

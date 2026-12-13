@@ -1,0 +1,4 @@
+mcp_tools use gateway:
+  title: 'Use the MCP Tools gateway on MCP Server (category: gateway)'
+  description: "Find, describe and run MCP Tools' tools by name through MCP Server's Tool Bridge. Each tool that is run still needs its own permission."
+  restrict access: true

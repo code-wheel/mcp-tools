@@ -21,6 +21,9 @@ final class ToolOperationDeclarationTest extends UnitTestCase {
    * First words of tool classes that change something.
    */
   private const WRITE_WORDS = [
+    // The gateway's run on MCP Server: it may change the site, as the tool
+    // it runs does (checked before the read word 'Gateway').
+    'GatewayRun',
     'Activate',
     'Add',
     'Allow',
@@ -73,6 +76,9 @@ final class ToolOperationDeclarationTest extends UnitTestCase {
     'Discover',
     'Embed',
     'Find',
+    // The gateway's tools for MCP Server (GatewayToolInterface): find and
+    // describe read. GatewayRun, a write, is in the other list.
+    'Gateway',
     'Get',
     'List',
     'Preview',

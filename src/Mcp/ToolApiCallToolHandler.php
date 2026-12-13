@@ -511,7 +511,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
     // then read as one permission called ["access content"].
     $wantsStructure = $definition instanceof ListInputDefinition
       || $definition instanceof MapInputDefinition
-      || $definition->isMultiple()
+      || ToolApiSchemaConverter::isMultiple($definition)
       || $dataType === 'list'
       || $dataType === 'map';
     if ($wantsStructure && is_string($argument) && preg_match('/^\s*[\[{]/', $argument)) {
@@ -521,7 +521,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       }
     }
 
-    if ($definition instanceof ListInputDefinition || $definition->isMultiple() || $dataType === 'list') {
+    if ($definition instanceof ListInputDefinition || ToolApiSchemaConverter::isMultiple($definition) || $dataType === 'list') {
       if (!is_array($argument) && $argument !== NULL && $argument !== '') {
         $argument = [$argument];
       }

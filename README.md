@@ -16,7 +16,7 @@ You: "Create a blog with articles, categories, tags, and an editor role"
 AI:  Creates the content type, fields, vocabularies, role, and permissions
 ```
 
-- **248 tools:** 25 read-only tools in the base module and 223 more in 34
+- **251 tools:** 25 read-only tools in the base module and 226 more in 35
   optional submodules. They are [Tool API](https://www.drupal.org/project/tool)
   plugins.
 - **Its own MCP server:** STDIO through Drush for local work, HTTP with
@@ -83,8 +83,9 @@ A workflow that fits:
 - [Tool API](https://www.drupal.org/project/tool) 1.0.0-beta12 or later
 - `mcp/sdk` 0.6 to 0.7.1, 0.9 or 0.10. Composer picks it. 0.8 is
   skipped: it has a security advisory. From 0.9 the server also speaks
-  the 2026-07-28 revision of MCP. Next to MCP Server 2.0.0-beta7 and
-  later, Composer picks 0.9, which is what MCP Server requires.
+  the 2026-07-28 revision of MCP. Next to MCP Server 2.0.0-beta7,
+  Composer picks 0.9; next to 2.0.0-beta8 and its bridge's 1.0.0-beta6,
+  0.10. That is what MCP Server requires.
 
 ## Install
 
@@ -154,24 +155,27 @@ composer require drupal/ai:^1.6@beta
 If you added `drupal/field_validation` to the lenient list for an
 earlier version of these steps, you can take it out again.
 
-What we ran on Drupal 12.0.0-beta2 and 12.0.0-rc1: a new site built with
-these steps, our server over STDIO and HTTP with the official JavaScript
-and Python clients, and our unit and kernel tests. On rc1 also the tests
+What we ran on Drupal 12.0.0 (2026-12-13): our unit and kernel tests (PHP
+8.5), with the submodules for Pathauto, Migrate Plus, Search API, Trash
+and Metatag on their Drupal 12 releases. On 12.0.0-beta2 and 12.0.0-rc1
+also: a new site built with these steps, our server over STDIO and HTTP
+with the official JavaScript and Python clients. On rc1 also the tests
 of `mcp_tools_ai` with Drupal AI 1.6.0-beta1 (on a new site with
 `field_validation` 3.0.2 and no lenient entry for it, 2026-12-08), and of the submodules for
 Pathauto, Migrate Plus, Search API, Trash and Metatag (2.2.8) with their
 Drupal 12 releases. Not yet: every tool on Drupal 12.
 
 Some submodules are third-party integrations with a module that does
-not allow Drupal 12 yet (checked 2026-12-02). They can be enabled there
+not allow Drupal 12 yet (checked 2026-12-10). They can be enabled there
 once it does:
 `mcp_tools_paragraphs` (Paragraphs),
 `mcp_tools_webform` (Webform), `mcp_tools_redirect` (Redirect),
 `mcp_tools_scheduler` (Scheduler), `mcp_tools_sitemap` (Simple XML
 Sitemap), `mcp_tools_ultimate_cron` (Ultimate Cron),
 `mcp_tools_entity_clone` (Entity Clone), `mcp_tools_oauth` (Simple
-OAuth), `mcp_tools_mcp_server` and `mcp_tools_policy` (MCP Server). The
-base module and the other submodules work without them.
+OAuth), `mcp_tools_mcp_server` (MCP Server 1.x) and `mcp_tools_policy`
+(MCP Server's Tool Bridge; MCP Server itself allows Drupal 12 since
+2.0.0-beta8). The base module and the other submodules work without them.
 
 To run the tools on Drupal 12, use MCP Tools' own server: STDIO
 (`drush mcp-tools:serve`) or the HTTP endpoint (`mcp_tools_remote`). It
@@ -274,7 +278,10 @@ Every tool is a plain Tool API plugin, so you do not need our server:
 - **[MCP Server](https://www.drupal.org/project/mcp_server) 2.x** with
   its [Tool Bridge](https://www.drupal.org/project/mcp_server_tool_bridge).
   You pick each exposed tool in the bridge's settings, or map them all
-  at once with `drush mcp-tools:bridge` (from `mcp_tools_policy`). MCP Tools' own
+  at once with `drush mcp-tools:bridge` (from `mcp_tools_policy`). Or map
+  only the gateway's three, `drush mcp-tools:bridge --gateway`: a client
+  then finds, describes and runs every MCP Tools tool through them, for
+  about 660 tokens a connection in place of some 300 a tool. MCP Tools' own
   tools keep their scope and permission checks there. For the tools of
   other modules, the optional `mcp_tools_policy` submodule adds the same
   rules on MCP Server's HTTP endpoint. Tested before each release and by
@@ -330,7 +337,7 @@ model.
 The base module also offers read-only MCP resources (for example
 `drupal://site/status`) and prompts (for example `mcp_tools/site-brief`).
 
-### Submodules: 223 tools in 34 submodules
+### Submodules: 226 tools in 35 submodules
 
 Enable what you need. Each submodule lists its tools in its own
 `README.md`, and [docs/TOOL_EXAMPLES.md](docs/TOOL_EXAMPLES.md) has a
@@ -357,6 +364,7 @@ real call for every tool.
 | `mcp_tools_scheduler` | 5 | Scheduled publishing (needs `scheduler`) |
 | `mcp_tools_metatag` | 5 | Meta tags (needs `metatag`) |
 | `mcp_tools_field_group` | 2 | Field groups on forms and displays: details, fieldsets, tabs (needs `field_group`) |
+| `mcp_tools_policy` | 3 | On MCP Server: our rules on its endpoint, and the gateway's find, describe and run as tools of its Tool Bridge (needs `mcp_server`) |
 | `mcp_tools_image_styles` | 7 | Image styles and effects |
 | `mcp_tools_cache` | 6 | Cache clear, invalidate, rebuild |
 | `mcp_tools_cron` | 5 | Cron jobs and queues |

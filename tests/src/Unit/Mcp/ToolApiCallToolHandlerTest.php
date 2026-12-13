@@ -185,7 +185,10 @@ final class ToolApiCallToolHandlerTest extends UnitTestCase {
     $countDefinition->method('isRequired')->willReturn(TRUE);
     $countDefinition->method('getDescription')->willReturn(NULL);
     $countDefinition->method('getConstraints')->willReturn([]);
-    $countDefinition->method('isMultiple')->willReturn(FALSE);
+    // Tool API's 1.0.x branch has no isMultiple() (beta12 has it).
+    if (method_exists(InputDefinitionInterface::class, 'isMultiple')) {
+      $countDefinition->method('isMultiple')->willReturn(FALSE);
+    }
 
     $definition = new ToolDefinition([
       'id' => 'mcp_tools:validate',
@@ -248,7 +251,10 @@ final class ToolApiCallToolHandlerTest extends UnitTestCase {
     $countDefinition->method('isRequired')->willReturn(TRUE);
     $countDefinition->method('getDescription')->willReturn(NULL);
     $countDefinition->method('getConstraints')->willReturn([]);
-    $countDefinition->method('isMultiple')->willReturn(FALSE);
+    // Tool API's 1.0.x branch has no isMultiple() (beta12 has it).
+    if (method_exists(InputDefinitionInterface::class, 'isMultiple')) {
+      $countDefinition->method('isMultiple')->willReturn(FALSE);
+    }
 
     $definition = new ToolDefinition([
       'id' => 'other_module:tagged',

@@ -772,8 +772,11 @@ jobs:
       - name: Run the AI bridge kernel test
         run: |
           cd drupal
-          mkdir -p sites/simpletest/browser_output
-          SIMPLETEST_DB=sqlite://localhost/sites/default/files/test.sqlite \
+          # An absolute path, in a folder made here: a relative one is read
+          # from wherever the test runs, and on Drupal 11.5.0 SQLite could
+          # not open it there (2026-12-13, every test an error).
+          mkdir -p sites/simpletest/browser_output "$PWD/sqlite"
+          SIMPLETEST_DB="sqlite://localhost/$PWD/sqlite/test.sqlite" \
           BROWSERTEST_OUTPUT_DIRECTORY=sites/simpletest/browser_output \
             ./vendor/bin/phpunit -c web/core/phpunit.xml.dist \
             web/modules/contrib/mcp_tools/modules/mcp_tools_ai/tests/src/Kernel

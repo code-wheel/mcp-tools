@@ -107,8 +107,9 @@ class ListAvailableTools extends McpToolsToolBase {
       }
 
       // MCP Tools' own tools, by module: a tool ID of another module can
-      // start with mcp_ too (review of beta34, 2026-11-28).
-      if (!OtherModules::isOwn((string) ($definition->getProvider() ?? ''))) {
+      // start with mcp_ too (review of beta34, 2026-11-28). Not the
+      // gateway's tools for MCP Server, which are not offered here.
+      if (!OtherModules::offered($definition, FALSE)) {
         continue;
       }
 

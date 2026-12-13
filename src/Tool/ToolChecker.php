@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools\Tool;
 
 use Drupal\Component\Plugin\PluginManagerInterface;
+use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
@@ -105,7 +106,7 @@ final class ToolChecker {
         $structured = $input instanceof ListInputDefinition
           || $input instanceof MapInputDefinition
           || in_array($type, ['list', 'map'], TRUE)
-          || $input->isMultiple();
+          || ToolApiSchemaConverter::isMultiple($input);
         if ($structured) {
           $hasItems = ($input instanceof ListInputDefinition && $input->getItemDefinition() !== NULL)
             || ($input instanceof MapInputDefinition && $input->getPropertyDefinitions() !== []);

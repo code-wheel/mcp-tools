@@ -21,7 +21,7 @@ MCP Tools provides a comprehensive set of tools for AI assistants to interact wi
 │                         mcp_tools module                         │
 │  ┌──────────────────┐  ┌──────────────────┐  ┌───────────────┐  │
 │  │   Tool Plugins   │  │    Services      │  │ Access Control│  │
-│  │  (248 tools)     │  │ (Business Logic) │  │ (3 layers)    │  │
+│  │  (251 tools)     │  │ (Business Logic) │  │ (3 layers)    │  │
 │  └────────┬─────────┘  └────────┬─────────┘  └───────┬───────┘  │
 │           │                     │                    │          │
 │           └─────────────────────┼────────────────────┘          │
@@ -51,9 +51,9 @@ The base module provides:
 
 ### Submodules (43)
 
-34 of them hold tools, 223 in all. The other nine are our server
+35 of them hold tools, 226 in all. The other eight are our server
 (`mcp_tools_stdio`, `mcp_tools_remote`) and the bridges and helpers
-(`mcp_tools_ai`, `mcp_tools_policy`, `mcp_tools_mcp_server`,
+(`mcp_tools_ai`, `mcp_tools_mcp_server`,
 `mcp_tools_observability`, `mcp_tools_workspaces`, `mcp_tools_oauth`,
 `mcp_tools_approval`). The README has the list with the number of
 tools in each.

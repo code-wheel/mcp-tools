@@ -47,6 +47,15 @@ services:
   # The site's rules for a Tool API tool of any module: what the session may
   # do, the write limits, the audit line. It knows Tool API and nothing of
   # MCP. The MCP server and the Drupal AI bridge run tools through it.
+  # Runs one tool by name for a gateway that is not our own server (Drupal
+  # AI's function call, MCP Server's Tool API tool), with that tool's rules.
+  mcp_tools.gateway_runner:
+    class: Drupal\mcp_tools\Mcp\GatewayRunner
+    arguments:
+      - '@plugin.manager.tool'
+      - '@mcp_tools.tool_policy'
+      - '@mcp_tools.access_manager'
+
   mcp_tools.tool_policy:
     class: Drupal\mcp_tools\Policy\ToolPolicy
     arguments:

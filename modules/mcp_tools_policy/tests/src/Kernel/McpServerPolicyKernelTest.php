@@ -9,8 +9,6 @@ use Drupal\Tests\mcp_tools\Traits\ForeignToolTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use GuzzleHttp\Psr7\Response as HttpResponse;
 use GuzzleHttp\Psr7\ServerRequest;
-use Mcp\Event\ErrorEvent;
-use Mcp\Event\ResponseEvent;
 use Mcp\Schema\Content\TextContent;
 use Mcp\Schema\JsonRpc\Error;
 use Mcp\Schema\JsonRpc\Response;
@@ -152,7 +150,7 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
   private function ended(string $tool, int|string $id, bool $isError): void {
     $request = (new CallToolRequest($this->wireName($tool), []))->withId($id);
     $result = new CallToolResult([new TextContent('x')], $isError);
-    $this->container->get('event_dispatcher')->dispatch(new ResponseEvent(new Response($id, $result), $request, $this->createStub(SessionInterface::class)));
+    $this->container->get('event_dispatcher')->dispatch(new (self::sdkEvent('ResponseEvent'))(new Response($id, $result), $request, $this->createStub(SessionInterface::class)));
   }
 
   /**
@@ -250,7 +248,7 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
 
     $this->assertTrue($this->post($this->call('foreign_test_write', 1))['reached']);
     $request = (new CallToolRequest($this->wireName('foreign_test_write'), []))->withId(1);
-    $this->container->get('event_dispatcher')->dispatch(new ErrorEvent(Error::forInvalidParams('Invalid parameters', 1), $request, $this->createStub(SessionInterface::class), NULL));
+    $this->container->get('event_dispatcher')->dispatch(new (self::sdkEvent('ErrorEvent'))(Error::forInvalidParams('Invalid parameters', 1), $request, $this->createStub(SessionInterface::class), NULL));
 
     $this->assertTrue($this->post($this->call('foreign_test_write', 2))['reached'], 'There is room for one write again.');
     $this->assertFalse($this->post($this->call('foreign_test_write', 3))['reached']);
@@ -276,7 +274,7 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
 
     $this->assertTrue($this->post($this->call('foreign_test_write', 1))['reached']);
     $request = (new CallToolRequest($this->wireName('foreign_test_write'), []))->withId(1);
-    $this->container->get('event_dispatcher')->dispatch(new ErrorEvent(Error::forInternalError('Error while executing tool', 1), $request, $this->createStub(SessionInterface::class), NULL));
+    $this->container->get('event_dispatcher')->dispatch(new (self::sdkEvent('ErrorEvent'))(Error::forInternalError('Error while executing tool', 1), $request, $this->createStub(SessionInterface::class), NULL));
 
     $this->assertFalse($this->post($this->call('foreign_test_write', 2))['reached'], 'A write that threw while it ran was given back to the limit.');
     $lines = $this->auditLines();
@@ -300,6 +298,11 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
     // A tool of MCP Tools carries the rules itself: it refuses in its own
     // access check, so it is not judged here.
     $this->assertTrue($this->post($this->call('mcp_cache_clear_all', 3))['reached']);
+
+    // So does the gateway's run: the tool it runs holds the rules there.
+    $this->container->get('entity_type.manager')->getStorage('mcp_tool_config')->create(['id' => 'mcp_gateway_run', 'tool_id' => 'mcp_gateway_run', 'status' => TRUE])->save();
+    $this->container->get('plugin.manager.mcp_server.tool')->clearCachedDefinitions();
+    $this->assertTrue($this->post($this->call('mcp_gateway_run', 4, ['tool_name' => 'mcp_cache_clear_all']))['reached']);
   }
 
   /**
@@ -399,6 +402,24 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
 
     // The write that was let in and then not run did not use the limit up.
     $this->assertTrue($this->post($this->call('foreign_test_write', 'd'))['reached']);
+  }
+
+  /**
+   * The installed MCP SDK's class of an event.
+   *
+   * Mcp\Event up to mcp/sdk 0.9, Mcp\Server\Event from 0.10, which MCP
+   * Server 2.0.0-beta8 and its bridge's 1.0.0-beta6 ask for.
+   *
+   * @return class-string
+   *   The class name.
+   */
+  private static function sdkEvent(string $name): string {
+    foreach (["Mcp\\Server\\Event\\$name", "Mcp\\Event\\$name"] as $class) {
+      if (class_exists($class)) {
+        return $class;
+      }
+    }
+    throw new \LogicException("mcp/sdk has no $name event");
   }
 
 }

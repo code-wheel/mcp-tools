@@ -7,6 +7,7 @@ namespace Drupal\Tests\mcp_tools_policy\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\workspaces\Entity\Workspace;
+use Mcp\Server\ClientGateway;
 use GuzzleHttp\Psr7\Response as HttpResponse;
 use GuzzleHttp\Psr7\ServerRequest;
 use Psr\Http\Message\ResponseInterface;
@@ -102,6 +103,24 @@ final class StagedOnMcpServerKernelTest extends KernelTestBase {
       'params' => ['name' => $name, 'arguments' => ['value' => 'x']],
     ]), 'A call let in on MCP Server\'s endpoint ran outside the workspace.');
     $this->assertNull($this->workspaceOfThePost(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list']));
+  }
+
+  /**
+   * The gateway's run of a read in the workspace says no change was made.
+   *
+   * The note that a change waits in the workspace is the tool's that was
+   * run: run adds none of its own, so a read gets none and a write one.
+   */
+  public function testTheGatewaysRunAddsNoWorkspaceNote(): void {
+    $this->container->get('entity_type.manager')->getStorage('mcp_tool_config')
+      ->create(['id' => 'mcp_gateway_run', 'tool_id' => 'mcp_gateway_run', 'status' => TRUE])->save();
+    $tools = $this->container->get('plugin.manager.mcp_server.tool');
+    $tools->clearCachedDefinitions();
+    $this->container->get('workspaces.manager')->setActiveWorkspace(Workspace::load('ai'));
+    $result = $tools->createInstance('tool_api__mcp_gateway_run')->execute(['tool_name' => 'mcp_tools_get_site_status'], $this->createStub(ClientGateway::class));
+    $said = json_encode($result);
+    $this->assertFalse($result->isError, $said);
+    $this->assertStringNotContainsString('This change is in the workspace', $said);
   }
 
 }

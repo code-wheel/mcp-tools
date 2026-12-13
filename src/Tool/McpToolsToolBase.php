@@ -100,7 +100,8 @@ abstract class McpToolsToolBase extends ToolBase {
         // tool's own words ("Content updated") read as live.
         $definition = $this->getPluginDefinition();
         $operation = $definition instanceof ToolDefinition ? ($definition->getOperation() ?? ToolOperation::Transform) : ToolOperation::Transform;
-        if (!in_array($operation, [ToolOperation::Read, ToolOperation::Explain], TRUE) && ($workspace = ActiveWorkspace::get()) !== NULL) {
+        // The gateway's run says what the tool it ran said, note and all.
+        if (!in_array($operation, [ToolOperation::Read, ToolOperation::Explain], TRUE) && !$this instanceof GatewayToolInterface && ($workspace = ActiveWorkspace::get()) !== NULL) {
           $message .= sprintf(" This change is in the workspace '%s' (%s), not on the live site: a person publishes it from there.", $workspace->id(), $workspace->label());
         }
 
@@ -373,7 +374,8 @@ abstract class McpToolsToolBase extends ToolBase {
   public static function writesConfig(ToolDefinition $definition): bool {
     $class = $definition->getClass();
     $operation = $definition->getOperation();
-    return is_string($class) && is_subclass_of($class, self::class)
+    // The gateway's run is judged by the tool it runs.
+    return is_string($class) && is_subclass_of($class, self::class) && !is_a($class, GatewayToolInterface::class, TRUE)
       && ($operation === ToolOperation::Write || $operation === ToolOperation::Trigger)
       && $class::getMcpWriteKind() === AccessManager::WRITE_KIND_CONFIG;
   }

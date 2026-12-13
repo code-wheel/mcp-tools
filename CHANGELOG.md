@@ -4,6 +4,55 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta51] - 2026-12-13
+
+### Added
+
+- **The gateway on MCP Server.** `mcp_tools_policy` has the gateway's
+  three tools as Tool API tools: `mcp_gateway_find`,
+  `mcp_gateway_describe` and `mcp_gateway_run`. `drush mcp-tools:bridge
+  --gateway` maps only them into MCP Server's Tool Bridge, and a client
+  reaches every MCP Tools tool through them for about 660 tokens a
+  connection, in place of some 300 for each tool mapped. The tool that is
+  run keeps its own rules, as a call by its own name: its permission and
+  access check, the scopes and modes, the limits, the audit line and the
+  yes before a destructive tool. They reach MCP Tools' tools only (another
+  module's tool is mapped on the bridge's form, or not at all), they are
+  not offered on MCP Tools' own server or in Drupal AI, and the role needs
+  the new permission `mcp_tools use gateway`. Clients are told run may
+  change the site (a write, possibly destructive, not safe to repeat), so
+  a client that asks its user before a write asks before run too. Without
+  `--gateway` the command maps every tool but these three; `--remove
+  --gateway` takes away the three only; `--gateway --read-only` is refused
+  (it would leave out run: give the connections the read scope instead).
+
+### Changed
+
+- The Drupal AI gateway's run and the new one share one service,
+  `mcp_tools.gateway_runner`. Arguments sent as JSON text are now read,
+  and arguments that are not an object run nothing (before, the tool ran
+  without them).
+- MCP Tools' tool list (`mcp_tools_list_available`) leaves out the
+  gateway's tools for MCP Server, as the server's own list does.
+
+### Fixed
+
+- **Audit lines on the newest MCP Server.** MCP Server 2.0.0-beta8 and
+  its Tool Bridge 1.0.0-beta6 ask for `mcp/sdk` 0.10, which moved the
+  events that say how a call ended. There, `mcp_tools_policy` still
+  refused what the rules refuse and asked its yes, but wrote no audit
+  line for calls through MCP Server, and a call the SDK refused before it
+  ran kept its count in the write limit. It now hears both versions'
+  events. Sites on MCP Server 2.0.0-beta7 (`mcp/sdk` 0.9) were not
+  affected.
+- On PHP 8.5, building a tool list no longer raises a deprecation for
+  each MCP Tools tool (`ReflectionClass::getConstant()` of a constant the
+  tool does not have), which Drupal logged one by one.
+- **Ready for Tool API's next release.** Its 1.0.x branch took
+  `isMultiple()` off its input definitions, and every call to it was a
+  fatal error there. MCP Tools asks for it only where Tool API has it.
+- Tested on Drupal 12.0.0 (unit and kernel tests).
+
 ## [1.0.0-beta50] - 2026-12-10
 
 ### Added

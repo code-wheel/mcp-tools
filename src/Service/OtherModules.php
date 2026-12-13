@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools\Service;
 
 use Drupal\Component\Plugin\PluginManagerInterface;
+use Drupal\mcp_tools\Tool\GatewayToolInterface;
 use Drupal\tool\Tool\ToolDefinition;
 
 /**
@@ -22,6 +23,12 @@ final class OtherModules {
    * Whether a server offers this tool.
    */
   public static function offered(ToolDefinition $definition, bool $includeAllTools, string $ownPrefix = 'mcp_tools'): bool {
+    // The gateway's tools for MCP Server: not where the gateway is there
+    // already, and not among the tools they reach.
+    $class = $definition->getClass();
+    if (is_string($class) && is_a($class, GatewayToolInterface::class, TRUE)) {
+      return FALSE;
+    }
     $provider = $definition->getProvider() ?? '';
     if (is_string($provider) && self::isOwn($provider, $ownPrefix)) {
       return TRUE;

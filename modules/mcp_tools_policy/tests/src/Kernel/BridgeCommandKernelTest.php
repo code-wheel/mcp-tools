@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_policy\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\mcp_tools\Tool\GatewayToolInterface;
 use Drupal\mcp_tools_policy\Commands\McpToolsPolicyCommands;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -61,7 +62,7 @@ final class BridgeCommandKernelTest extends KernelTestBase {
     $commands = McpToolsPolicyCommands::create($this->container);
     $commands->setInput(new ArrayInput([]));
     $commands->setOutput($output = new BufferedOutput());
-    $code = $commands->bridge($options + ['read-only' => FALSE, 'remove' => FALSE]);
+    $code = $commands->bridge($options + ['read-only' => FALSE, 'remove' => FALSE, 'gateway' => FALSE]);
     return [$code, $output->fetch()];
   }
 
@@ -91,7 +92,9 @@ final class BridgeCommandKernelTest extends KernelTestBase {
   private function ours(?string $operation = NULL): array {
     $ids = [];
     foreach ($this->container->get('plugin.manager.tool')->getDefinitions() as $id => $definition) {
-      if (str_starts_with((string) $definition->getProvider(), 'mcp_tools') && ($operation === NULL || $definition->getOperation()?->value === $operation)) {
+      // The gateway's three are mapped only when asked for (--gateway).
+      $gateway = is_a((string) $definition->getClass(), GatewayToolInterface::class, TRUE);
+      if (!$gateway && str_starts_with((string) $definition->getProvider(), 'mcp_tools') && ($operation === NULL || $definition->getOperation()?->value === $operation)) {
         $ids[] = (string) $id;
       }
     }
@@ -148,6 +151,40 @@ final class BridgeCommandKernelTest extends KernelTestBase {
     [$code, $said] = $this->bridge(['remove' => TRUE]);
     $this->assertSame(0, $code, $said);
     $this->assertSame(['foreign_test_write' => 'theirs', 'mcp_cache_rebuild' => 'cache_by_hand'], $this->mapped(), 'It took away more than its own mappings.');
+  }
+
+  /**
+   * The gateway's three, and nothing else, with --gateway.
+   *
+   * A client pays some 300 tokens a tool on every connection: with the
+   * three it reaches every tool for about 660.
+   */
+  public function testTheGatewayIsMappedOnlyWhenAskedFor(): void {
+    [$code, $said] = $this->bridge(['gateway' => TRUE]);
+    $this->assertSame(0, $code, $said);
+    $this->assertSame(['mcp_gateway_describe', 'mcp_gateway_find', 'mcp_gateway_run'], array_keys($this->mapped()));
+    $this->assertStringContainsString('tool_api__mcp_gateway_run', $said);
+
+    // Without it, every tool but the gateway's.
+    $this->container->get('entity_type.manager')->getStorage('mcp_tool_config')->delete($this->container->get('entity_type.manager')->getStorage('mcp_tool_config')->loadMultiple());
+    $this->bridge();
+    $this->assertArrayNotHasKey('mcp_gateway_run', $this->mapped());
+
+    // The gateway beside tools mapped one by one: said, as each still
+    // costs a client its tokens.
+    [$code, $said] = $this->bridge(['gateway' => TRUE]);
+    $this->assertSame(0, $code, $said);
+    $this->assertStringContainsString('one by one', $said);
+
+    // --remove with --gateway takes away the three only.
+    [$code, $said] = $this->bridge(['gateway' => TRUE, 'remove' => TRUE]);
+    $this->assertSame(0, $code, $said);
+    $this->assertSame($this->ours(), array_keys($this->mapped()));
+
+    // --read-only would leave out run: refused, nothing mapped.
+    [$code, $said] = $this->bridge(['gateway' => TRUE, 'read-only' => TRUE]);
+    $this->assertSame(1, $code, $said);
+    $this->assertArrayNotHasKey('mcp_gateway_find', $this->mapped());
   }
 
 }

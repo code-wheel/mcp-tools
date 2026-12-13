@@ -140,8 +140,14 @@ class ToolApiSchemaConverter {
       return NULL;
     }
     // The constant is the tool's own (protected): read past its visibility.
+    // Asked for first: PHP 8.5 deprecates getConstant() of a constant the
+    // class does not have, and most tools do not have this one.
     $class = $definition->getClass();
-    return is_string($class) && class_exists($class) && (new \ReflectionClass($class))->getConstant('MCP_OPEN_WORLD') === TRUE;
+    if (!is_string($class) || !class_exists($class)) {
+      return FALSE;
+    }
+    $reflection = new \ReflectionClass($class);
+    return $reflection->hasConstant('MCP_OPEN_WORLD') && $reflection->getConstant('MCP_OPEN_WORLD') === TRUE;
   }
 
   /**
@@ -264,7 +270,7 @@ class ToolApiSchemaConverter {
     }
 
     // Provide best-effort list and map schemas when possible.
-    if ($definition instanceof ListInputDefinition || $dataType === 'list' || $definition->isMultiple()) {
+    if ($definition instanceof ListInputDefinition || $dataType === 'list' || self::isMultiple($definition)) {
       $schema['type'] = 'array';
       $schema['items'] = new \stdClass();
       if ($definition instanceof ListInputDefinition) {
@@ -442,6 +448,17 @@ class ToolApiSchemaConverter {
     ];
     $this->cacheSet('output', $cacheKey, ['schema' => $schema]);
     return $schema;
+  }
+
+  /**
+   * Whether an input definition says it takes several values.
+   *
+   * Tool API 1.0.0-beta12 has isMultiple() on its input definitions; its
+   * 1.0.x branch took it away (2026-12, lists are list definitions there),
+   * and calling it there is a fatal error.
+   */
+  public static function isMultiple(object $definition): bool {
+    return method_exists($definition, 'isMultiple') && $definition->isMultiple();
   }
 
 }

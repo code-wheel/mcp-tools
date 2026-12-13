@@ -61,12 +61,52 @@ drush mcp-tools:bridge --read-only  # only the tools that read
 drush mcp-tools:bridge --remove     # take MCP Tools' mappings away
 ```
 
+```bash
+drush mcp-tools:bridge --gateway    # only the gateway's three tools
+```
+
 Tool Bridge serves a Tool API tool once it has a config of its own (a
 form per tool). The command makes one for each tool of an enabled MCP
 Tools module, named as the tool (clients see `tool_api__<tool id>`), and
 leaves the mappings of other modules alone. A run again maps only what is
 new. Many tools cost a client many tokens on every connection (about 300
 a tool): map the submodules you use, or use `--read-only`.
+
+## The gateway on MCP Server
+
+`mcp_gateway_find`, `mcp_gateway_describe` and `mcp_gateway_run` are the
+gateway of MCP Tools' own server as Tool API tools. Mapped alone (with
+`--gateway`), they give a client of MCP Server every MCP Tools tool for
+about 660 tokens a connection; mapped one by one, each tool costs some
+300. Their descriptions name the tools as `--gateway` maps them
+(`tool_api__mcp_gateway_run`); what they answer uses the name of the
+mapping, also one made by hand under a name of its own.
+
+- **The tool that is run keeps its rules.** Run calls it through MCP
+  Tools' policy, as a call by its own name would go: its permission and
+  access check, the scopes and modes, the limits, the audit line, and a
+  yes before a tool that says it is destructive (refused here, where
+  nobody can be asked, on a site that insists on one, or held for a
+  person where the approval submodule is on).
+- **MCP Tools' tools only.** Another module's tool is mapped on the
+  bridge's form or not at all: that form is the site builder's list of
+  them, and the door above judges them.
+- **Clients are told run may change the site.** It is declared a
+  write that may be destructive and is not safe to repeat, so a client
+  that asks its user before a write asks before run too. On the site it
+  asks for what a read needs (the permission, the read scope) and no yes
+  of its own: the tool it runs decides, and in a read session a write
+  tool is refused by its own access check.
+- **`--read-only` does not go with `--gateway`**: it would leave out run.
+  Give MCP Server's connections only the read scope instead (Default
+  scopes, in MCP Tools' settings). `--remove --gateway` takes away the
+  three only; `--remove` alone takes away every mapping the command
+  made. Tools still mapped one by one are sent to a client beside the
+  three: the command says how many.
+- **Permission:** `mcp_tools use gateway` (restricted) to call the three,
+  and each tool's own permission to run it.
+- **Never on MCP Tools' own server or in Drupal AI**, which have the
+  gateway already, and never among the tools it finds.
 
 ## How
 
@@ -100,7 +140,12 @@ SDK sees the request. How a call ended comes from the SDK's
 
 ## Tested against
 
-MCP Server 2.0.0-beta7, MCP Server Tool Bridge 1.0.0-beta5, Tool API
-1.0.0-beta12, mcp/sdk 0.9.0, with the official JS client over HTTP.
+MCP Server 2.0.0-beta8, MCP Server Tool Bridge 1.0.0-beta6, Tool API
+1.0.0-beta12, mcp/sdk 0.10.0, with the official JS client over HTTP:
+each release's checks run on the newest MCP Server and bridge. On MCP
+Server 2.0.0-beta7, Bridge 1.0.0-beta5 and mcp/sdk 0.9.0 the module's
+kernel tests last passed for 1.0.0-beta51; the checks no longer run
+there. Before 1.0.0-beta51 this module wrote no audit line for calls
+through MCP Server on mcp/sdk 0.10.
 Both modules are in beta: a later release of theirs can change the
 extension point this uses.

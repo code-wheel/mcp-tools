@@ -8,6 +8,7 @@ use Drupal\mcp_tools_remote_media\Plugin\tool\Tool\FetchRemoteImage;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\StringTranslation\TranslationInterface;
 use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
+use Drupal\mcp_tools\Plugin\tool\Tool\GetRoles;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolOperation;
@@ -20,6 +21,38 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class ToolApiSchemaConverterTest extends UnitTestCase {
+
+  /**
+   * A tool of MCP Tools without MCP_OPEN_WORLD is closed, and asking is quiet.
+   *
+   * PHP 8.5 deprecates ReflectionClass::getConstant() for a constant the
+   * class does not have, and Drupal logs each deprecation: one for every
+   * such tool, in every tool list (the Drupal 12 trial, 2026-12-13).
+   */
+  public function testAToolWithoutTheConstantIsClosedWithoutADeprecation(): void {
+    $definition = new ToolDefinition([
+      'id' => 'mcp_get_roles',
+      'provider' => 'mcp_tools',
+      'class' => GetRoles::class,
+      'label' => $this->markup('Roles'),
+      'description' => $this->markup('Roles'),
+      'operation' => ToolOperation::Read,
+      'destructive' => FALSE,
+    ]);
+    $deprecations = [];
+    set_error_handler(static function (int $level, string $message) use (&$deprecations): bool {
+      $deprecations[] = $message;
+      return TRUE;
+    }, E_DEPRECATED);
+    try {
+      $open = (new ToolApiSchemaConverter())->toolDefinitionToAnnotations($definition)['openWorldHint'];
+    }
+    finally {
+      restore_error_handler();
+    }
+    $this->assertFalse($open);
+    $this->assertSame([], $deprecations);
+  }
 
   public function testToolDefinitionToAnnotationsReadOnlyHintIsDerived(): void {
     $converter = new ToolApiSchemaConverter();
@@ -399,7 +432,10 @@ final class ToolApiSchemaConverterTest extends UnitTestCase {
     $definition->method('isRequired')->willReturn($required);
     $definition->method('getDescription')->willReturn($description ? $this->markup($description) : NULL);
     $definition->method('getConstraints')->willReturn($constraints);
-    $definition->method('isMultiple')->willReturn($multiple);
+    // Tool API's 1.0.x branch has no isMultiple() (beta12 has it).
+    if (method_exists(InputDefinitionInterface::class, 'isMultiple')) {
+      $definition->method('isMultiple')->willReturn($multiple);
+    }
     return $definition;
   }
 
