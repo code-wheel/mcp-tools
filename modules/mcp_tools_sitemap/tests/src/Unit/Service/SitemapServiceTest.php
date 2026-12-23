@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_sitemap\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\simple_sitemap\Manager\EntityManager;
+use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
@@ -15,8 +19,8 @@ use Drupal\simple_sitemap\Manager\Generator;
 use Drupal\simple_sitemap\Queue\QueueWorker;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_sitemap\Service\SitemapService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_sitemap')]
+#[CoversClass(SitemapService::class)]
+#[Group('mcp_tools_sitemap')]
 final class SitemapServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): SitemapService {
@@ -192,7 +196,7 @@ final class SitemapServiceTest extends UnitTestCase {
    *   The getAllBundleSettings() return value (keyed by variant).
    */
   private function generatorWithBundleSettings(array $allSettings): Generator {
-    $entityManager = $this->createStub(\Drupal\simple_sitemap\Manager\EntityManager::class);
+    $entityManager = $this->createStub(EntityManager::class);
     $entityManager->method('setSitemaps')->willReturnSelf();
     $entityManager->method('getAllBundleSettings')->willReturn($allSettings);
 
@@ -297,7 +301,7 @@ final class SitemapServiceTest extends UnitTestCase {
     $result = $this->createService(['access_manager' => $access, 'generator' => $generator, 'queue_worker' => $queue])->regenerate(NULL, TRUE);
     $this->assertTrue($result['data']['done']);
 
-    $lock = $this->createStub(\Drupal\Core\Lock\LockBackendInterface::class);
+    $lock = $this->createStub(LockBackendInterface::class);
     $lock->method('lockMayBeAvailable')->willReturn(FALSE);
     $held = $this->createService(['access_manager' => $access, 'lock' => $lock])->regenerate();
     $this->assertFalse($held['success'], 'A generation that could not lock said success.');

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_cron\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
@@ -15,8 +17,8 @@ use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
  * good ones behind it, and said that every item failed. Drupal's cron
  * leaves a failed item claimed for its lease and goes on to the next.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_cron')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_cron')]
 final class QueueWithABadItemKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_undo\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -16,8 +18,8 @@ use Drupal\user\Entity\User;
  * A write tool's change was for good: a wrong title, a deleted page or a
  * changed setting had to be put back by hand, if anyone knew what it was.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_undo')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_undo')]
 final class UndoKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

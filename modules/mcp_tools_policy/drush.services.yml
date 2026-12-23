@@ -1,8 +1,0 @@
-services:
-  mcp_tools_policy.commands:
-    class: Drupal\mcp_tools_policy\Commands\McpToolsPolicyCommands
-    arguments:
-      - '@entity_type.manager'
-      - '@plugin.manager.tool'
-    tags:
-      - { name: drush.command }

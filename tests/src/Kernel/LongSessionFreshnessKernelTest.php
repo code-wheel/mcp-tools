@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\DatabaseCacheTagsChecksum;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
@@ -24,8 +26,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * server answers from the first values it saw, however long ago. State has
  * its own test (StateFreshnessKernelTest).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class LongSessionFreshnessKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

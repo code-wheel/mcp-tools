@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_templates\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -16,8 +18,8 @@ use Drupal\Tests\UnitTestCase;
 /**
  * Tests for TemplateService.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_templates\Service\TemplateService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_templates')]
+#[CoversClass(TemplateService::class)]
+#[Group('mcp_tools_templates')]
 final class TemplateServiceTest extends UnitTestCase {
 
   private ConfigFactoryInterface $configFactory;

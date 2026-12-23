@@ -4,6 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_blocks\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\node\Entity\NodeType;
+use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
+use Psr\Log\NullLogger;
+use Drupal\mcp_tools\Mcp\ToolInputValidator;
+use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
+use Mcp\Server\Session\SessionInterface;
+use Symfony\Component\Uid\Uuid;
+use Mcp\Schema\Request\CallToolRequest;
 use Drupal\block\Entity\Block;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -16,8 +26,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * tool's shape it stored the wrong thing and said success. Both tools
  * merged in any setting, also one the block does not have.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_blocks')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_blocks')]
 final class BlockInputsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -38,7 +48,7 @@ final class BlockInputsKernelTest extends KernelTestBase {
     $this->installConfig(['system', 'mcp_tools']);
     $this->container->get('theme_installer')->install(['stark']);
     $this->config('system.theme')->set('default', 'stark')->save();
-    \Drupal\node\Entity\NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
+    NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
     $this->setUpCurrentUser([], [], TRUE);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
   }
@@ -136,7 +146,7 @@ final class BlockInputsKernelTest extends KernelTestBase {
     $service = $this->container->get('mcp_tools_blocks.block');
     $this->assertTrue($service->placeBlock('system_powered_by_block', 'content', ['id' => 'quiet', 'label' => 'Shh', 'label_display' => 'hidden'])['success']);
     $this->container->get('entity_type.manager')->getStorage('block')->resetCache(['quiet']);
-    $this->assertSame('0', \Drupal\block\Entity\Block::load('quiet')->get('settings')['label_display'], 'label_display "hidden" was stored as a value Drupal shows.');
+    $this->assertSame('0', Block::load('quiet')->get('settings')['label_display'], 'label_display "hidden" was stored as a value Drupal shows.');
     $this->assertFalse($service->configureBlock('quiet', ['label_display' => 'sometimes'])['success']);
   }
 
@@ -148,18 +158,18 @@ final class BlockInputsKernelTest extends KernelTestBase {
    */
   public function testNothingToChangeNamesTheOptions(): void {
     $this->container->get('mcp_tools_blocks.block')->placeBlock('system_powered_by_block', 'content', ['id' => 'p4']);
-    $handler = new \Drupal\mcp_tools\Mcp\ToolApiCallToolHandler(
+    $handler = new ToolApiCallToolHandler(
       $this->container->get('plugin.manager.tool'),
-      new \Psr\Log\NullLogger(),
+      new NullLogger(),
       FALSE,
       'mcp_tools',
-      new \Drupal\mcp_tools\Mcp\ToolInputValidator(new \Drupal\mcp_tools\Mcp\ToolApiSchemaConverter(), new \Psr\Log\NullLogger()),
+      new ToolInputValidator(new ToolApiSchemaConverter(), new NullLogger()),
     );
-    $session = $this->createStub(\Mcp\Server\Session\SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $session->method('get')->willReturnArgument(1);
-    $session->method('getId')->willReturn(\Symfony\Component\Uid\Uuid::v4());
+    $session->method('getId')->willReturn(Uuid::v4());
 
-    $result = $handler->handle((new \Mcp\Schema\Request\CallToolRequest('mcp_configure_block', ['block_id' => 'p4']))->withId(1), $session)->result;
+    $result = $handler->handle((new CallToolRequest('mcp_configure_block', ['block_id' => 'p4']))->withId(1), $session)->result;
 
     $this->assertTrue($result->isError);
     $this->assertStringContainsString('Pass at least one of: region, weight, label, label_display, status, visibility, settings.', $result->content[0]->text);

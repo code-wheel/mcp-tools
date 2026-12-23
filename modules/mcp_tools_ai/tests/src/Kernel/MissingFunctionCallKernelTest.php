@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_ai\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\ai\Event\PostStreamingResponseEvent;
 use Drupal\ai\OperationType\Chat\ChatInput;
 use Drupal\ai\OperationType\Chat\ChatMessage;
@@ -36,8 +38,8 @@ use OpenAI\Testing\ClientFake;
  * (usage limits, validateTool) are not here: the model runs of
  * eval/run_drupal_ai.php go through them.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_ai')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_ai')]
 final class MissingFunctionCallKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

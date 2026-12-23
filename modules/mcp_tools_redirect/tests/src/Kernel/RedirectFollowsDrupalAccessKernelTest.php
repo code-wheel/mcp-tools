@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_redirect\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\redirect\Entity\Redirect;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -15,8 +17,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * role with the tool permission made, changed and deleted redirects it may
  * not touch on the site.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_redirect')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_redirect')]
 final class RedirectFollowsDrupalAccessKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

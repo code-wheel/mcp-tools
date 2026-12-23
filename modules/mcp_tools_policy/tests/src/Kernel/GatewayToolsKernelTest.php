@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_policy\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Mcp\ToolApiGateway;
 use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
@@ -11,7 +13,9 @@ use Drupal\mcp_server_tool_bridge\McpServerToolBridgeInvoker;
 use Drupal\mcp_tools\Policy\ToolRefusal;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\tool\Tool\Invoker;
+use Mcp\Capability\Discovery\SchemaValidator as SdkBeforeTenSchemaValidator;
 use Mcp\Schema\Result\CallToolResult;
+use Mcp\Server\Capability\Discovery\SchemaValidator;
 use Mcp\Server\ClientGateway;
 use Psr\Log\NullLogger;
 
@@ -24,8 +28,8 @@ use Psr\Log\NullLogger;
  * in gateway mode does. Run calls another tool, so that tool's rules hold:
  * its access, the scopes, the limits, the yes, the audit line.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class GatewayToolsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -258,9 +262,18 @@ final class GatewayToolsKernelTest extends KernelTestBase {
     // and checks it against the schema the bridge gives (CallToolHandler).
     $arguments = json_decode('{"tool_name": "mcp_tools_get_site_status", "arguments": {}}', TRUE);
     $schema = $tools->getDefinition('tool_api__mcp_gateway_run')->inputSchema;
-    // The validator is in Mcp\Server from mcp/sdk 0.10.
-    $validator = class_exists('Mcp\\Server\\Capability\\Discovery\\SchemaValidator') ? 'Mcp\\Server\\Capability\\Discovery\\SchemaValidator' : 'Mcp\\Capability\\Discovery\\SchemaValidator';
-    $this->assertSame([], (new $validator())->validateAgainstJsonSchema($arguments, $schema), json_encode($schema));
+    // The validator is in Mcp\Server from mcp/sdk 0.10, in Mcp before. Each
+    // is made only behind its own class_exists(), so static analysis on
+    // either SDK finds no class missing.
+    $validator = NULL;
+    if (class_exists(SchemaValidator::class)) {
+      $validator = new SchemaValidator();
+    }
+    elseif (class_exists(SdkBeforeTenSchemaValidator::class)) {
+      $validator = new SdkBeforeTenSchemaValidator();
+    }
+    $this->assertNotNull($validator, 'The MCP SDK has a schema validator.');
+    $this->assertSame([], $validator->validateAgainstJsonSchema($arguments, $schema), json_encode($schema));
     $ran = $tools->createInstance('tool_api__mcp_gateway_run')->execute($arguments, $client);
     $this->assertFalse($ran->isError, $text($ran));
     $this->assertStringContainsString('drupal_version', json_encode($ran->structuredContent ?? $text($ran)));

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_content\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\Node;
@@ -19,8 +21,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * old one, as Drupal's own revert form does; on moderated content it is a
  * draft, so the workflow is not passed by.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_content')]
 final class RevisionsKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;

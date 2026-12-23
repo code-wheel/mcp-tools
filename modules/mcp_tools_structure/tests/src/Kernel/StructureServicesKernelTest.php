@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_structure\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\Tests\mcp_tools\Traits\DeclaredOutputTypesTrait;
@@ -13,8 +15,8 @@ use Drupal\mcp_tools_structure\Service\FieldService;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\taxonomy\Entity\Vocabulary;
 
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_structure')]
 final class StructureServicesKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_users\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\user\Entity\Role;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
 use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
@@ -22,8 +25,8 @@ use Psr\Log\NullLogger;
  * config-only rule for them: with that mode on, a session could still block
  * an account.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_users')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_users')]
 final class UserStatusToolsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -171,7 +174,7 @@ final class UserStatusToolsKernelTest extends KernelTestBase {
     $this->assertTrue($result['success'], json_encode($result));
     $this->assertArrayNotHasKey('generated_password', $result['data']);
     $this->assertStringContainsString('is not shown', $result['data']['message']);
-    $this->assertTrue(\Drupal\user\Entity\User::load($result['data']['uid'])->getPassword() !== NULL, 'No password was set.');
+    $this->assertTrue(User::load($result['data']['uid'])->getPassword() !== NULL, 'No password was set.');
   }
 
   /**
@@ -181,7 +184,7 @@ final class UserStatusToolsKernelTest extends KernelTestBase {
    * account, which a user has for their own (audit of 1.0.0-beta43).
    */
   public function testStatusAndRolesNeedAdministerUsers(): void {
-    \Drupal\user\Entity\Role::create(['id' => 'helper', 'label' => 'Helper'])->save();
+    Role::create(['id' => 'helper', 'label' => 'Helper'])->save();
     $me = $this->setUpCurrentUser([], ['mcp_tools use users', 'change own username']);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
     $users = $this->container->get('mcp_tools_users.user');
@@ -197,7 +200,7 @@ final class UserStatusToolsKernelTest extends KernelTestBase {
       $this->assertSame('ACCESS_DENIED', $result['code'] ?? NULL, "A user without \"administer users\" could $what: " . json_encode($result));
     }
     $this->container->get('entity_type.manager')->getStorage('user')->resetCache();
-    $account = \Drupal\user\Entity\User::load($uid);
+    $account = User::load($uid);
     $this->assertTrue($account->isActive());
     $this->assertNotContains('helper', $account->getRoles());
   }

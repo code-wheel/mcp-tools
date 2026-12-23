@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 
@@ -13,8 +15,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * Each wrapped its service's answer, already {success, data}, in another
  * "data", so every declared output was empty and the tool said success.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class StatusToolsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

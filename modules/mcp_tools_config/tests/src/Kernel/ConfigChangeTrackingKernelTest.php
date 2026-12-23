@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_config\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_config')]
 final class ConfigChangeTrackingKernelTest extends KernelTestBase {
 
   /**

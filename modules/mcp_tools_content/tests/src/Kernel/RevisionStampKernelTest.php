@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_content\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -19,8 +21,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * its start: an update an hour in was dated an hour back. Each call now
  * starts with the request time of now (found 2026-11-28).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_content')]
 final class RevisionStampKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

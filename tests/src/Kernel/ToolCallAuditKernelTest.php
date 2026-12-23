@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ForeignToolTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -18,8 +20,8 @@ use Drupal\tool\Tool\Invoker;
  * mcp_tools_policy. The events are not in a Tool API release yet: without
  * them there is nothing to hear, and this test is skipped.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ToolCallAuditKernelTest extends KernelTestBase {
 
   use ForeignToolTestTrait;

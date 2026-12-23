@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
 use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
@@ -21,8 +23,8 @@ use Symfony\Component\Uid\Uuid;
  * sibling class cannot read: all but one of 230 tools came back as
  * "other", and a category filter found nothing.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ListAvailableToolsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

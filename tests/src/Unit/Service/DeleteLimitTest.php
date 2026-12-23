@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
 
 /**
@@ -15,7 +16,7 @@ use Drupal\Tests\UnitTestCase;
  * remove... deletes too: a block placement, a layout section and what is in
  * it. Those three asked for a plain write until beta33.
  */
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[Group('mcp_tools')]
 final class DeleteLimitTest extends UnitTestCase {
 
   /**

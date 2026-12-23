@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_redirect\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -20,8 +22,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * comes later is a fair thing to make, so it is still made: the answer
  * says that nothing answers there now, and how to find what was meant.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_redirect')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_redirect')]
 final class RedirectDestinationKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

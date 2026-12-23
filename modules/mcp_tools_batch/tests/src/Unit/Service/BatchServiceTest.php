@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_batch\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -15,13 +17,12 @@ use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_batch\Service\BatchService;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_batch\Service\BatchService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_batch')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(BatchService::class)]
+#[Group('mcp_tools_batch')]
 final class BatchServiceTest extends UnitTestCase {
 
   private function mockTime(): TimeInterface {
-    $time = $this->createMock(TimeInterface::class);
+    $time = $this->createStub(TimeInterface::class);
     $time->method('getCurrentTime')->willReturn(time());
     return $time;
   }

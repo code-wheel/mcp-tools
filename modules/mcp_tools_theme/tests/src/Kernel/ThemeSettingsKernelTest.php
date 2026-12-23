@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_theme\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
@@ -13,8 +15,8 @@ use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
  * Settings of an uninstalled theme were saved as its config, which then
  * stopped the theme from being installed; any key or type was stored.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_theme')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_theme')]
 final class ThemeSettingsKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;

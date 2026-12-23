@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Menu\MenuLinkTreeInterface;
 use Drupal\mcp_tools\Service\MenuService;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\MenuService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(MenuService::class)]
+#[Group('mcp_tools')]
 final class MenuServiceTest extends UnitTestCase {
 
   public function testGetMenuTreeReturnsErrorWhenMenuMissing(): void {

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_views\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\views\Views;
+use Drupal\user\Entity\User;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -22,8 +26,8 @@ use Drupal\views\Plugin\views\field\Broken;
  * its first query, and a field such as "body" gave a view that could not be
  * shown.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_views')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_views')]
 final class ViewCreationKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;
@@ -359,9 +363,9 @@ final class ViewCreationKernelTest extends KernelTestBase {
   public function testANewViewHasAnAccessRule(): void {
     $result = $this->service->createView('probe_people', 'People', 'users_field_data', ['page_path' => '/probe-people']);
     $this->assertTrue($result['success'], (string) ($result['error'] ?? ''));
-    $view = \Drupal\views\Views::getView('probe_people');
+    $view = Views::getView('probe_people');
     $page = array_values(array_filter(array_keys($view->storage->get('display')), fn($id) => $id !== 'default'))[0];
-    $anonymous = \Drupal\user\Entity\User::getAnonymousUser();
+    $anonymous = User::getAnonymousUser();
     $this->assertFalse($view->access($page, $anonymous), 'Anonymous visitors may see a new page of users.');
     $access = $view->storage->get('display')['default']['display_options']['access'];
     $this->assertSame(['type' => 'perm', 'options' => ['perm' => 'access user profiles']], $access);

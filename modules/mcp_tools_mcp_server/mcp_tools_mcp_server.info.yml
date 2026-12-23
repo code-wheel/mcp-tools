@@ -2,7 +2,7 @@ name: 'MCP Tools - MCP Server Bridge'
 type: module
 description: 'Deprecated: a bridge for MCP Server 1.x only. MCP Server 2.x serves MCP Tools through its own Tool Bridge.'
 package: MCP Tools
-core_version_requirement: ^11 || ^12
+core_version_requirement: ^11.4 || ^12
 lifecycle: deprecated
 lifecycle_link: https://git.drupalcode.org/project/mcp_tools/-/blob/master/modules/mcp_tools_mcp_server/README.md
 

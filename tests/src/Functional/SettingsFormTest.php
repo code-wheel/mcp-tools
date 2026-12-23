@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Functional;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\BrowserTestBase;
 
 /**
  * Tests the MCP Tools settings form.
  *
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 class SettingsFormTest extends BrowserTestBase {
 
   /**

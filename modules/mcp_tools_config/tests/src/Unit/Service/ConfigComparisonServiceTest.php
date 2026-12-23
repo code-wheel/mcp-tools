@@ -4,17 +4,39 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_config\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\StorageInterface;
 use Drupal\mcp_tools_config\Service\ConfigComparisonService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for ConfigComparisonService.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_config\Service\ConfigComparisonService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(ConfigComparisonService::class)]
+#[Group('mcp_tools_config')]
 final class ConfigComparisonServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'activeStorage' => [
+      'testDiffConfigReturnsErrorForNonexistent',
+      'testDiffConfigShowsDifferences',
+      'testDiffConfigNewConfig',
+    ],
+    'syncStorage' => [
+      'testDiffConfigReturnsErrorForNonexistent',
+      'testDiffConfigShowsDifferences',
+      'testDiffConfigNewConfig',
+    ],
+  ];
 
   private StorageInterface $activeStorage;
   private StorageInterface $syncStorage;
@@ -22,8 +44,8 @@ final class ConfigComparisonServiceTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->activeStorage = $this->createMock(StorageInterface::class);
-    $this->syncStorage = $this->createMock(StorageInterface::class);
+    $this->activeStorage = $this->doubleFor('activeStorage', StorageInterface::class);
+    $this->syncStorage = $this->doubleFor('syncStorage', StorageInterface::class);
 
     $this->service = new ConfigComparisonService(
       $this->activeStorage,

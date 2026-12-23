@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_batch\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -14,8 +16,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * With three writes a minute allowed, one batch made fifty nodes: a call
  * counted as one write, whatever it held.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_batch')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_batch')]
 final class WriteLimitItemsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

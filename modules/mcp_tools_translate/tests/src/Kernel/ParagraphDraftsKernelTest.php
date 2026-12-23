@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_translate\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -25,8 +27,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * revision, as a visitor gets it (lead 3 of the second look, 2026-11-28:
  * not tested before, so nothing was known either way).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_translate')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_translate')]
 final class ParagraphDraftsKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;

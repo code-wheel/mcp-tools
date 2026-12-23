@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_translate\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -18,8 +20,8 @@ use Drupal\tool\Tool\ToolDefinition;
 /**
  * Kernel tests for the translation service on plain nodes (no paragraphs).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_translate')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_translate')]
 class ContentTranslationServiceKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -289,12 +291,12 @@ class ContentTranslationServiceKernelTest extends KernelTestBase {
    * form also asks for this one.
    */
   public function testCreatingATranslationTakesDrupalsPermission(): void {
-    $node = \Drupal\node\Entity\Node::create(['type' => 'article', 'title' => 'Source', 'langcode' => 'en']);
+    $node = Node::create(['type' => 'article', 'title' => 'Source', 'langcode' => 'en']);
     $node->save();
     $this->setUpCurrentUser([], ['access content', 'translate article node']);
     $result = $this->container->get('mcp_tools_translate.translation')->translateContent((int) $node->id(), 'fr', ['title' => 'Titre']);
     $this->assertFalse($result['success'], 'A translation was made without "create content translations".');
-    $this->assertFalse(\Drupal\node\Entity\Node::load($node->id())->hasTranslation('fr'));
+    $this->assertFalse(Node::load($node->id())->hasTranslation('fr'));
   }
 
 }

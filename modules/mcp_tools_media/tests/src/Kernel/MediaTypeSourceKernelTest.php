@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_media\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\media\Entity\MediaType;
@@ -15,8 +17,8 @@ use Drupal\media\Entity\MediaType;
  * sources "audio_file" and "video_file", so both documented values failed.
  * Only "image" was ever run.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_media')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_media')]
 final class MediaTypeSourceKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;

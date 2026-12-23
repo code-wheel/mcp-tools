@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_structure\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
@@ -18,8 +20,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * it was made, and the first content with a value was refused with "This
  * collection should contain exactly 0 elements".
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_structure')]
 final class CardinalityKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

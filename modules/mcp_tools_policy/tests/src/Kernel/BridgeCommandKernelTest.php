@@ -4,23 +4,26 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_policy\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\GatewayToolInterface;
-use Drupal\mcp_tools_policy\Commands\McpToolsPolicyCommands;
-use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Output\BufferedOutput;
+use Drupal\Tests\mcp_tools\Traits\ConsoleCommandTrait;
+use Symfony\Component\Console\Tester\CommandTester;
 
 /**
- * drush mcp-tools:bridge: MCP Tools' tools on MCP Server, in one step.
+ * The mcp-tools:bridge command: MCP Tools' tools on MCP Server, in one step.
  *
  * Strategy E1 (2026-12-08, his yes): a site on MCP Server (Agent Access's
  * stack) maps each tool through a form of Tool Bridge. The command maps
  * the site's MCP Tools tools at once; mcp_tools_policy holds them to MCP
  * Tools' rules there.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class BridgeCommandKernelTest extends KernelTestBase {
+
+  use ConsoleCommandTrait;
 
   /**
    * {@inheritdoc}
@@ -59,11 +62,30 @@ final class BridgeCommandKernelTest extends KernelTestBase {
    *   The exit code and the output.
    */
   private function bridge(array $options = []): array {
-    $commands = McpToolsPolicyCommands::create($this->container);
-    $commands->setInput(new ArrayInput([]));
-    $commands->setOutput($output = new BufferedOutput());
-    $code = $commands->bridge($options + ['read-only' => FALSE, 'remove' => FALSE, 'gateway' => FALSE]);
-    return [$code, $output->fetch()];
+    $input = [];
+    foreach ($options + ['read-only' => FALSE, 'remove' => FALSE, 'gateway' => FALSE] as $name => $on) {
+      if ($on) {
+        $input["--$name"] = TRUE;
+      }
+    }
+    // One output for stdout and stderr, as the command's output was.
+    $tester = new CommandTester($this->command('mcp-tools:bridge'));
+    $code = $tester->execute($input);
+    return [$code, $tester->getDisplay()];
+  }
+
+  /**
+   * The command is dr's, by name and alias, and Drush's, the same.
+   */
+  public function testTheCommandIsCoresAndDrushs(): void {
+    $this->assertCoresAndDrushs('Drupal\mcp_tools_policy', [
+      'mcp-tools:bridge' => ['BridgeCommand', ['mcp-bridge']],
+    ]);
+    $definition = $this->command('mcp-bridge')->getDefinition();
+    $this->assertSame(['read-only', 'remove', 'gateway'], array_keys($definition->getOptions()));
+    foreach ($definition->getOptions() as $name => $option) {
+      $this->assertFalse($option->acceptValue(), $name);
+    }
   }
 
   /**

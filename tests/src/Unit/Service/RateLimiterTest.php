@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\HttpFoundation\HeaderBag;
+use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\State\StateInterface;
@@ -16,8 +20,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * Tests for RateLimiter service.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\RateLimiter::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(RateLimiter::class)]
+#[Group('mcp_tools')]
 class RateLimiterTest extends UnitTestCase {
 
   protected ConfigFactoryInterface $configFactory;
@@ -111,7 +115,7 @@ class RateLimiterTest extends UnitTestCase {
 
     $request = $this->createStub(Request::class);
     $request->method('getClientIp')->willReturn('127.0.0.1');
-    $request->headers = $this->createStub(\Symfony\Component\HttpFoundation\HeaderBag::class);
+    $request->headers = $this->createStub(HeaderBag::class);
     $request->headers->method('get')->willReturn('');
     $this->requestStack->method('getCurrentRequest')->willReturn($request);
 
@@ -141,7 +145,7 @@ class RateLimiterTest extends UnitTestCase {
 
     $request = $this->createStub(Request::class);
     $request->method('getClientIp')->willReturn('192.168.1.1');
-    $request->headers = $this->createStub(\Symfony\Component\HttpFoundation\HeaderBag::class);
+    $request->headers = $this->createStub(HeaderBag::class);
     $request->headers->method('get')->willReturn('');
     $this->requestStack->method('getCurrentRequest')->willReturn($request);
 
@@ -171,7 +175,7 @@ class RateLimiterTest extends UnitTestCase {
 
     $request = $this->createStub(Request::class);
     $request->method('getClientIp')->willReturn('10.0.0.1');
-    $request->headers = $this->createStub(\Symfony\Component\HttpFoundation\HeaderBag::class);
+    $request->headers = $this->createStub(HeaderBag::class);
     $request->headers->method('get')->willReturn('');
     $this->requestStack->method('getCurrentRequest')->willReturn($request);
 
@@ -219,7 +223,7 @@ class RateLimiterTest extends UnitTestCase {
 
     $request = $this->createStub(Request::class);
     $request->method('getClientIp')->willReturn('127.0.0.1');
-    $request->headers = $this->createStub(\Symfony\Component\HttpFoundation\HeaderBag::class);
+    $request->headers = $this->createStub(HeaderBag::class);
     $request->headers->method('get')->willReturn('');
     $this->requestStack->method('getCurrentRequest')->willReturn($request);
 
@@ -248,7 +252,7 @@ class RateLimiterTest extends UnitTestCase {
 
     $request = $this->createStub(Request::class);
     $request->method('getClientIp')->willReturn('127.0.0.1');
-    $request->headers = $this->createStub(\Symfony\Component\HttpFoundation\HeaderBag::class);
+    $request->headers = $this->createStub(HeaderBag::class);
     $request->headers->method('get')->willReturn('');
     $this->requestStack->method('getCurrentRequest')->willReturn($request);
 
@@ -279,7 +283,7 @@ class RateLimiterTest extends UnitTestCase {
     // First client.
     $request1 = $this->createStub(Request::class);
     $request1->method('getClientIp')->willReturn('192.168.1.1');
-    $request1->headers = $this->createStub(\Symfony\Component\HttpFoundation\HeaderBag::class);
+    $request1->headers = $this->createStub(HeaderBag::class);
     $request1->headers->method('get')->willReturn('');
 
     $this->requestStack->method('getCurrentRequest')->willReturn($request1);
@@ -291,7 +295,7 @@ class RateLimiterTest extends UnitTestCase {
     // Second client should not be affected by first client's usage.
     $request2 = $this->createStub(Request::class);
     $request2->method('getClientIp')->willReturn('192.168.1.2');
-    $request2->headers = $this->createStub(\Symfony\Component\HttpFoundation\HeaderBag::class);
+    $request2->headers = $this->createStub(HeaderBag::class);
     $request2->headers->method('get')->willReturn('');
 
     // Create new limiter for second client.
@@ -321,7 +325,7 @@ class RateLimiterTest extends UnitTestCase {
 
     $request = $this->createStub(Request::class);
     $request->method('getClientIp')->willReturn('127.0.0.1');
-    $request->headers = $this->createStub(\Symfony\Component\HttpFoundation\HeaderBag::class);
+    $request->headers = $this->createStub(HeaderBag::class);
     $request->headers->method('get')->willReturn('');
     $this->requestStack->method('getCurrentRequest')->willReturn($request);
 
@@ -347,7 +351,7 @@ class RateLimiterTest extends UnitTestCase {
 
     $request = $this->createStub(Request::class);
     $request->method('getClientIp')->willReturn('127.0.0.1');
-    $request->headers = $this->createStub(\Symfony\Component\HttpFoundation\HeaderBag::class);
+    $request->headers = $this->createStub(HeaderBag::class);
     $request->headers->method('get')->willReturn('');
     $this->requestStack->method('getCurrentRequest')->willReturn($request);
 
@@ -491,14 +495,14 @@ class RateLimiterTest extends UnitTestCase {
       ['rate_limiting.max_writes_per_hour', 500],
     ]);
     $this->state->method('get')->willReturn(['count' => 0, 'window_start' => time()]);
-    $lock = $this->createMock(\Drupal\Core\Lock\LockBackendInterface::class);
+    $lock = $this->createMock(LockBackendInterface::class);
     $lock->expects($this->once())->method('acquire')->with($this->stringStartsWith('mcp_tools_rate_limit:'))->willReturn(TRUE);
     $lock->expects($this->once())->method('release');
     $limiter = new RateLimiter($this->configFactory, $this->state, $this->requestStack, NULL, $lock);
     $this->assertTrue($limiter->checkLimit('write')['allowed']);
 
     // A lock that stays taken is a refusal, not a call let through uncounted.
-    $busy = $this->createStub(\Drupal\Core\Lock\LockBackendInterface::class);
+    $busy = $this->createStub(LockBackendInterface::class);
     $busy->method('acquire')->willReturn(FALSE);
     $limiter = new RateLimiter($this->configFactory, $this->state, $this->requestStack, NULL, $busy);
     $this->assertFalse($limiter->checkLimit('write')['allowed']);

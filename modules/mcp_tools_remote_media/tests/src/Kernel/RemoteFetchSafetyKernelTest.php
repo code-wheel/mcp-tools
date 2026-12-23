@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote_media\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Http\Message\StreamInterface;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Promise\Create;
@@ -25,8 +27,8 @@ use GuzzleHttp\Psr7\Response;
  * server called it one: sent as image/png, it was saved with its script.
  * A fake server stands in for the remote one: nothing leaves the test.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote_media')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_remote_media')]
 final class RemoteFetchSafetyKernelTest extends KernelTestBase {
 
   use MediaTypeCreationTrait;

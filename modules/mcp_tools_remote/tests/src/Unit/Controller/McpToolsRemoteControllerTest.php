@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote\Unit\Controller;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Config\Config;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
@@ -20,6 +23,7 @@ use Drupal\mcp_tools\Mcp\ServerConfigRepository;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools_remote\Controller\McpToolsRemoteController;
 use Drupal\mcp_tools_remote\Service\ApiKeyManager;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\user\UserInterface;
 use Composer\InstalledVersions;
@@ -31,10 +35,48 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * Tests for McpToolsRemoteController.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_remote\Controller\McpToolsRemoteController::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(McpToolsRemoteController::class)]
+#[Group('mcp_tools_remote')]
 final class McpToolsRemoteControllerTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'apiKeyManager' => [
+      'testHandleReturns401WhenInvalidApiKey',
+      'testHandleExtractsApiKeyFromBearerHeader',
+      'testHandleExtractsApiKeyFromXMcpApiKeyHeader',
+    ],
+    'accessManager' => [
+      'testHandleSetsScopes',
+      'testHandleDefaultsToReadScopeWhenNoIntersection',
+    ],
+    'serverConfigRepository' => [
+      'testHandleReturns500WhenServerProfileNotFound',
+      'testHandleReturns403WhenServerAccessDenied',
+      'testHandleReturns403WhenHttpTransportNotAllowed',
+      'testHandleReturns403WhenNoPermittedScopes',
+    ],
+    'entityTypeManager' => [
+      'testHandleReturns500WhenExecutionUserNotFound',
+      'testHandleReturns403WhenServerAccessDenied',
+      'testHandleSetsClientIdFromApiKey',
+      'testHandleSetsScopes',
+      'testHandleDefaultsToReadScopeWhenNoIntersection',
+      'testHandleSwitchesBackEvenOnException',
+      'testHandleReturns500WhenExecutionUserIsBlocked',
+    ],
+    'accountSwitcher' => [
+      'testHandleSetsClientIdFromApiKey',
+      'testHandleSwitchesBackEvenOnException',
+      'testHandleReturns500WhenExecutionUserIsBlocked',
+    ],
+  ];
 
   private ConfigFactoryInterface $configFactory;
   private ApiKeyManager $apiKeyManager;
@@ -55,16 +97,16 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->apiKeyManager = $this->createMock(ApiKeyManager::class);
-    $this->accessManager = $this->createMock(AccessManager::class);
+    $this->apiKeyManager = $this->doubleFor('apiKeyManager', ApiKeyManager::class);
+    $this->accessManager = $this->doubleFor('accessManager', AccessManager::class);
     $this->toolManager = $this->createStub(PluginManagerInterface::class);
     $this->toolManager->method('getDefinitions')->willReturn([]);
     $this->resourceRegistry = $this->createStub(ResourceRegistry::class);
     $this->promptRegistry = $this->createStub(PromptRegistry::class);
-    $this->serverConfigRepository = $this->createMock(ServerConfigRepository::class);
+    $this->serverConfigRepository = $this->doubleFor('serverConfigRepository', ServerConfigRepository::class);
     $this->toolErrorHandler = $this->createStub(ToolErrorHandlerInterface::class);
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->accountSwitcher = $this->createMock(AccountSwitcherInterface::class);
+    $this->entityTypeManager = $this->doubleFor('entityTypeManager', EntityTypeManagerInterface::class);
+    $this->accountSwitcher = $this->doubleFor('accountSwitcher', AccountSwitcherInterface::class);
     $this->eventDispatcher = $this->createStub(EventDispatcherInterface::class);
     $this->logger = $this->createStub(LoggerInterface::class);
 
@@ -74,7 +116,7 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
     $container = new ContainerBuilder();
     $container->set('logger.factory', $loggerFactory);
     $container->set('string_translation', $this->getStringTranslationStub());
-    $container->set('cache.default', $this->createStub(\Drupal\Core\Cache\CacheBackendInterface::class));
+    $container->set('cache.default', $this->createStub(CacheBackendInterface::class));
     $container->setParameter('app.root', '/tmp');
     \Drupal::setContainer($container);
   }
@@ -112,7 +154,7 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
     ];
     $values = array_merge($defaults, $values);
 
-    $config = $this->createMock(ImmutableConfig::class);
+    $config = $this->createStub(ImmutableConfig::class);
     $config->method('get')->willReturnCallback(fn(string $key) => $values[$key] ?? NULL);
     return $config;
   }
@@ -123,7 +165,7 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
     ];
     $values = array_merge($defaults, $values);
 
-    $config = $this->createMock(ImmutableConfig::class);
+    $config = $this->createStub(ImmutableConfig::class);
     $config->method('get')->willReturnCallback(fn(string $key) => $values[$key] ?? NULL);
     return $config;
   }
@@ -131,7 +173,7 @@ final class McpToolsRemoteControllerTest extends UnitTestCase {
   private function setupConfigFactory(ImmutableConfig $remoteConfig, ?ImmutableConfig $mainConfig = NULL): ConfigFactoryInterface {
     $mainConfig = $mainConfig ?? $this->createMainConfig();
 
-    $configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
     $configFactory->method('get')->willReturnCallback(
       fn(string $name) => match ($name) {
         'mcp_tools_remote.settings' => $remoteConfig,

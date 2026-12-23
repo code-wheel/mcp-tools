@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_metatag\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -17,9 +20,9 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  *
  * @see https://git.drupalcode.org/project/mcp_tools/-/work_items/3613060
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\CoversClass(MetatagService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_metatag')]
+#[RunTestsInSeparateProcesses]
+#[CoversClass(MetatagService::class)]
+#[Group('mcp_tools_metatag')]
 class MetatagServiceKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_metatag\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -18,8 +20,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * The tools knew the source language only: the French description of a
  * page could not be read or set (lead 2 of the second look, 2026-11-28).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_metatag')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_metatag')]
 final class MetatagLanguageKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

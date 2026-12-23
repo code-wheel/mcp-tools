@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Service\AccessManager;
@@ -14,9 +16,8 @@ use Drupal\tool\Tool\ToolManager;
  * Verifies Tool API registration and access gating for MCP Tools.
  *
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ToolRegistrationKernelTest extends KernelTestBase {
 
   /**
@@ -167,7 +168,7 @@ final class ToolRegistrationKernelTest extends KernelTestBase {
    *   Permissions granted to the account.
    */
   private function createAccountMock(array $permissions): AccountInterface {
-    $account = $this->createMock(AccountInterface::class);
+    $account = $this->createStub(AccountInterface::class);
     $account->method('hasPermission')
       ->willReturnCallback(static fn(string $permission): bool => in_array($permission, $permissions, TRUE));
     return $account;

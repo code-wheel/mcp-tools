@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Drupal\mcp_tools\Mcp\ToolNameSuggester;
 use Drupal\Tests\UnitTestCase;
 
@@ -12,8 +15,8 @@ use Drupal\Tests\UnitTestCase;
  *
  * The cases are names a local model made up in the evaluation runs.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\ToolNameSuggester::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(ToolNameSuggester::class)]
+#[Group('mcp_tools')]
 final class ToolNameSuggesterTest extends UnitTestCase {
 
   private const NAMES = [
@@ -38,7 +41,7 @@ final class ToolNameSuggesterTest extends UnitTestCase {
    *
    * @dataProvider madeUpNames
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('madeUpNames')]
+  #[DataProvider('madeUpNames')]
   public function testTheToolThatWasMeantComesFirst(string $madeUp, string $meant): void {
     $closest = ToolNameSuggester::closest($madeUp, self::NAMES);
     $this->assertNotSame([], $closest, $madeUp);

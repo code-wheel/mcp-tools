@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\mcp_tools\Service\OtherModules;
@@ -16,7 +17,7 @@ use Drupal\Tests\UnitTestCase;
  * of ours, so the site's choice of other modules could not reach it (review
  * of beta34, 2026-11-28).
  */
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[Group('mcp_tools')]
 final class OtherModulesTest extends UnitTestCase {
 
   /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_translate\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\block_content\Entity\BlockContent;
 use Drupal\block_content\Entity\BlockContentType;
 use Drupal\KernelTests\KernelTestBase;
@@ -24,8 +26,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * its menu in two languages too, and no tool reached them (lead 2 of the
  * second look, 2026-11-28).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_translate')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_translate')]
 final class TranslateEntityKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;

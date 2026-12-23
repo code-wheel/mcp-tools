@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_views\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\views\Views;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\views\Entity\View;
@@ -14,8 +17,8 @@ use Drupal\views\Entity\View;
  * The tool called addDisplay() on the view executable, which has no such
  * method, so it failed every time. The unit test only covered the refusals.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_views')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_views')]
 final class ViewDisplayKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;
@@ -94,7 +97,7 @@ final class ViewDisplayKernelTest extends KernelTestBase {
     $result = $service->addDisplay('probe_refused', 'page', []);
     $this->assertFalse($result['success'], 'A page display with no path was saved: ' . json_encode($result));
     $this->container->get('entity_type.manager')->getStorage('view')->resetCache();
-    $this->assertCount(1, \Drupal\views\Views::getView('probe_refused')->storage->get('display'), 'The refused display was kept.');
+    $this->assertCount(1, Views::getView('probe_refused')->storage->get('display'), 'The refused display was kept.');
   }
 
 }

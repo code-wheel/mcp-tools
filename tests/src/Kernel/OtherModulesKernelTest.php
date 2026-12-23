@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Form\SettingsForm;
@@ -26,8 +28,8 @@ use Psr\Log\NullLogger;
  * never chose keeps all, as before; once it chose, a module it did not
  * tick is offered nowhere (2026-11-28).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class OtherModulesKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

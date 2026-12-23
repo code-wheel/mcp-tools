@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_media\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\language\Entity\ConfigurableLanguage;
+use Drupal\mcp_tools\Service\WhereUsed;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -21,8 +25,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * before the delete named only the tool. Now the person who is asked sees
  * what uses the item, and the answer says it too.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_media')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_media')]
 final class MediaUsageKernelTest extends KernelTestBase {
 
   use MediaTypeCreationTrait;
@@ -227,7 +231,7 @@ final class MediaUsageKernelTest extends KernelTestBase {
   public function testADraftUnderAnotherLanguagesNewerRevision(): void {
     $this->enableModules(['language', 'content_translation']);
     $this->installConfig(['language']);
-    \Drupal\language\Entity\ConfigurableLanguage::createFromLangcode('de')->save();
+    ConfigurableLanguage::createFromLangcode('de')->save();
     $this->container->get('content_translation.manager')->setEnabled('node', 'page', TRUE);
     $other = Media::create(['bundle' => 'image', 'name' => 'The bridge']);
     $other->save();
@@ -265,7 +269,7 @@ final class MediaUsageKernelTest extends KernelTestBase {
       Node::create(['type' => 'page', 'title' => "Page $n", 'status' => 1, 'field_picture' => $other->id()])->save();
     }
     $service = $this->container->get('mcp_tools_media.media');
-    $this->assertLessThanOrEqual(1000, \Drupal\mcp_tools\Service\WhereUsed::CAP, 'Nothing caps how much content is loaded to say where an item is used.');
+    $this->assertLessThanOrEqual(1000, WhereUsed::CAP, 'Nothing caps how much content is loaded to say where an item is used.');
     $usage = $service->usedBy($other, 5);
     $this->assertSame(30, $usage['count']);
     $this->assertFalse($usage['capped']);

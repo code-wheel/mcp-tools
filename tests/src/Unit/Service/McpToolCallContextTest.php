@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\McpToolCallContext::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(McpToolCallContext::class)]
+#[Group('mcp_tools')]
 final class McpToolCallContextTest extends UnitTestCase {
 
   public function testContextTracksNestedExecution(): void {
@@ -221,7 +225,7 @@ final class McpToolCallContextTest extends UnitTestCase {
    */
   public function testAnEntityIsNotComparedAndANoteIsNoYes(): void {
     $context = new McpToolCallContext();
-    $entity = $this->createStub(\Drupal\Core\Entity\EntityInterface::class);
+    $entity = $this->createStub(EntityInterface::class);
     $context->admitApproved('t', ['e' => $entity], 4);
     $this->assertNull($context->takeAdmitted('t', ['e' => $entity]));
     $context->enter();
@@ -257,7 +261,7 @@ final class McpToolCallContextTest extends UnitTestCase {
 
     // Its own container's copies are emptied when it first enters the call,
     // once: the outermost enter() reached only the old container's.
-    $config = $this->createMock(\Drupal\Core\Config\ConfigFactoryInterface::class);
+    $config = $this->createMock(ConfigFactoryInterface::class);
     $config->expects($this->once())->method('reset');
     $rebuilt = new McpToolCallContext(NULL, $config);
     $rebuilt->enter();

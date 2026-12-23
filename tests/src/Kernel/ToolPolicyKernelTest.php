@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Component\Serialization\Yaml;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ForeignToolTestTrait;
 use Drupal\mcp_tools\Policy\ToolRefusal;
@@ -20,8 +23,8 @@ use Drupal\tool\Tool\ToolInvocation;
  * server and the Drupal AI bridge both run tools through, and what can hang
  * on Tool API's runner once that has a place to refuse a call.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ToolPolicyKernelTest extends KernelTestBase {
 
   use ForeignToolTestTrait;
@@ -454,7 +457,7 @@ final class ToolPolicyKernelTest extends KernelTestBase {
     // What a new site gets.
     $installed = $this->container->get('config.storage')->read('mcp_tools.settings');
     $this->assertNotFalse($installed);
-    $shipped = \Drupal\Core\Serialization\Yaml::decode((string) file_get_contents($this->container->get('extension.list.module')->getPath('mcp_tools') . '/config/install/mcp_tools.settings.yml'));
+    $shipped = Yaml::decode((string) file_get_contents($this->container->get('extension.list.module')->getPath('mcp_tools') . '/config/install/mcp_tools.settings.yml'));
     $this->assertTrue($shipped['access']['confirm_destructive_tools'], 'A new site does not insist on a yes.');
     $this->config('mcp_tools.settings')->set('access.confirm_destructive_tools', TRUE)->save();
 

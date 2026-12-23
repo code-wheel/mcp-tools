@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_layout_builder\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\layout_builder\Section;
@@ -16,8 +19,8 @@ use Drupal\node\Entity\NodeType;
  * Drupal drops the field that holds them, so every custom layout of the
  * bundle is gone for good. Drupal's form asks; the tool did not.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_layout_builder')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_layout_builder')]
 final class AllowCustomAsksKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;
@@ -45,7 +48,7 @@ final class AllowCustomAsksKernelTest extends KernelTestBase {
     $this->assertTrue($service->allowCustomLayouts('node', 'page', TRUE)['success']);
 
     $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_layout_allow_custom');
-    $this->assertInstanceOf(\Drupal\mcp_tools\Tool\AsksFirstInterface::class, $tool, 'Turning custom layouts off never asks.');
+    $this->assertInstanceOf(AsksFirstInterface::class, $tool, 'Turning custom layouts off never asks.');
     $this->assertNull($tool->reasonToAsk(['entity_type' => 'node', 'bundle' => 'page', 'allow' => FALSE]), 'Nothing to lose, and it asked.');
 
     $node = Node::create(['type' => 'page', 'title' => 'Own layout']);

@@ -83,8 +83,7 @@ class ChangeJournal {
    * A content entity the call changed.
    */
   public function entityChanged(ContentEntityInterface $entity): void {
-    // getOriginal() came with Drupal 11.2; before, the "original" property.
-    $original = method_exists($entity, 'getOriginal') ? $entity->getOriginal() : ($entity->original ?? NULL);
+    $original = $entity->getOriginal();
     if (!$original instanceof ContentEntityInterface) {
       return;
     }

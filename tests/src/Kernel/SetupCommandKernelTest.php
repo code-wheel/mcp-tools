@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\mcp_tools\Commands\McpToolsCommands;
-use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Output\BufferedOutput;
+use Drupal\mcp_tools\Command\SetupCommand;
+use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * Drush mcp-tools:setup: from a fresh site to a connected assistant.
@@ -17,8 +18,8 @@ use Symfony\Component\Console\Output\BufferedOutput;
  * site build and an import, offers other modules' Tool API tools when asked,
  * and writes the client's .mcp.json without dropping the servers in it.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class SetupCommandKernelTest extends KernelTestBase {
 
   /**
@@ -58,10 +59,8 @@ final class SetupCommandKernelTest extends KernelTestBase {
    *   The exit code and the output.
    */
   private function runSetup(array $options = []): array {
-    $commands = McpToolsCommands::create($this->container);
-    $commands->setInput(new ArrayInput([]));
-    $commands->setOutput($output = new BufferedOutput());
-    $code = $commands->setup($options + [
+    $input = [];
+    foreach ($options + [
       'bundle' => 'site-building',
       'other-modules' => '',
       'no-limits' => FALSE,
@@ -69,8 +68,15 @@ final class SetupCommandKernelTest extends KernelTestBase {
       'print' => FALSE,
       'path' => $this->project,
       'uid' => '',
-    ]);
-    return [$code, $output->fetch()];
+    ] as $name => $value) {
+      // A flag that is off is not given.
+      if ($value !== FALSE) {
+        $input["--$name"] = $value;
+      }
+    }
+    $tester = new CommandTester($this->container->get(SetupCommand::class));
+    $code = $tester->execute($input);
+    return [$code, $tester->getDisplay()];
   }
 
   /**
@@ -112,7 +118,7 @@ final class SetupCommandKernelTest extends KernelTestBase {
   public function testANewSiteHasWriteLimitsOn(): void {
     $settings = \Drupal::config('mcp_tools.settings');
     $this->assertTrue((bool) $settings->get('rate_limiting.enabled'), 'A new site has write limits off.');
-    foreach (McpToolsCommands::SETUP_LIMITS as $key => $value) {
+    foreach (SetupCommand::SETUP_LIMITS as $key => $value) {
       $this->assertSame($value, (int) $settings->get("rate_limiting.$key"), "rate_limiting.$key ships different from setup's.");
     }
     $this->assertFalse((bool) $settings->get('rate_limiting.trust_client_id_header'));
@@ -174,15 +180,15 @@ final class SetupCommandKernelTest extends KernelTestBase {
    */
   public function testNoBundleChangesHowCallsBehave(): void {
     $moduleList = \Drupal::service('extension.list.module');
-    $own = McpToolsCommands::ownSubmodulesOf($moduleList->getPath('mcp_tools'), array_map(fn($e) => $e->getPath(), $moduleList->getList()));
+    $own = SetupCommand::ownSubmodulesOf($moduleList->getPath('mcp_tools'), array_map(fn($e) => $e->getPath(), $moduleList->getList()));
     foreach (['site-building', 'operations', 'all'] as $bundle) {
-      $list = McpToolsCommands::setupBundle($bundle, $own);
+      $list = SetupCommand::setupBundle($bundle, $own);
       $this->assertNotEmpty($list);
       foreach (['mcp_tools_approval', 'mcp_tools_workspaces', 'mcp_tools_policy', 'mcp_tools_oauth', 'mcp_tools_mcp_server', 'mcp_tools_observability', 'mcp_tools_ai', 'mcp_tools_remote', 'mcp_tools_stdio'] as $module) {
         $this->assertNotContains($module, $list, "The $bundle bundle turns on $module.");
       }
     }
-    $all = McpToolsCommands::setupBundle('all', $own);
+    $all = SetupCommand::setupBundle('all', $own);
     $this->assertContains('mcp_tools_webform', $all);
     // This environment sees test modules (extension_discovery_scan_tests).
     $this->assertSame([], array_values(array_filter($all, fn(string $m): bool => str_ends_with($m, '_test'))), 'The all bundle takes test modules.');
@@ -193,7 +199,7 @@ final class SetupCommandKernelTest extends KernelTestBase {
    */
   public function testOwnSubmodulesLeaveOutTestsAndOtherProjects(): void {
     $base = 'modules/contrib/mcp_tools';
-    $own = McpToolsCommands::ownSubmodulesOf($base, [
+    $own = SetupCommand::ownSubmodulesOf($base, [
       'mcp_tools_content' => "$base/modules/mcp_tools_content",
       'mcp_tools_queue_test' => "$base/modules/mcp_tools_batch/tests/modules/mcp_tools_queue_test",
       'mcp_tools_write_detector_test' => "$base/tests/modules/mcp_tools_write_detector_test",
@@ -279,28 +285,28 @@ final class SetupCommandKernelTest extends KernelTestBase {
     $this->assertSame(0, $code);
     $args = json_decode((string) file_get_contents($this->project . '/.mcp.json'), TRUE)['mcpServers']['drupal']['args'];
     $this->assertSame(['--uid=7'], array_values(array_filter($args, fn($a) => str_starts_with($a, '--uid'))));
-    $this->assertSame(['drush', '--scope=read', '--uid=7'], McpToolsCommands::withUid(['drush', '--uid', '5', '--scope=read', '--uid=3'], '7'));
+    $this->assertSame(['drush', '--scope=read', '--uid=7'], SetupCommand::withUid(['drush', '--uid', '5', '--scope=read', '--uid=3'], '7'));
   }
 
   /**
    * The index that adds to a stored list, also after a delete left a gap.
    */
   public function testNextIndex(): void {
-    $this->assertSame(0, McpToolsCommands::nextIndex([]));
-    $this->assertSame(2, McpToolsCommands::nextIndex(['a', 'b']));
-    $this->assertSame(2, McpToolsCommands::nextIndex([1 => 'b']), 'The index would replace an entry.');
+    $this->assertSame(0, SetupCommand::nextIndex([]));
+    $this->assertSame(2, SetupCommand::nextIndex(['a', 'b']));
+    $this->assertSame(2, SetupCommand::nextIndex([1 => 'b']), 'The index would replace an entry.');
   }
 
   /**
    * A relative --path is from where drush was run, not the web root.
    */
   public function testARelativePath(): void {
-    $this->assertSame('/project/sub', McpToolsCommands::folderFrom('sub', '/project', '/project'));
-    $this->assertSame('/elsewhere/sub', McpToolsCommands::folderFrom('sub', '/project', '/elsewhere/'));
-    $this->assertSame('/abs', McpToolsCommands::folderFrom('/abs', '/project', '/elsewhere'));
-    $this->assertSame('/project', McpToolsCommands::folderFrom('', '/project', '/elsewhere'));
-    $this->assertSame('C:\\x', McpToolsCommands::folderFrom('C:\\x', '/project', '/elsewhere'));
-    $this->assertSame('\\\\srv\\share', McpToolsCommands::folderFrom('\\\\srv\\share', '/project', '/elsewhere'));
+    $this->assertSame('/project/sub', SetupCommand::folderFrom('sub', '/project', '/project'));
+    $this->assertSame('/elsewhere/sub', SetupCommand::folderFrom('sub', '/project', '/elsewhere/'));
+    $this->assertSame('/abs', SetupCommand::folderFrom('/abs', '/project', '/elsewhere'));
+    $this->assertSame('/project', SetupCommand::folderFrom('', '/project', '/elsewhere'));
+    $this->assertSame('C:\\x', SetupCommand::folderFrom('C:\\x', '/project', '/elsewhere'));
+    $this->assertSame('\\\\srv\\share', SetupCommand::folderFrom('\\\\srv\\share', '/project', '/elsewhere'));
   }
 
   /**
@@ -331,7 +337,7 @@ final class SetupCommandKernelTest extends KernelTestBase {
    */
   public function testAProjectNameStandsForItsSubmodules(): void {
     $providers = ['tool_belt_content', 'tool_belt_entity', 'droost', 'droost_build', 'tool_beltway'];
-    [$modules, $unknown] = McpToolsCommands::otherModulesOf(['tool_belt', 'droost', 'canvas_tools'], $providers);
+    [$modules, $unknown] = SetupCommand::otherModulesOf(['tool_belt', 'droost', 'canvas_tools'], $providers);
     $this->assertSame(['tool_belt_content', 'tool_belt_entity', 'droost', 'droost_build'], $modules, 'A project name took the wrong modules.');
     $this->assertSame(['canvas_tools'], $unknown);
   }

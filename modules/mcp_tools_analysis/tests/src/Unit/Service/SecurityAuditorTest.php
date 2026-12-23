@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_analysis\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Entity\EntityStorageInterface;
@@ -17,8 +19,8 @@ use Drupal\user\RoleInterface;
 /**
  * Tests for SecurityAuditor.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\SecurityAuditor::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
+#[CoversClass(SecurityAuditor::class)]
+#[Group('mcp_tools_analysis')]
 final class SecurityAuditorTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;

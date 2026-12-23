@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_config\Unit;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\DrupalKernelInterface;
 use Drupal\Core\Extension\Dependency;
 use Drupal\Core\Extension\Extension;
@@ -25,7 +26,7 @@ use Drupal\Tests\UnitTestCase;
  * tools for AI clients, a hidden module that is not a test. Each is refused
  * before Drupal's checks before an install, which need a site.
  */
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
+#[Group('mcp_tools_config')]
 final class ModuleEnablerPlanTest extends UnitTestCase {
 
   /**

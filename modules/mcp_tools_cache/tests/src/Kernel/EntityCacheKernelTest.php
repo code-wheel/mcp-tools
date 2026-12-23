@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_cache\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\user\Entity\Role;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
@@ -13,8 +16,8 @@ use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
  * An entity that did not exist was "cleared", and a config entity got a
  * tag no cache carries ("user_role:editor" for config:user.role.editor).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_cache')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_cache')]
 final class EntityCacheKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;
@@ -31,7 +34,7 @@ final class EntityCacheKernelTest extends KernelTestBase {
     $this->installEntitySchema('user');
     $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'mcp_tools']);
-    \Drupal\user\Entity\Role::create(['id' => 'editor', 'label' => 'Editor'])->save();
+    Role::create(['id' => 'editor', 'label' => 'Editor'])->save();
     // Not about who may: see ActsAsSiteAdminTrait.
     $this->actAsSiteAdmin();
     $service = $this->container->get('mcp_tools_cache.cache_service');

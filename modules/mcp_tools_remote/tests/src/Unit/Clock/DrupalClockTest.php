@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote\Unit\Clock;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use DateTimeImmutable;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\mcp_tools_remote\Clock\DrupalClock;
@@ -12,8 +14,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * Tests for DrupalClock.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_remote\Clock\DrupalClock::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote')]
+#[CoversClass(DrupalClock::class)]
+#[Group('mcp_tools_remote')]
 final class DrupalClockTest extends TestCase {
 
   public function testNowReturnsDateTimeImmutable(): void {

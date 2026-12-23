@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_structure\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -19,8 +21,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * work people do on a site that had no tool. The page is rendered, so a
  * setting that is stored but not used is caught.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_structure')]
 final class FieldDisplayKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\comment\Entity\Comment;
 use Drupal\comment\Tests\CommentTestTrait;
 use Drupal\KernelTests\KernelTestBase;
@@ -21,8 +23,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * they went. And a comment on another page that links to this page stays,
  * with a link to nowhere: no field of a comment was asked.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class WhereUsedTrashAndCommentsKernelTest extends KernelTestBase {
 
   use CommentTestTrait;

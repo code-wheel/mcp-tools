@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_blocks\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\NodeType;
@@ -16,8 +18,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * 'views_block:newest_recipes-block_1', and was only told to list the
  * blocks (framework run of 2026-11-27).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_blocks')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_blocks')]
 final class NearViewBlockKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

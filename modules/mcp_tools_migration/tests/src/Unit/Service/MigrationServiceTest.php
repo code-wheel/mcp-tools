@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_migration\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
@@ -17,9 +19,8 @@ use Drupal\mcp_tools_migration\Service\MigrateImport;
 use Drupal\mcp_tools_migration\Service\MigrationService;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_migration\Service\MigrationService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_migration')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(MigrationService::class)]
+#[Group('mcp_tools_migration')]
 final class MigrationServiceTest extends UnitTestCase {
 
   private array $stateStorage = [];
@@ -116,7 +117,7 @@ final class MigrationServiceTest extends UnitTestCase {
     $entityTypeManager->method('getStorage')->with('node_type')->willReturn($nodeTypeStorage);
     $entityTypeManager->method('getDefinition')->with('node')->willReturn($nodeType);
     $definition = function (string $type): FieldDefinitionInterface {
-      $definition = $this->createMock(FieldDefinitionInterface::class);
+      $definition = $this->createStub(FieldDefinitionInterface::class);
       $definition->method('getType')->willReturn($type);
       return $definition;
     };
@@ -277,7 +278,7 @@ final class MigrationServiceTest extends UnitTestCase {
     $nodeStorage = $this->createMock(EntityStorageInterface::class);
     // An entity query of the type in id order: a count, then a page.
     $nodeStorage->method('getQuery')->willReturnCallback(function () {
-      $query = $this->createMock(QueryInterface::class);
+      $query = $this->createStub(QueryInterface::class);
       $counting = FALSE;
       foreach (['accessCheck', 'condition', 'sort', 'range'] as $method) {
         $query->method($method)->willReturnSelf();

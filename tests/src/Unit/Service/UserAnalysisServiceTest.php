@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\mcp_tools\Service\UserAnalysisService;
 use Drupal\Tests\UnitTestCase;
@@ -13,8 +16,8 @@ use Drupal\user\PermissionHandlerInterface;
 use Drupal\user\RoleInterface;
 use Drupal\user\UserInterface;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\UserAnalysisService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(UserAnalysisService::class)]
+#[Group('mcp_tools')]
 final class UserAnalysisServiceTest extends UnitTestCase {
 
   public function testGetPermissionsGroupsByProvider(): void {
@@ -28,6 +31,7 @@ final class UserAnalysisServiceTest extends UnitTestCase {
     $service = new UserAnalysisService(
       $this->createStub(EntityTypeManagerInterface::class),
       $permissionHandler,
+      $this->createStub(AccountProxyInterface::class),
     );
 
     $result = $service->getPermissions();
@@ -53,7 +57,7 @@ final class UserAnalysisServiceTest extends UnitTestCase {
       'administer nodes' => ['provider' => 'node', 'title' => 'Administer content', 'description' => 'Promote, change ownership, edit revisions, and perform other tasks across all content types.', 'restrict access' => TRUE],
       'administer blocks' => ['provider' => 'block', 'title' => 'Administer blocks'],
     ]);
-    $service = new UserAnalysisService($this->createStub(EntityTypeManagerInterface::class), $permissionHandler);
+    $service = new UserAnalysisService($this->createStub(EntityTypeManagerInterface::class), $permissionHandler, $this->createStub(AccountProxyInterface::class));
 
     $all = $service->getPermissions();
     $this->assertSame(['name' => 'create article content', 'title' => 'Article: Create new content'], $all['by_provider']['node'][0]);
@@ -98,6 +102,7 @@ final class UserAnalysisServiceTest extends UnitTestCase {
     $service = new UserAnalysisService(
       $entityTypeManager,
       $this->createStub(PermissionHandlerInterface::class),
+      $this->createStub(AccountProxyInterface::class),
     );
 
     $result = $service->analyzePermission('access content');
@@ -156,6 +161,7 @@ final class UserAnalysisServiceTest extends UnitTestCase {
     $service = new UserAnalysisService(
       $entityTypeManager,
       $this->createStub(PermissionHandlerInterface::class),
+      $this->createStub(AccountProxyInterface::class),
     );
 
     $result = $service->getUsers(50, NULL);

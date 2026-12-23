@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_jsonapi\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Entity\EntityRepositoryInterface;
@@ -15,12 +17,25 @@ use Drupal\jsonapi\ResourceType\ResourceTypeRepositoryInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_jsonapi\Service\JsonApiService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(JsonApiService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_jsonapi')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(JsonApiService::class)]
+#[Group('mcp_tools_jsonapi')]
 final class JsonApiServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'entityRepository' => [
+      'testGetEntityReturnsErrorWhenNotFound',
+    ],
+  ];
 
   private EntityTypeManagerInterface $entityTypeManager;
   private ResourceTypeRepositoryInterface $resourceTypeRepository;
@@ -36,7 +51,7 @@ final class JsonApiServiceTest extends UnitTestCase {
 
     $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $this->resourceTypeRepository = $this->createStub(ResourceTypeRepositoryInterface::class);
-    $this->entityRepository = $this->createMock(EntityRepositoryInterface::class);
+    $this->entityRepository = $this->doubleFor('entityRepository', EntityRepositoryInterface::class);
     $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
     $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createStub(AuditLogger::class);
@@ -199,7 +214,7 @@ final class JsonApiServiceTest extends UnitTestCase {
    * An entity type with a label and what it supports.
    */
   private function entityType(string $label, bool $revisions, bool $translations): EntityTypeInterface {
-    $type = $this->createMock(EntityTypeInterface::class);
+    $type = $this->createStub(EntityTypeInterface::class);
     $type->method('getLabel')->willReturn($label);
     $type->method('isRevisionable')->willReturn($revisions);
     $type->method('isTranslatable')->willReturn($translations);

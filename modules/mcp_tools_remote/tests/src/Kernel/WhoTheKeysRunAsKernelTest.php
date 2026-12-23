@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\user\Entity\User;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools_remote\Form\RemoteSettingsForm;
@@ -16,8 +19,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * needed "mcp_tools administer" alone, and it sets the account every key
  * runs as, uid 1 among them (audit of 1.0.0-beta43).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_remote')]
 final class WhoTheKeysRunAsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -37,7 +40,7 @@ final class WhoTheKeysRunAsKernelTest extends KernelTestBase {
     $state = (new FormState())->setValues([
       'enabled' => TRUE,
       // An autocomplete takes "name (id)".
-      'execution_user_wrapper' => ['use_uid1' => $useUid1, 'execution_user' => $uid > 0 ? \Drupal\user\Entity\User::load($uid)->getAccountName() . " ($uid)" : ''],
+      'execution_user_wrapper' => ['use_uid1' => $useUid1, 'execution_user' => $uid > 0 ? User::load($uid)->getAccountName() . " ($uid)" : ''],
       'allowed_ips' => '',
       'allowed_origins' => '',
       'server_name' => 'Test',

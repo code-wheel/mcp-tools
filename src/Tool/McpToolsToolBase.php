@@ -186,7 +186,7 @@ abstract class McpToolsToolBase extends ToolBase {
     }
     $reason = $this instanceof AsksFirstInterface ? $this->reasonToAsk($values) : NULL;
     $destructive = $this->getPluginDefinition() instanceof ToolDefinition && $this->getPluginDefinition()->get('destructive') === TRUE
-      && !($this instanceof DryRunInterface && static::isDryRun($values));
+      && !($this instanceof DryRunInterface && $this::isDryRun($values));
     if ($reason === NULL && !$destructive) {
       return NULL;
     }

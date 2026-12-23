@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -16,10 +19,23 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * Tests for AccessManager service.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\AccessManager::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(AccessManager::class)]
+#[Group('mcp_tools')]
 class AccessManagerTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'config' => [
+      'testIsReadOnlyModeTrue',
+      'testIsReadOnlyModeFalse',
+    ],
+  ];
 
   protected ConfigFactoryInterface $configFactory;
   protected AccountProxyInterface $currentUser;
@@ -32,7 +48,7 @@ class AccessManagerTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->config = $this->createMock(ImmutableConfig::class);
+    $this->config = $this->doubleFor('config', ImmutableConfig::class);
     $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
     $this->configFactory->method('get')
       ->with('mcp_tools.settings')

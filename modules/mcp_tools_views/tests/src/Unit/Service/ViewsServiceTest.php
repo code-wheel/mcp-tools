@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_views\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_views\Service\ViewsService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\views\Entity\View;
 use Drupal\views\ViewsData;
@@ -17,10 +21,27 @@ use Drupal\views\ViewsData;
  * Tests for ViewsService.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_views\Service\ViewsService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_views')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(ViewsService::class)]
+#[Group('mcp_tools_views')]
 class ViewsServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'viewStorage' => [
+      'testCreateViewAlreadyExists',
+      'testDeleteViewNotFound',
+      'testDeleteViewProtectsCoreViews',
+      'testAddDisplayViewNotFound',
+      'testAddDisplayInvalidType',
+      'testSetViewStatusNotFound',
+    ],
+  ];
 
   protected EntityTypeManagerInterface $entityTypeManager;
   protected AccessManager $accessManager;
@@ -37,7 +58,7 @@ class ViewsServiceTest extends UnitTestCase {
     $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createStub(AuditLogger::class);
 
-    $this->viewStorage = $this->createMock(EntityStorageInterface::class);
+    $this->viewStorage = $this->doubleFor('viewStorage', EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->with('view')
@@ -75,7 +96,7 @@ class ViewsServiceTest extends UnitTestCase {
   /**
    * @dataProvider invalidMachineNameProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('invalidMachineNameProvider')]
+  #[DataProvider('invalidMachineNameProvider')]
   public function testCreateViewInvalidMachineName(string $invalidName): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
@@ -115,7 +136,7 @@ class ViewsServiceTest extends UnitTestCase {
   /**
    * @dataProvider invalidBaseTableProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('invalidBaseTableProvider')]
+  #[DataProvider('invalidBaseTableProvider')]
   public function testCreateViewInvalidBaseTable(string $invalidTable): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
     $this->viewStorage->method('load')->willReturn(NULL);
@@ -165,7 +186,7 @@ class ViewsServiceTest extends UnitTestCase {
   /**
    * @dataProvider coreViewsProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('coreViewsProvider')]
+  #[DataProvider('coreViewsProvider')]
   public function testDeleteViewProtectsCoreViews(string $coreViewId): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 

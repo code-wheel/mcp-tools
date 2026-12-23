@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use CodeWheel\McpEvents\ToolExecutionStartedEvent;
 use CodeWheel\McpEvents\ToolExecutionSucceededEvent;
 use Drupal\KernelTests\KernelTestBase;
@@ -26,8 +28,8 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
  * manager. Tool API's runner only runs tools its own manager knows, so the
  * tools are real plugins of the test module now.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ToolApiCallToolHandlerKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

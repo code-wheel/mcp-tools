@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_workspaces\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Service\LatestRevision;
 use Drupal\node\Entity\Node;
@@ -22,8 +24,8 @@ use Drupal\workspaces\Entity\Workspace;
  * Live when Workspaces is on, and refuses an edit in Live of what a
  * workspace changes.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_workspaces')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_workspaces')]
 final class LiveBesideAWorkspaceKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Service\ControlledAccounts;
 
@@ -14,8 +16,8 @@ use Drupal\mcp_tools\Service\ControlledAccounts;
  * The list of accounts a connection made (beta32) and the rate limit
  * counters stayed behind (the beta32 review's open point).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class UninstallLeavesNothingKernelTest extends KernelTestBase {
 
   /**

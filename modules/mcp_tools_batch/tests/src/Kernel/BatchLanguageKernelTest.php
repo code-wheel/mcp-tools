@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_batch\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\node\Entity\Node;
@@ -17,8 +19,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * language; batch publish changed the source only (seen 2026-11-21), so
  * twelve French versions took twelve calls.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_batch')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_batch')]
 final class BatchLanguageKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

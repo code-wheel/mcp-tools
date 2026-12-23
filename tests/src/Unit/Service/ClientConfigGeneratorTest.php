@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools\Service\ClientConfigGenerator;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for ClientConfigGenerator service.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\ClientConfigGenerator::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(ClientConfigGenerator::class)]
+#[Group('mcp_tools')]
 class ClientConfigGeneratorTest extends UnitTestCase {
 
   protected ClientConfigGenerator $generator;

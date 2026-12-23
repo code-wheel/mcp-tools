@@ -200,6 +200,7 @@ services:
     arguments:
       - '@entity_type.manager'
       - '@user.permissions'
+      - '@current_user'
 
   # Structure Services
   mcp_tools.menu:

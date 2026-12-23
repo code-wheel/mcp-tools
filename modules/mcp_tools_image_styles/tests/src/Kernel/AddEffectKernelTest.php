@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_image_styles\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\image\Entity\ImageStyle;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
@@ -14,8 +16,8 @@ use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
  * The tool gave the effect no weight, which Drupal's validation refuses (so
  * in a tool call nothing was saved), and put the effect's id in its data.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_image_styles')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_image_styles')]
 final class AddEffectKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;

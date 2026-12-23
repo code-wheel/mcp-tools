@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_config\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
 use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
@@ -28,8 +30,8 @@ use Symfony\Component\Uid\Uuid;
  * site, so it needs a yes there too: from the client's user, or from a
  * person in Drupal through the approval queue.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_config')]
 final class EnableModuleAsksFirstKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;

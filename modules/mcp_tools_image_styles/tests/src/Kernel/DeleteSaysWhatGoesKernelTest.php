@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_image_styles\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\image\Entity\ImageStyle;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
@@ -18,8 +20,8 @@ use Drupal\responsive_image\Entity\ResponsiveImageStyle;
  * one), found nothing, and deleted: a responsive image style that used the
  * style was deleted with it, with no word.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_image_styles')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_image_styles')]
 final class DeleteSaysWhatGoesKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;

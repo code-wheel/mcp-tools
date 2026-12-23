@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools\Mcp\Resource\ResourceProviderInterface;
 use Drupal\mcp_tools\Mcp\Resource\ResourceRegistry;
 use PHPUnit\Framework\TestCase;
@@ -11,8 +13,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * Tests for ResourceRegistry.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\Resource\ResourceRegistry::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(ResourceRegistry::class)]
+#[Group('mcp_tools')]
 final class ResourceRegistryTest extends TestCase {
 
   public function testGetResourcesWithNoProviders(): void {

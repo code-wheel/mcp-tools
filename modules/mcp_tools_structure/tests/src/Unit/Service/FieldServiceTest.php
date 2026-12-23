@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_structure\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
@@ -14,16 +16,29 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_structure\Service\FieldService;
 use Drupal\node\NodeTypeInterface;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for FieldService.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_structure\Service\FieldService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(FieldService::class)]
+#[Group('mcp_tools_structure')]
 class FieldServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'entityFieldManager' => [
+      'testAddFieldAlreadyExists',
+    ],
+  ];
 
   protected EntityTypeManagerInterface $entityTypeManager;
   protected EntityFieldManagerInterface $entityFieldManager;
@@ -41,7 +56,7 @@ class FieldServiceTest extends UnitTestCase {
     parent::setUp();
 
     $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
-    $this->entityFieldManager = $this->createMock(EntityFieldManagerInterface::class);
+    $this->entityFieldManager = $this->doubleFor('entityFieldManager', EntityFieldManagerInterface::class);
     $this->fieldTypeManager = $this->createStub(FieldTypePluginManagerInterface::class);
     // The site in these tests has every field type. FieldTypesKernelTest
     // covers a site that lacks some.

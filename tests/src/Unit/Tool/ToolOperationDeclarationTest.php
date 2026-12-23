@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Tool;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools\Mcp\McpToolsServerFactory;
 use Drupal\Tests\UnitTestCase;
 
@@ -14,7 +15,7 @@ use Drupal\Tests\UnitTestCase;
  * files to prevent accidental mislabeling of read/write operations.
  *
  */
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[Group('mcp_tools')]
 final class ToolOperationDeclarationTest extends UnitTestCase {
 
   /**

@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\taxonomy\Entity\Vocabulary;
+use Drupal\taxonomy\Entity\Term;
+use Drupal\media\Entity\MediaType;
 use Drupal\block\Entity\Block;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
@@ -26,8 +31,8 @@ use Drupal\views\Entity\View;
  * the site. Where the tools follow entity access, each write asks Drupal
  * now, as the content tools do.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ConfigToolsFollowDrupalAccessKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -85,9 +90,9 @@ final class ConfigToolsFollowDrupalAccessKernelTest extends KernelTestBase {
     $style->save();
     Block::create(['id' => 'stark_powered', 'theme' => 'stark', 'region' => 'content', 'plugin' => 'system_powered_by_block'])->save();
     Role::create(['id' => 'editor', 'label' => 'Editor'])->grantPermission('access content')->save();
-    \Drupal\taxonomy\Entity\Vocabulary::create(['vid' => 'topics', 'name' => 'Topics'])->save();
-    \Drupal\taxonomy\Entity\Term::create(['vid' => 'topics', 'name' => 'First'])->save();
-    \Drupal\media\Entity\MediaType::create(['id' => 'doc', 'label' => 'Doc', 'source' => 'file', 'source_configuration' => ['source_field' => '']])->save();
+    Vocabulary::create(['vid' => 'topics', 'name' => 'Topics'])->save();
+    Term::create(['vid' => 'topics', 'name' => 'First'])->save();
+    MediaType::create(['id' => 'doc', 'label' => 'Doc', 'source' => 'file', 'source_configuration' => ['source_field' => '']])->save();
   }
 
   /**
@@ -128,7 +133,7 @@ final class ConfigToolsFollowDrupalAccessKernelTest extends KernelTestBase {
       'delete a field' => fn() => $c->get('mcp_tools_structure.field')->deleteField('node', 'page', 'field_note'),
       'create a vocabulary' => fn() => $c->get('mcp_tools_structure.taxonomy')->createVocabulary('taken', 'Taken'),
       'create a term' => fn() => $c->get('mcp_tools_structure.taxonomy')->createTerm('topics', 'Taken'),
-      'change a term' => fn() => $c->get('mcp_tools_structure.taxonomy')->updateTerm((int) current(\Drupal\taxonomy\Entity\Term::loadMultiple())->id(), ['name' => 'Renamed']),
+      'change a term' => fn() => $c->get('mcp_tools_structure.taxonomy')->updateTerm((int) current(Term::loadMultiple())->id(), ['name' => 'Renamed']),
       'switch Layout Builder on' => fn() => $c->get('mcp_tools_layout_builder.layout_builder')->enableLayoutBuilder('node', 'page'),
       'add a layout section' => fn() => $c->get('mcp_tools_layout_builder.layout_builder')->addSection('node', 'landing', 'layout_onecol', 0),
       'allow custom layouts' => fn() => $c->get('mcp_tools_layout_builder.layout_builder')->allowCustomLayouts('node', 'landing', TRUE),

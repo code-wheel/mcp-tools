@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_content\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field\Entity\FieldConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
 use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
@@ -26,9 +30,8 @@ use Symfony\Component\Uid\Uuid;
  * elicitation-capable client suspends with an ElicitRequest; the resumed
  * answer decides whether the delete proceeds.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_content')]
 class ElicitationConfirmationKernelTest extends KernelTestBase {
 
   use SdkSuspensionTrait;
@@ -125,7 +128,7 @@ class ElicitationConfirmationKernelTest extends KernelTestBase {
    * Builds a session mock, optionally advertising elicitation support.
    */
   protected function buildSession(bool $elicitation): SessionInterface {
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $session->method('get')->willReturnCallback(
       static fn(string $key, mixed $default = NULL) => $key === 'client_capabilities'
         ? ($elicitation ? ['elicitation' => []] : [])
@@ -170,8 +173,8 @@ class ElicitationConfirmationKernelTest extends KernelTestBase {
    * go. Not that other pages point at it.
    */
   public function testTheQuestionSaysWhatUsesThePage(): void {
-    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_related', 'entity_type' => 'node', 'type' => 'entity_reference', 'settings' => ['target_type' => 'node']])->save();
-    \Drupal\field\Entity\FieldConfig::create(['field_name' => 'field_related', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Related'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_related', 'entity_type' => 'node', 'type' => 'entity_reference', 'settings' => ['target_type' => 'node']])->save();
+    FieldConfig::create(['field_name' => 'field_related', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Related'])->save();
     $node = Node::create(['type' => 'article', 'title' => 'Pointed at', 'langcode' => 'en']);
     $node->save();
     Node::create(['type' => 'article', 'title' => 'The page that points', 'langcode' => 'en', 'status' => 1, 'field_related' => $node->id()])->save();

@@ -4,27 +4,43 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_analysis\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\field\FieldConfigInterface;
 use Drupal\mcp_tools_analysis\Service\FieldAnalyzer;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for FieldAnalyzer.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\FieldAnalyzer::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(FieldAnalyzer::class)]
+#[Group('mcp_tools_analysis')]
 final class FieldAnalyzerTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'entityTypeManager' => [
+      'testFindUnusedFieldsReturnsStructuredResult',
+      'testFindUnusedFieldsIgnoresBaseFields',
+    ],
+  ];
 
   private EntityTypeManagerInterface $entityTypeManager;
   private FieldAnalyzer $analyzer;
 
   protected function setUp(): void {
     parent::setUp();
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $this->entityTypeManager = $this->doubleFor('entityTypeManager', EntityTypeManagerInterface::class);
     $this->analyzer = new FieldAnalyzer($this->entityTypeManager);
   }
 

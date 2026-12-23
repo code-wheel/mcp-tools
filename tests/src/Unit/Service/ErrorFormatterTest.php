@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use Drupal\mcp_tools\Service\ErrorFormatter;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\ErrorFormatter::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(ErrorFormatter::class)]
+#[Group('mcp_tools')]
+// ErrorFormatter is deprecated: its own test calls it on purpose.
+#[IgnoreDeprecations]
 final class ErrorFormatterTest extends UnitTestCase {
 
   private ErrorFormatter $formatter;

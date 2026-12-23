@@ -11,9 +11,6 @@ use Drupal\mcp_tools_oauth\Cimd\ClientDocument;
 
 /**
  * Hooks of MCP Tools OAuth.
- *
- * Drupal 11.1 and later call these. Drupal 10 calls the #[LegacyHook]
- * functions in mcp_tools_oauth.module.
  */
 final class McpToolsOauthHooks {
 

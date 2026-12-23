@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_undo\Functional;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\node\Entity\Node;
 use Drupal\Tests\BrowserTestBase;
 
 /**
  * A person sees what tool calls changed, and undoes one from Reports.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_undo')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_undo')]
 final class ToolCallsPageTest extends BrowserTestBase {
 
   /**

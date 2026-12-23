@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_config\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\MemoryStorage;
 use Drupal\Core\State\StateInterface;
 use Drupal\mcp_tools\Service\AccessManager;
@@ -12,12 +14,25 @@ use Drupal\mcp_tools_config\Service\ConfigComparisonService;
 use Drupal\mcp_tools_config\Service\ConfigManagementService;
 use Drupal\mcp_tools_config\Service\McpChangeTracker;
 use Drupal\mcp_tools_config\Service\OperationPreviewService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_config\Service\ConfigManagementService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(ConfigManagementService::class)]
+#[Group('mcp_tools_config')]
 final class ConfigManagementServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'auditLogger' => [
+      'testExportConfigWritesAndDeletesAndClearsTrackedChanges',
+    ],
+  ];
 
   private MemoryStorage $active;
   private MemoryStorage $sync;
@@ -45,7 +60,7 @@ final class ConfigManagementServiceTest extends UnitTestCase {
     });
 
     $this->accessManager = $this->createStub(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->auditLogger = $this->doubleFor('auditLogger', AuditLogger::class);
   }
 
   private function createService(): ConfigManagementService {

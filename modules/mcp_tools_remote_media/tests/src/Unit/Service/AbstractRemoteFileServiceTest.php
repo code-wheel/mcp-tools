@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote_media\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\File\FileSystemInterface;
@@ -23,8 +26,8 @@ use GuzzleHttp\Client;
  *
  * @group mcp_tools_remote_media
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(AbstractRemoteFileService::class)]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(AbstractRemoteFileService::class)]
+#[Group('mcp_tools_remote_media')]
 class AbstractRemoteFileServiceTest extends UnitTestCase {
 
   /**
@@ -36,10 +39,7 @@ class AbstractRemoteFileServiceTest extends UnitTestCase {
   protected function buildServiceStub(): AbstractRemoteFileService {
     $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $fileSystem = $this->createStub(FileSystemInterface::class);
-    $httpClient = $this->getMockBuilder(Client::class)
-      ->disableOriginalConstructor()
-      ->onlyMethods(['get', 'request', 'send'])
-      ->getMock();
+    $httpClient = $this->createStub(Client::class);
     $accessManager = $this->createStub(AccessManager::class);
     $auditLogger = $this->createStub(AuditLogger::class);
     $time = $this->createStub(TimeInterface::class);
@@ -171,7 +171,7 @@ class AbstractRemoteFileServiceTest extends UnitTestCase {
    *
    * @dataProvider invalidDirectoryProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('invalidDirectoryProvider')]
+  #[DataProvider('invalidDirectoryProvider')]
   public function testValidateDirectoryRejectsInvalidPaths(string $directory): void {
     $stub = $this->buildServiceStub();
     $result = $stub->exposeValidateDirectory($directory);
@@ -244,7 +244,7 @@ class AbstractRemoteFileServiceTest extends UnitTestCase {
    *
    * @dataProvider privateIpUrlProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('privateIpUrlProvider')]
+  #[DataProvider('privateIpUrlProvider')]
   public function testValidateNotInternalUrlBlocksPrivateIps(string $url): void {
     $stub = $this->buildServiceStub();
     $result = $stub->exposeValidateNotInternalUrl($url);

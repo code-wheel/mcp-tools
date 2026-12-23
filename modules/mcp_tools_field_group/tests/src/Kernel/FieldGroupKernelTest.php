@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_field_group\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\mcp_tools_field_group\Plugin\tool\Tool\SetFieldGroup;
+use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\Entity\Entity\EntityFormDisplay;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
@@ -20,8 +24,8 @@ use Drupal\user\Entity\User;
  * write field_group's own settings on the display, as its Manage form
  * display does.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_field_group')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_field_group')]
 final class FieldGroupKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;
@@ -239,19 +243,19 @@ final class FieldGroupKernelTest extends KernelTestBase {
     $this->config('mcp_tools.settings')->set('access.config_only_mode', TRUE)->save();
     $this->assertTrue($this->set('seo', ['children' => ['field_seo_title']])['success'] ?? FALSE);
     $tool = $this->container->get('plugin.manager.tool')->getDefinition('mcp_field_group_set');
-    $this->assertTrue(\Drupal\mcp_tools_field_group\Plugin\tool\Tool\SetFieldGroup::accessFor($tool->getOperation(), $this->container->get('current_user'), $this->container->get('mcp_tools.access_manager'))->isAllowed());
+    $this->assertTrue(SetFieldGroup::accessFor($tool->getOperation(), $this->container->get('current_user'), $this->container->get('mcp_tools.access_manager'))->isAllowed());
   }
 
   /**
    * The view display, where a field is shown.
    */
   public function testTheViewDisplay(): void {
-    $view = \Drupal\Core\Entity\Entity\EntityViewDisplay::create(['targetEntityType' => 'node', 'bundle' => 'article', 'mode' => 'default', 'status' => TRUE]);
+    $view = EntityViewDisplay::create(['targetEntityType' => 'node', 'bundle' => 'article', 'mode' => 'default', 'status' => TRUE]);
     $view->setComponent('field_summary', ['type' => 'string', 'weight' => 0])->save();
     $result = $this->set('top', ['format_type' => 'fieldset', 'children' => ['field_summary']], 'view');
     $this->assertTrue($result['success'] ?? FALSE, json_encode($result));
     $this->container->get('entity_type.manager')->getStorage('entity_view_display')->resetCache();
-    $this->assertSame(['field_summary'], \Drupal\Core\Entity\Entity\EntityViewDisplay::load('node.article.default')->getThirdPartySetting('field_group', 'group_top')['children']);
+    $this->assertSame(['field_summary'], EntityViewDisplay::load('node.article.default')->getThirdPartySetting('field_group', 'group_top')['children']);
     $this->assertSame([], $this->stored(), 'The form got the view display\'s group.');
   }
 

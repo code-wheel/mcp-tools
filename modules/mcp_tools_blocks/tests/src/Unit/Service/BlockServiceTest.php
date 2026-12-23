@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_blocks\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\block\BlockInterface;
 use Drupal\Core\Block\BlockManagerInterface;
 use Drupal\Core\Block\BlockPluginInterface;
@@ -13,16 +15,32 @@ use Drupal\Core\Extension\ThemeHandlerInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_blocks\Service\BlockService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for BlockService.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_blocks\Service\BlockService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_blocks')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(BlockService::class)]
+#[Group('mcp_tools_blocks')]
 class BlockServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'blockStorage' => [
+      'testRemoveBlockNotFound',
+      'testRemoveBlockSuccess',
+      'testConfigureBlockNotFound',
+      'testConfigureBlockNoChanges',
+    ],
+  ];
 
   protected EntityTypeManagerInterface $entityTypeManager;
   protected BlockManagerInterface $blockManager;
@@ -44,7 +62,7 @@ class BlockServiceTest extends UnitTestCase {
     $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createStub(AuditLogger::class);
 
-    $this->blockStorage = $this->createMock(EntityStorageInterface::class);
+    $this->blockStorage = $this->doubleFor('blockStorage', EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->with('block')

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_translate\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -26,8 +28,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * revision of the one language and makes the new revision with
  * createRevision(), so a draft neither leaks nor is lost.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_translate')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_translate')]
 final class TranslationDraftsKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_structure\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
 use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
@@ -24,8 +26,8 @@ use Psr\Log\NullLogger;
  * which a failed tool does not pass on), and mcp_batch_create_terms stored
  * a parent that was no term.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_structure')]
 final class TermParentsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

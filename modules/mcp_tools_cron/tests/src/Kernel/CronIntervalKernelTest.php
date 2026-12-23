@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_cron\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
@@ -13,8 +15,8 @@ use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
  * The tool wrote system.cron:threshold.autorun, a Drupal 7 key nothing
  * reads, and said "updated": cron ran as before.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_cron')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_cron')]
 final class CronIntervalKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;

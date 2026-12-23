@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_migration\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
 use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
@@ -27,8 +29,8 @@ use Symfony\Component\Uid\Uuid;
  * The framework turned the setting off to use the dry run at all
  * (2026-11-23). The import itself still needs a yes, on every way in.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_migration')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_migration')]
 final class DryRunNeedsNoYesKernelTest extends KernelTestBase {
 
   use SdkSuspensionTrait;

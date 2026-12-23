@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_moderation\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\file\Entity\File;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\media\Entity\Media;
 use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
@@ -17,8 +20,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * to anyone who may see the item, though core keeps them for "view all
  * revisions" too (review of the audit fixes).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_moderation')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_moderation')]
 final class HistoryOfOtherTypesKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;
@@ -48,7 +51,7 @@ final class HistoryOfOtherTypesKernelTest extends KernelTestBase {
     $this->addEntityTypeAndBundleToWorkflow($this->createEditorialWorkflow(), 'media', 'image');
     $this->createUser();
     $field = $type->getSource()->getConfiguration()['source_field'];
-    $file = \Drupal\file\Entity\File::create(['uri' => 'public://logo.png', 'filename' => 'logo.png', 'status' => 1]);
+    $file = File::create(['uri' => 'public://logo.png', 'filename' => 'logo.png', 'status' => 1]);
     $file->save();
     $media = Media::create(['bundle' => 'image', 'name' => 'Logo', $field => ['target_id' => $file->id(), 'alt' => 'Logo'], 'moderation_state' => 'published', 'revision_log_message' => 'Legal asked us to swap it']);
     $media->save();

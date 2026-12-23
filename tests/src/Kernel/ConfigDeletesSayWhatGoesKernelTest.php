@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\user\Entity\Role;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field\Entity\FieldConfig;
 use Drupal\block\Entity\Block;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\NodeType;
@@ -19,8 +24,8 @@ use Drupal\views\Entity\View;
  * view that lists one content type with that content type. Drupal's own
  * delete forms list it before a person says yes. The tools said nothing.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ConfigDeletesSayWhatGoesKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -134,7 +139,7 @@ final class ConfigDeletesSayWhatGoesKernelTest extends KernelTestBase {
    * name and that it is destructive.
    */
   public function testARolesOwnActionsAreNotNamed(): void {
-    \Drupal\user\Entity\Role::create(['id' => 'builder', 'label' => 'Builder'])->save();
+    Role::create(['id' => 'builder', 'label' => 'Builder'])->save();
     $this->assertNull($this->container->get('plugin.manager.tool')->createInstance('mcp_structure_delete_role')->reasonToAsk(['id' => 'builder']));
     $result = $this->container->get('mcp_tools_structure.role')->deleteRole('builder');
     $this->assertTrue($result['success'], json_encode($result));
@@ -150,19 +155,19 @@ final class ConfigDeletesSayWhatGoesKernelTest extends KernelTestBase {
    */
   public function testARoleWithThePermissionOfATypeStays(): void {
     NodeType::create(['type' => 'news', 'name' => 'News'])->save();
-    $role = \Drupal\user\Entity\Role::create(['id' => 'editor', 'label' => 'Editor']);
+    $role = Role::create(['id' => 'editor', 'label' => 'Editor']);
     $role->grantPermission('create news content')->grantPermission('access content')->save();
-    $this->assertContains('node.type.news', \Drupal\user\Entity\Role::load('editor')->getDependencies()['config'] ?? [], 'A role no longer depends on the type of its permission: this test no longer shows what it is for.');
+    $this->assertContains('node.type.news', Role::load('editor')->getDependencies()['config'] ?? [], 'A role no longer depends on the type of its permission: this test no longer shows what it is for.');
 
     // Asked, and not gone through with: the role is as it was.
     $reason = (string) $this->container->get('plugin.manager.tool')->createInstance('mcp_structure_delete_content_type')->reasonToAsk(['id' => 'news']);
     $this->assertStringContainsString('user.role.editor', $reason);
-    $this->assertTrue(\Drupal\user\Entity\Role::load('editor')->hasPermission('create news content'), 'The question alone took the permission from the role.');
+    $this->assertTrue(Role::load('editor')->hasPermission('create news content'), 'The question alone took the permission from the role.');
 
     $result = $this->container->get('mcp_tools_structure.content_type')->deleteContentType('news');
     $this->assertTrue($result['success'], json_encode($result));
     $this->container->get('entity_type.manager')->getStorage('user_role')->resetCache();
-    $role = \Drupal\user\Entity\Role::load('editor');
+    $role = Role::load('editor');
     $this->assertNotNull($role, 'The role was deleted with the content type: ' . json_encode($result));
     $this->assertSame(['access content'], $role->getPermissions());
     $this->assertContains('user.role.editor', $result['data']['changed']);
@@ -177,8 +182,8 @@ final class ConfigDeletesSayWhatGoesKernelTest extends KernelTestBase {
    */
   public function testAViewOfAFieldGoesWithTheLastField(): void {
     NodeType::create(['type' => 'news', 'name' => 'News'])->save();
-    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_note', 'entity_type' => 'node', 'type' => 'string'])->save();
-    \Drupal\field\Entity\FieldConfig::create(['field_name' => 'field_note', 'entity_type' => 'node', 'bundle' => 'news', 'label' => 'Note'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_note', 'entity_type' => 'node', 'type' => 'string'])->save();
+    FieldConfig::create(['field_name' => 'field_note', 'entity_type' => 'node', 'bundle' => 'news', 'label' => 'Note'])->save();
     View::create([
       'id' => 'notes',
       'label' => 'Notes',

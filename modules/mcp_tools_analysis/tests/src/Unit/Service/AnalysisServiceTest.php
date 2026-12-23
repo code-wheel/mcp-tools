@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_analysis\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Database\Connection;
@@ -26,8 +28,8 @@ use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Psr7\Response;
 use Symfony\Component\HttpFoundation\RequestStack;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\AnalysisService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
+#[CoversClass(AnalysisService::class)]
+#[Group('mcp_tools_analysis')]
 final class AnalysisServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): AnalysisService {

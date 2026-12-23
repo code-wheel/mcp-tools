@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\StringTranslation\TranslationInterface;
@@ -17,8 +19,8 @@ use Drupal\tool\TypedData\InputDefinition;
 use Mcp\Server\RequestContext;
 use Psr\Log\LoggerInterface;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\ToolApiGateway::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(ToolApiGateway::class)]
+#[Group('mcp_tools')]
 final class ToolApiGatewayTest extends UnitTestCase {
 
   protected PluginManagerInterface $toolManager;

@@ -47,9 +47,7 @@ final class OAuthBearer implements BearerAuthInterface {
     if (!$account instanceof TokenAuthUserInterface || !$account->isAuthenticated()) {
       return NULL;
     }
-    // getConsumer() is deprecated in simple_oauth 6.1.5; getClient() is the
-    // way from there.
-    $client = (string) (method_exists($account, 'getClient') ? $account->getClient()->getIdentifier() : $account->getConsumer()->getClientId());
+    $client = (string) $account->getClient()->getIdentifier();
     // Simple OAuth does not bind a token to the server it is for: a token
     // another app of the site got works only for the clients named here.
     $settings = $this->configFactory->get('mcp_tools_oauth.settings');

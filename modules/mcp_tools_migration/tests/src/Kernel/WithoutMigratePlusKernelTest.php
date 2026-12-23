@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_migration\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -15,8 +17,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * an update does not turn modules on. The services pointed at Migrate's
  * plugin manager, so such a site could not build its container.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_migration')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_migration')]
 final class WithoutMigratePlusKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_jsonapi\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\taxonomy\Entity\Vocabulary;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\filter\Entity\FilterFormat;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -17,8 +23,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * saved without Drupal's validation. A filter that could not be used was
  * dropped and the answer looked filtered.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_jsonapi')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_jsonapi')]
 final class JsonApiRulesKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -84,9 +90,9 @@ final class JsonApiRulesKernelTest extends KernelTestBase {
    * on PostgreSQL a database error.
    */
   public function testANameWhereAnIdGoes(): void {
-    \Drupal\taxonomy\Entity\Vocabulary::create(['vid' => 'tags', 'name' => 'Tags'])->save();
-    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_tags', 'entity_type' => 'node', 'type' => 'entity_reference', 'cardinality' => -1, 'settings' => ['target_type' => 'taxonomy_term']])->save();
-    \Drupal\field\Entity\FieldConfig::create(['field_name' => 'field_tags', 'entity_type' => 'node', 'bundle' => 'article', 'settings' => ['handler' => 'default:taxonomy_term', 'handler_settings' => ['target_bundles' => ['tags' => 'tags']]]])->save();
+    Vocabulary::create(['vid' => 'tags', 'name' => 'Tags'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_tags', 'entity_type' => 'node', 'type' => 'entity_reference', 'cardinality' => -1, 'settings' => ['target_type' => 'taxonomy_term']])->save();
+    FieldConfig::create(['field_name' => 'field_tags', 'entity_type' => 'node', 'bundle' => 'article', 'settings' => ['handler' => 'default:taxonomy_term', 'handler_settings' => ['target_bundles' => ['tags' => 'tags']]]])->save();
     $service = $this->container->get('mcp_tools_jsonapi.service');
     $result = $service->createEntity('node', 'article', ['title' => 'Tagged', 'field_tags' => [['target_id' => 'Technology']]]);
     $this->assertFalse($result['success'], 'A tag by name was saved.');
@@ -101,9 +107,9 @@ final class JsonApiRulesKernelTest extends KernelTestBase {
    * text and said "Created node entity".
    */
   public function testTheAnswerSaysWhatTheFormatLoses(): void {
-    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_text', 'entity_type' => 'node', 'type' => 'text_long'])->save();
-    \Drupal\field\Entity\FieldConfig::create(['field_name' => 'field_text', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Text'])->save();
-    \Drupal\filter\Entity\FilterFormat::create([
+    FieldStorageConfig::create(['field_name' => 'field_text', 'entity_type' => 'node', 'type' => 'text_long'])->save();
+    FieldConfig::create(['field_name' => 'field_text', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Text'])->save();
+    FilterFormat::create([
       'format' => 'basic_html',
       'name' => 'Basic',
       'filters' => ['filter_html' => ['status' => TRUE, 'settings' => ['allowed_html' => '<p> <strong>', 'filter_html_help' => FALSE, 'filter_html_nofollow' => FALSE]]],

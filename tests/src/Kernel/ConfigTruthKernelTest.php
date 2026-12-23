@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\StorageInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
@@ -16,8 +18,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * sync directory failed. A config value that settings.php sets was not
  * said: the stored value came back as if the site used it.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ConfigTruthKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

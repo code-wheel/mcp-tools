@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_sitemap\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -15,8 +17,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * only the first variant was written, and a bundle that does not exist
  * was "updated".
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_sitemap')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_sitemap')]
 final class EntitySettingsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

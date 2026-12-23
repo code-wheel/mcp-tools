@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_templates\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -19,8 +22,8 @@ use Drupal\user\Entity\Role;
  * asks of Drupal, not what Drupal then makes. Here each built-in template
  * is applied, and what its own definition names is looked for on the site.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_templates')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_templates')]
 final class TemplatesOnARealSiteKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -73,7 +76,7 @@ final class TemplatesOnARealSiteKernelTest extends KernelTestBase {
   /**
    * What a template names is on the site after it was applied.
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('templates')]
+  #[DataProvider('templates')]
   public function testATemplateMakesWhatItNames(string $id): void {
     $service = $this->container->get('mcp_tools_templates.template');
     $template = $service->getTemplate($id);
@@ -137,7 +140,7 @@ final class TemplatesOnARealSiteKernelTest extends KernelTestBase {
   /**
    * The preview says what an apply then makes.
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('templates')]
+  #[DataProvider('templates')]
   public function testThePreviewIsWhatHappens(string $id): void {
     $service = $this->container->get('mcp_tools_templates.template');
     $preview = $service->previewTemplate($id);

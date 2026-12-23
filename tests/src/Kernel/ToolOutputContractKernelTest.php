@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\DeclaredOutputTypesTrait;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
@@ -24,8 +26,8 @@ use Symfony\Component\Uid\Uuid;
  * the rest with NULL, and the advertised outputSchema already allows null for
  * every output, so every output has to be optional.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ToolOutputContractKernelTest extends KernelTestBase {
 
   use DeclaredOutputTypesTrait;

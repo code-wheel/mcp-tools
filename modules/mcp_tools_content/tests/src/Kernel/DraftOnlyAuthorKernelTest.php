@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_content\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Core\Entity\EntityStorageException;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
@@ -24,8 +26,8 @@ use Drupal\user\Entity\User;
  * review (local security review, 2026-11-28). Drupal's own form makes such
  * an edit a draft.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_content')]
 final class DraftOnlyAuthorKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_approval\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_server_tool_bridge\McpServerToolBridgeInvoker;
@@ -26,8 +28,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * the same, so the approval has to get from the door to the tool across
  * the fiber, and a POST the door refuses has to give it back.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_approval')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_approval')]
 final class McpServerApprovalKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

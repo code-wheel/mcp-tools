@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_webform\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
@@ -17,9 +20,8 @@ use Drupal\Tests\UnitTestCase;
  * Tests for WebformService.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_webform\Service\WebformService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_webform')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(WebformService::class)]
+#[Group('mcp_tools_webform')]
 class WebformServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -122,7 +124,7 @@ class WebformServiceTest extends UnitTestCase {
       };
     }
     $this->webformStorage->method('loadMultiple')->willReturn($forms);
-    $query = $this->createStub(\Drupal\Core\Entity\Query\QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('condition')->willReturnSelf();
     $query->method('count')->willReturnSelf();
@@ -198,7 +200,7 @@ class WebformServiceTest extends UnitTestCase {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
     $this->webformStorage->method('load')->willReturn(NULL);
     $stored = NULL;
-    $entity = $this->createMock(ConfigEntityInterface::class);
+    $entity = $this->createStub(ConfigEntityInterface::class);
     $this->webformStorage->method('create')->willReturnCallback(function (array $values) use (&$stored, $entity) {
       $stored = $values['elements'] ?? NULL;
       return $entity;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote\Unit\Form;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\Config;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
@@ -21,9 +23,8 @@ use Drupal\user\PermissionHandlerInterface;
 /**
  * Tests for RemoteSettingsForm.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_remote\Form\RemoteSettingsForm::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(RemoteSettingsForm::class)]
+#[Group('mcp_tools_remote')]
 final class RemoteSettingsFormTest extends UnitTestCase {
 
   private ApiKeyManager $apiKeyManager;
@@ -275,7 +276,7 @@ final class RemoteSettingsFormTest extends UnitTestCase {
   }
 
   public function testSubmitFormSetsUid1WhenOverrideChecked(): void {
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
 
     $setCalls = [];
     $config->method('set')->willReturnCallback(function (string $key, $value) use ($config, &$setCalls): Config {

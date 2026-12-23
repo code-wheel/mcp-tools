@@ -14,6 +14,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\EntityAccess;
+use Drupal\node\NodePreviewMode;
 
 /**
  * Service for managing content types.
@@ -232,7 +233,7 @@ class ContentTypeService {
         'description' => ($options['description'] ?? '') !== '' ? $options['description'] : NULL,
         'help' => ($options['help'] ?? '') !== '' ? $options['help'] : NULL,
         'new_revision' => $options['new_revision'] ?? TRUE,
-        'preview_mode' => $options['preview_mode'] ?? DRUPAL_OPTIONAL,
+        'preview_mode' => $options['preview_mode'] ?? NodePreviewMode::Optional->value,
         'display_submitted' => $options['display_submitted'] ?? TRUE,
       ]);
 

@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_templates\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Core\Field\FieldStorageDefinitionInterface;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\media\MediaSourceInterface;
+use Drupal\media\Entity\MediaType;
+use Drupal\views\Entity\View;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -11,6 +19,7 @@ use Drupal\Core\Entity\Display\EntityFormDisplayInterface;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\mcp_tools_templates\Service\ComponentFactory;
 use Drupal\taxonomy\VocabularyInterface;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\user\RoleInterface;
 use Psr\Log\LoggerInterface;
@@ -18,10 +27,40 @@ use Psr\Log\LoggerInterface;
 /**
  * Tests for ComponentFactory.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_templates\Service\ComponentFactory::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_templates')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(ComponentFactory::class)]
+#[Group('mcp_tools_templates')]
 final class ComponentFactoryTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'entityTypeManager' => [
+      'testCreateVocabulariesEmpty',
+      'testCreateVocabulariesCreatesNew',
+      'testCreateVocabulariesSkipsExisting',
+      'testCreateVocabulariesHandlesException',
+      'testCreateRolesCreatesNew',
+      'testCreateRolesSkipsExisting',
+      'testCreateContentTypesSkipsExisting',
+      'testCreateMediaTypesModuleNotInstalled',
+      'testCreateMediaTypesCreatesNew',
+      'testCreateWebformsModuleNotInstalled',
+      'testCreateViewsCreatesNew',
+      'testCreateViewsWithPageDisplay',
+      'testCreateViewsWithBlockDisplay',
+      'testATemplateViewHasAccessAndAStatusFilter',
+      'testCreateViewsSkipsExisting',
+      'testConfigureFieldDisplayLogsWarningOnException',
+    ],
+    'logger' => [
+      'testConfigureFieldDisplayLogsWarningOnException',
+    ],
+  ];
 
   private EntityTypeManagerInterface $entityTypeManager;
   private LoggerInterface $logger;
@@ -29,8 +68,8 @@ final class ComponentFactoryTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->logger = $this->createMock(LoggerInterface::class);
+    $this->entityTypeManager = $this->doubleFor('entityTypeManager', EntityTypeManagerInterface::class);
+    $this->logger = $this->doubleFor('logger', LoggerInterface::class);
 
     $this->factory = new ComponentFactory(
       $this->entityTypeManager,
@@ -153,7 +192,7 @@ final class ComponentFactoryTest extends UnitTestCase {
     // Use EntityInterface instead of NodeType to avoid constant dependency.
     $nodeType = $this->createStub(EntityInterface::class);
 
-    $nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
+    $nodeTypeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeTypeStorage->method('load')->willReturn(NULL);
     $nodeTypeStorage->method('create')->willReturn($nodeType);
 
@@ -162,7 +201,7 @@ final class ComponentFactoryTest extends UnitTestCase {
         if ($type === 'node_type') {
           return $nodeTypeStorage;
         }
-        return $this->createMock(EntityStorageInterface::class);
+        return $this->createStub(EntityStorageInterface::class);
       });
 
     $result = $this->factory->createContentTypes([
@@ -209,15 +248,13 @@ final class ComponentFactoryTest extends UnitTestCase {
 
   public function testCreateMediaTypesCreatesNew(): void {
     // A media type as Drupal's is: its source makes the source field.
-    $fieldStorage = $this->createStub(\Drupal\Core\Field\FieldStorageDefinitionInterface::class);
-    $field = $this->getMockBuilder('\\Drupal\\field\\Entity\\FieldConfig')->disableOriginalConstructor()->getMock();
+    $fieldStorage = $this->createStub(FieldStorageDefinitionInterface::class);
+    $field = $this->createStub(FieldConfig::class);
     $field->method('getName')->willReturn('field_media_document');
-    $field->method('getFieldStorageDefinition')->willReturn($this->getMockBuilder('\\Drupal\\field\\Entity\\FieldStorageConfig')->disableOriginalConstructor()->getMock());
-    $source = $this->createStub(\Drupal\media\MediaSourceInterface::class);
+    $field->method('getFieldStorageDefinition')->willReturn($this->createStub(FieldStorageConfig::class));
+    $source = $this->createStub(MediaSourceInterface::class);
     $source->method('createSourceField')->willReturn($field);
-    $mediaType = $this->getMockBuilder('\\Drupal\\media\\Entity\\MediaType')
-      ->disableOriginalConstructor()
-      ->getMock();
+    $mediaType = $this->createStub(MediaType::class);
     $mediaType->method('getSource')->willReturn($source);
     $set = [];
     $mediaType->method('set')->willReturnCallback(function ($key, $value) use (&$set, $mediaType) {
@@ -258,9 +295,7 @@ final class ComponentFactoryTest extends UnitTestCase {
   }
 
   public function testCreateViewsCreatesNew(): void {
-    $view = $this->getMockBuilder('\\Drupal\\views\\Entity\\View')
-      ->disableOriginalConstructor()
-      ->getMock();
+    $view = $this->createStub(View::class);
 
     $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
@@ -285,9 +320,7 @@ final class ComponentFactoryTest extends UnitTestCase {
   }
 
   public function testCreateViewsWithPageDisplay(): void {
-    $view = $this->getMockBuilder('\\Drupal\\views\\Entity\\View')
-      ->disableOriginalConstructor()
-      ->getMock();
+    $view = $this->createStub(View::class);
 
     $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
@@ -308,9 +341,7 @@ final class ComponentFactoryTest extends UnitTestCase {
   }
 
   public function testCreateViewsWithBlockDisplay(): void {
-    $view = $this->getMockBuilder('\\Drupal\\views\\Entity\\View')
-      ->disableOriginalConstructor()
-      ->getMock();
+    $view = $this->createStub(View::class);
 
     $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
@@ -334,9 +365,7 @@ final class ComponentFactoryTest extends UnitTestCase {
    * A template's view is not open to everyone, and lists only published.
    */
   public function testATemplateViewHasAccessAndAStatusFilter(): void {
-    $view = $this->getMockBuilder('\\Drupal\\views\\Entity\\View')
-      ->disableOriginalConstructor()
-      ->getMock();
+    $view = $this->createStub(View::class);
     $given = NULL;
     $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn(NULL);
@@ -353,9 +382,7 @@ final class ComponentFactoryTest extends UnitTestCase {
   }
 
   public function testCreateViewsSkipsExisting(): void {
-    $existing = $this->getMockBuilder('\\Drupal\\views\\Entity\\View')
-      ->disableOriginalConstructor()
-      ->getMock();
+    $existing = $this->createStub(View::class);
 
     $storage = $this->createStub(EntityStorageInterface::class);
     $storage->method('load')->willReturn($existing);

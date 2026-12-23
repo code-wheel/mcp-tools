@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools\Mcp\Error\FailureText;
 use Drupal\Tests\UnitTestCase;
 
@@ -15,8 +17,8 @@ use Drupal\Tests\UnitTestCase;
  * in the conversation and is sent again with every turn. The way on is at
  * the end ("Did you mean ...", a type's fields), so the end stays.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(FailureText::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(FailureText::class)]
+#[Group('mcp_tools')]
 final class FailureTextTest extends UnitTestCase {
 
   /**

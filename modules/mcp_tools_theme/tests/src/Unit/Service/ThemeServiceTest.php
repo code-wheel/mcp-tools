@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_theme\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Extension\Extension;
@@ -21,8 +23,8 @@ use Drupal\Tests\UnitTestCase;
  * Tests for ThemeService.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_theme\Service\ThemeService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_theme')]
+#[CoversClass(ThemeService::class)]
+#[Group('mcp_tools_theme')]
 class ThemeServiceTest extends UnitTestCase {
 
   protected ThemeHandlerInterface $themeHandler;

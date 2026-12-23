@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Database\Schema;
 use Drupal\Core\Queue\QueueFactory;
@@ -12,9 +14,8 @@ use Drupal\Core\Queue\QueueWorkerManagerInterface;
 use Drupal\mcp_tools\Service\QueueService;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\QueueService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(QueueService::class)]
+#[Group('mcp_tools')]
 final class QueueServiceTest extends UnitTestCase {
 
   public function testGetQueueStatusIncludesWorkersAndDatabaseQueues(): void {
@@ -32,7 +33,7 @@ final class QueueServiceTest extends UnitTestCase {
       'baz' => 10,
     ];
     $queueFactory->method('get')->willReturnCallback(function (string $name) use ($queuesByName): QueueInterface {
-      $queue = $this->createMock(QueueInterface::class);
+      $queue = $this->createStub(QueueInterface::class);
       $queue->method('numberOfItems')->willReturn($queuesByName[$name] ?? 0);
       return $queue;
     });

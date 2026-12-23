@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_content\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\file\Entity\File;
@@ -25,8 +27,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * one item the user may see, and says whether a format shows it; a save
  * names an embed or a link that leads nowhere.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_content')]
 final class EmbedsKernelTest extends KernelTestBase {
 
   use MediaTypeCreationTrait;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_analysis\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -15,8 +17,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * They queried with accessCheck(FALSE), so a read session listed the
  * titles of unpublished content its user may not view.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_analysis')]
 final class AnalysisAccessKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\taxonomy\Entity\Vocabulary;
+use Drupal\taxonomy\Entity\Term;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -27,8 +31,8 @@ use Psr\Log\NullLogger;
  * filter by status), and which types have a price field (it read the whole
  * list four times, then asked for each type on its own).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ContentListingKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -157,9 +161,9 @@ final class ContentListingKernelTest extends KernelTestBase {
     $this->assertCount(5, $found['results']);
 
     $this->installEntitySchema('taxonomy_term');
-    \Drupal\taxonomy\Entity\Vocabulary::create(['vid' => 'tags', 'name' => 'Tags'])->save();
+    Vocabulary::create(['vid' => 'tags', 'name' => 'Tags'])->save();
     for ($n = 1; $n <= 7; $n++) {
-      \Drupal\taxonomy\Entity\Term::create(['vid' => 'tags', 'name' => "Tag $n"])->save();
+      Term::create(['vid' => 'tags', 'name' => "Tag $n"])->save();
     }
     $terms = $this->callTool('mcp_tools_get_terms', ['vocabulary' => 'tags', 'limit' => 3]);
     $this->assertSame(7, $terms['total']);

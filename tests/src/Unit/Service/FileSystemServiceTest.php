@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Database\Query\SelectInterface;
 use Drupal\Core\Database\StatementInterface;
@@ -15,12 +17,27 @@ use Drupal\Core\StreamWrapper\StreamWrapperInterface;
 use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
 use Drupal\file\FileInterface;
 use Drupal\mcp_tools\Service\FileSystemService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\FileSystemService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(FileSystemService::class)]
+#[Group('mcp_tools')]
 final class FileSystemServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'entityTypeManager' => [
+      'testGetFilesSummaryReturnsStructuredResult',
+      'testGetFilesSummaryListsFiles',
+      'testFindOrphanedFilesReturnsOrphanedFiles',
+    ],
+  ];
 
   private FileSystemInterface $fileSystem;
   private StreamWrapperManagerInterface $streamWrapperManager;
@@ -32,7 +49,7 @@ final class FileSystemServiceTest extends UnitTestCase {
     parent::setUp();
     $this->fileSystem = $this->createStub(FileSystemInterface::class);
     $this->streamWrapperManager = $this->createStub(StreamWrapperManagerInterface::class);
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $this->entityTypeManager = $this->doubleFor('entityTypeManager', EntityTypeManagerInterface::class);
     $this->database = $this->createStub(Connection::class);
 
     $this->service = new FileSystemService(

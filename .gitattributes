@@ -19,7 +19,6 @@
 /codecov.yml             export-ignore
 
 # Testing
-/tests                   export-ignore
 /.ddev                   export-ignore
 /TESTING.md              export-ignore
 /behat.yml               export-ignore

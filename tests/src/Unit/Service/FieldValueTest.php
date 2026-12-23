@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
@@ -21,8 +23,7 @@ use Drupal\Tests\UnitTestCase;
  * only the import took a link as "/about", and the import turned a CSV
  * "false" into TRUE and "abc" into 0.
  */
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[Group('mcp_tools')]
 final class FieldValueTest extends UnitTestCase {
 
   /**
@@ -37,7 +38,7 @@ final class FieldValueTest extends UnitTestCase {
   /**
    * @dataProvider values
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('values')]
+  #[DataProvider('values')]
   public function testAValueWithAPlainMeaningIsStored(string $type, mixed $given, mixed $stored): void {
     $this->assertSame($stored, $this->normalize($type, $given));
   }
@@ -68,7 +69,7 @@ final class FieldValueTest extends UnitTestCase {
   /**
    * @dataProvider unclear
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('unclear')]
+  #[DataProvider('unclear')]
   public function testAValueWithNoPlainMeaningIsLeftForValidation(string $type, mixed $given): void {
     $this->assertSame($given, $this->normalize($type, $given), 'A value was changed into one nobody gave.');
   }
@@ -90,7 +91,7 @@ final class FieldValueTest extends UnitTestCase {
    *
    * @dataProvider references
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('references')]
+  #[DataProvider('references')]
   public function testAReferenceByItsUsualIdKeyIsStored(string $type, string $target, mixed $given, mixed $stored): void {
     $definition = $this->createStub(FieldDefinitionInterface::class);
     $definition->method('getType')->willReturn($type);
@@ -145,10 +146,14 @@ final class FieldValueTest extends UnitTestCase {
   /**
    * A paragraphs field and the managers to read it.
    *
-   * @return array{0: \Drupal\Core\Field\FieldDefinitionInterface, 1: \Drupal\Core\Entity\EntityTypeManagerInterface&\PHPUnit\Framework\MockObject\MockObject, 2: \Drupal\Core\Entity\EntityFieldManagerInterface&\PHPUnit\Framework\MockObject\MockObject}
+   * @param bool $mockFieldManager
+   *   TRUE for a test that sets expectations on the entity field manager: it
+   *   gets a mock; the others get a stub.
+   *
+   * @return array{0: \Drupal\Core\Field\FieldDefinitionInterface, 1: \Drupal\Core\Entity\EntityTypeManagerInterface&\PHPUnit\Framework\MockObject\MockObject, 2: \Drupal\Core\Entity\EntityFieldManagerInterface&\PHPUnit\Framework\MockObject\Stub}
    *   The field, the entity type manager, the entity field manager.
    */
-  private function paragraphsField(): array {
+  private function paragraphsField(bool $mockFieldManager = FALSE): array {
     $field = $this->createMock(FieldDefinitionInterface::class);
     $field->method('getType')->willReturn('entity_reference_revisions');
     $field->method('getSetting')->with('target_type')->willReturn('paragraph');
@@ -157,7 +162,10 @@ final class FieldValueTest extends UnitTestCase {
     $type = $this->createMock(EntityTypeInterface::class);
     $type->method('getKey')->with('bundle')->willReturn('type');
     $entityTypeManager->method('getDefinition')->with('paragraph')->willReturn($type);
-    return [$field, $entityTypeManager, $this->createMock(EntityFieldManagerInterface::class)];
+    $entityFieldManager = $mockFieldManager
+      ? $this->createMock(EntityFieldManagerInterface::class)
+      : $this->createStub(EntityFieldManagerInterface::class);
+    return [$field, $entityTypeManager, $entityFieldManager];
   }
 
   /**
@@ -181,7 +189,7 @@ final class FieldValueTest extends UnitTestCase {
    * Moved from ContentServiceTest, and "body" for "field_body" added.
    */
   public function testAnItemWithATypeIsMade(): void {
-    [$field, $entityTypeManager, $entityFieldManager] = $this->paragraphsField();
+    [$field, $entityTypeManager, $entityFieldManager] = $this->paragraphsField(mockFieldManager: TRUE);
     $text = $this->createStub(FieldDefinitionInterface::class);
     $text->method('getType')->willReturn('string');
     $entityFieldManager->method('getFieldDefinitions')->with('paragraph', 'text_block')->willReturn(['field_body' => $text]);

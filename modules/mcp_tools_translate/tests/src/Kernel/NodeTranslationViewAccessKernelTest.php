@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_translate\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\node\Entity\Node;
@@ -19,8 +21,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * review, 2026-11-28). Drupal's own translation pages ask for the right
  * to see the page.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_translate')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_translate')]
 final class NodeTranslationViewAccessKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field\Entity\FieldConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\paragraphs\Entity\ParagraphsType;
 use Drupal\pathauto\Entity\PathautoPattern;
@@ -16,8 +20,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * the tool permission stood in for "administer pathauto" and "administer
  * paragraphs types". On a site that has both modules.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ContribConfigToolsFollowDrupalAccessKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -45,8 +49,8 @@ final class ContribConfigToolsFollowDrupalAccessKernelTest extends KernelTestBas
     $this->installConfig(['system', 'filter', 'node', 'pathauto', 'mcp_tools']);
     $this->createUser();
     ParagraphsType::create(['id' => 'text', 'label' => 'Text'])->save();
-    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_caption', 'entity_type' => 'paragraph', 'type' => 'string'])->save();
-    \Drupal\field\Entity\FieldConfig::create(['field_name' => 'field_caption', 'entity_type' => 'paragraph', 'bundle' => 'text', 'label' => 'Caption'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_caption', 'entity_type' => 'paragraph', 'type' => 'string'])->save();
+    FieldConfig::create(['field_name' => 'field_caption', 'entity_type' => 'paragraph', 'bundle' => 'text', 'label' => 'Caption'])->save();
     PathautoPattern::create(['id' => 'pages', 'label' => 'Pages', 'type' => 'canonical_entities:node', 'pattern' => '[node:title]'])->save();
     $c = $this->container;
     $calls = [
@@ -71,8 +75,8 @@ final class ContribConfigToolsFollowDrupalAccessKernelTest extends KernelTestBas
     $this->assertNotNull(ParagraphsType::load('text'));
     $this->assertNull(PathautoPattern::load('taken'));
     $this->assertNull(ParagraphsType::load('taken'), 'A refused call made a paragraph type.');
-    $this->assertNull(\Drupal\field\Entity\FieldConfig::loadByName('paragraph', 'text', 'field_body'), 'A refused call made a paragraph field.');
-    $this->assertNotNull(\Drupal\field\Entity\FieldConfig::loadByName('paragraph', 'text', 'field_caption'), 'A refused call deleted a paragraph field.');
+    $this->assertNull(FieldConfig::loadByName('paragraph', 'text', 'field_body'), 'A refused call made a paragraph field.');
+    $this->assertNotNull(FieldConfig::loadByName('paragraph', 'text', 'field_caption'), 'A refused call deleted a paragraph field.');
 
     $this->setCurrentUser($this->createUser(['access content', 'administer pathauto', 'administer paragraphs types', 'administer paragraph fields', 'bulk update aliases']));
     $c->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);

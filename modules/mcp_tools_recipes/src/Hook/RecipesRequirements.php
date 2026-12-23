@@ -29,20 +29,6 @@ class RecipesRequirements {
    */
   #[Hook('runtime_requirements')]
   public function runtime(): array {
-    return $this->unreviewed(RequirementSeverity::Warning);
-  }
-
-  /**
-   * The line for the status report, if there is something to say.
-   *
-   * @param mixed $warning
-   *   The severity "warning" as this version of Drupal names it: the enum
-   *   case from 11.2, the constant REQUIREMENT_WARNING before.
-   *
-   * @return array
-   *   Requirements, keyed by name.
-   */
-  public function unreviewed(mixed $warning): array {
     $names = $this->recipes->appliedUnreviewed();
     if ($names === []) {
       return [];
@@ -52,7 +38,7 @@ class RecipesRequirements {
         'title' => $this->t('MCP Tools: recipes nobody has reviewed'),
         'value' => $this->formatPlural(count($names), '1 recipe', '@count recipes'),
         'description' => $this->t('Applied through MCP, written through MCP, and not reviewed by a person: @names. A recipe can change any config and grant any permission. Read recipe.yml in the folder of each one, and delete the file UNREVIEWED.txt there once you have.', ['@names' => implode(', ', $names)]),
-        'severity' => $warning,
+        'severity' => RequirementSeverity::Warning,
       ],
     ];
   }

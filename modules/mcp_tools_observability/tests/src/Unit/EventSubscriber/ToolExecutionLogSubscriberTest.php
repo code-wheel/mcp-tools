@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_observability\Unit\EventSubscriber;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use CodeWheel\McpEvents\ToolExecutionFailedEvent;
 use CodeWheel\McpEvents\ToolExecutionStartedEvent;
 use CodeWheel\McpEvents\ToolExecutionSucceededEvent;
 use Drupal\mcp_tools_observability\EventSubscriber\ToolExecutionLogSubscriber;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Mcp\Schema\Content\TextContent;
 use Mcp\Schema\Result\CallToolResult;
 use PHPUnit\Framework\TestCase;
@@ -16,10 +19,27 @@ use Psr\Log\LoggerInterface;
 /**
  * Tests for ToolExecutionLogSubscriber.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_observability\EventSubscriber\ToolExecutionLogSubscriber::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_observability')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(ToolExecutionLogSubscriber::class)]
+#[Group('mcp_tools_observability')]
 final class ToolExecutionLogSubscriberTest extends TestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'logger' => [
+      'testOnStartedLogsDebugMessage',
+      'testOnSucceededLogsInfoMessage',
+      'testOnFailedLogsErrorForExecutionFailure',
+      'testOnFailedLogsInfoForDryRunPolicy',
+      'testOnFailedLogsWarningForOtherReasons',
+      'testOnFailedWithoutException',
+    ],
+  ];
 
   private LoggerInterface $logger;
   private ToolExecutionLogSubscriber $subscriber;
@@ -32,7 +52,7 @@ final class ToolExecutionLogSubscriberTest extends TestCase {
       $this->markTestSkipped('MCP SDK is not installed.');
     }
 
-    $this->logger = $this->createMock(LoggerInterface::class);
+    $this->logger = $this->doubleFor('logger', LoggerInterface::class);
     $this->subscriber = new ToolExecutionLogSubscriber($this->logger);
   }
 

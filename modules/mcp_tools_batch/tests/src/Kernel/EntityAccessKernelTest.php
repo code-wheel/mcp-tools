@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_batch\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -15,8 +17,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * The content and batch tools checked the scope and the tool permission
  * only: an editor who may edit their own articles edited anyone's.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_batch')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_batch')]
 final class EntityAccessKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

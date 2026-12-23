@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Extension;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\Tests\UnitTestCase;
 
@@ -13,7 +14,7 @@ use Drupal\Tests\UnitTestCase;
  * They were split over "AI", "MCP" and "MCP Tools", so a site builder
  * looked in three places, and two names broke the "MCP Tools - X" pattern.
  */
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[Group('mcp_tools')]
 final class ModuleInfoTest extends UnitTestCase {
 
   public function testOnePackageAndOneNamePattern(): void {

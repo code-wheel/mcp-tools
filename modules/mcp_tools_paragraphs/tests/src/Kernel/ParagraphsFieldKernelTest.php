@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_paragraphs\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -20,8 +22,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * them on a content type or in another paragraph type, and the README
  * said to use a plain entity_reference, which Paragraphs does not support.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_paragraphs')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_paragraphs')]
 final class ParagraphsFieldKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

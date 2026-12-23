@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Database\Connection;
@@ -12,8 +14,8 @@ use Drupal\Core\State\StateInterface;
 use Drupal\mcp_tools\Service\SiteHealthService;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\SiteHealthService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(SiteHealthService::class)]
+#[Group('mcp_tools')]
 final class SiteHealthServiceTest extends UnitTestCase {
 
   public function testGetCronStatusReturnsUnknownWhenNeverRun(): void {

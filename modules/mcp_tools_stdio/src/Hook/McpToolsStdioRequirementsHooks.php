@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_stdio\Hook;
 
 use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\mcp_tools_stdio\Install\Requirements\McpToolsStdioRequirements;
 
 /**
- * The status report lines, for Drupal 11.3 and later.
- *
- * The checks are in mcp_tools_stdio_requirements(), which Drupal before 11.3
- * calls itself.
+ * The status report lines of MCP Tools STDIO Server.
  */
 final class McpToolsStdioRequirementsHooks {
 
@@ -19,8 +17,7 @@ final class McpToolsStdioRequirementsHooks {
    */
   #[Hook('runtime_requirements')]
   public function runtime(): array {
-    require_once dirname(__DIR__, 2) . '/mcp_tools_stdio.install';
-    return mcp_tools_stdio_requirements('runtime');
+    return McpToolsStdioRequirements::getRequirements();
   }
 
 }

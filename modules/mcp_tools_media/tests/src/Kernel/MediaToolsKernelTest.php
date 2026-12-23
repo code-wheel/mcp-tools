@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_media\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\filter\Entity\FilterFormat;
+use Drupal\editor\Entity\Editor;
 use Drupal\file\Entity\File;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\media\Entity\Media;
@@ -20,8 +24,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * the service asks of Drupal, not what Drupal then does. Here every tool's
  * service call runs against real files and entities.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_media')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_media')]
 final class MediaToolsKernelTest extends KernelTestBase {
 
   use ForeignToolTestTrait;
@@ -278,7 +282,7 @@ final class MediaToolsKernelTest extends KernelTestBase {
       $result = $this->media()->uploadFile($name, base64_encode($content));
       $this->assertSame('INVALID_FILE_TYPE', $result['code'] ?? NULL, "$name was saved: " . json_encode($result));
     }
-    $this->assertSame([], \Drupal\file\Entity\File::loadMultiple());
+    $this->assertSame([], File::loadMultiple());
     $this->setUpCurrentUser([], ['access content']);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     $refused = $this->media()->uploadFile('cat.png', self::PNG);
@@ -297,8 +301,8 @@ final class MediaToolsKernelTest extends KernelTestBase {
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
     $this->assertTrue($this->media()->uploadFile('notes.rtf', base64_encode('{\\rtf1 x}'))['success'], 'A core document type was refused.');
 
-    \Drupal\filter\Entity\FilterFormat::create(['format' => 'rich', 'name' => 'Rich'])->save();
-    \Drupal\editor\Entity\Editor::create(['format' => 'rich', 'editor' => 'unicorn', 'image_upload' => ['status' => TRUE, 'scheme' => 'public', 'directory' => 'inline-images', 'max_size' => '', 'max_dimensions' => ['width' => NULL, 'height' => NULL]]])->save();
+    FilterFormat::create(['format' => 'rich', 'name' => 'Rich'])->save();
+    Editor::create(['format' => 'rich', 'editor' => 'unicorn', 'image_upload' => ['status' => TRUE, 'scheme' => 'public', 'directory' => 'inline-images', 'max_size' => '', 'max_dimensions' => ['width' => NULL, 'height' => NULL]]])->save();
     $this->setUpCurrentUser([], ['access content', 'use text format rich']);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     $image = $this->media()->uploadFile('inline.png', self::PNG);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_cache\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 
 /**
@@ -12,8 +14,8 @@ use Drupal\KernelTests\KernelTestBase;
  * The unit test replaced a core function with a stand-in, so it could not
  * see that Drupal 11 no longer has that function.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_cache')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_cache')]
 final class CacheRebuildKernelTest extends KernelTestBase {
 
   /**

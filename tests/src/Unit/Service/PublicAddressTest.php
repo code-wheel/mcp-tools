@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\CoversClass;
 use Drupal\mcp_tools\Service\PublicAddress;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * An address of the site's own network is not a public one.
  */
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\CoversClass(PublicAddress::class)]
+#[Group('mcp_tools')]
+#[CoversClass(PublicAddress::class)]
 final class PublicAddressTest extends UnitTestCase {
 
   /**

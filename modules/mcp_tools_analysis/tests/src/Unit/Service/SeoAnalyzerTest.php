@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_analysis\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -11,15 +13,31 @@ use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\mcp_tools_analysis\Service\SeoAnalyzer;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for SeoAnalyzer.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\SeoAnalyzer::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(SeoAnalyzer::class)]
+#[Group('mcp_tools_analysis')]
 final class SeoAnalyzerTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'entityTypeManager' => [
+      'testAnalyzeSeoEntityNotFound',
+    ],
+    'moduleHandler' => [
+      'testAnalyzeSeoWithoutMetatagModule',
+    ],
+  ];
 
   private EntityTypeManagerInterface $entityTypeManager;
   private ModuleHandlerInterface $moduleHandler;
@@ -27,8 +45,8 @@ final class SeoAnalyzerTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->moduleHandler = $this->createMock(ModuleHandlerInterface::class);
+    $this->entityTypeManager = $this->doubleFor('entityTypeManager', EntityTypeManagerInterface::class);
+    $this->moduleHandler = $this->doubleFor('moduleHandler', ModuleHandlerInterface::class);
     $this->analyzer = new SeoAnalyzer($this->entityTypeManager, $this->moduleHandler);
   }
 
@@ -104,12 +122,12 @@ final class SeoAnalyzerTest extends UnitTestCase {
    * Creates a mock entity with title and body.
    */
   private function createMockEntity(string $title, string $body): ContentEntityInterface {
-    $entity = $this->createMock(ContentEntityInterface::class);
+    $entity = $this->createStub(ContentEntityInterface::class);
     $entity->method('label')->willReturn($title);
     $entity->method('hasField')->willReturn(FALSE);
 
     // Create body field.
-    $fieldDef = $this->createMock(FieldDefinitionInterface::class);
+    $fieldDef = $this->createStub(FieldDefinitionInterface::class);
     $fieldDef->method('getType')->willReturn('text_with_summary');
 
     $fieldItem = new \stdClass();

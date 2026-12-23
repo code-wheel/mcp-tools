@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_metatag\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools\Service\AccessManager;
@@ -14,8 +17,8 @@ use Drupal\metatag\MetatagManagerInterface;
 use Drupal\metatag\MetatagTagPluginManager;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_metatag\Service\MetatagService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_metatag')]
+#[CoversClass(MetatagService::class)]
+#[Group('mcp_tools_metatag')]
 final class MetatagServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): MetatagService {
@@ -30,12 +33,12 @@ final class MetatagServiceTest extends UnitTestCase {
   }
 
   public function testGetMetatagDefaultsReturnsAllDefaults(): void {
-    $default1 = $this->createMock(\Drupal\Core\Config\Entity\ConfigEntityInterface::class);
+    $default1 = $this->createMock(ConfigEntityInterface::class);
     $default1->method('id')->willReturn('global');
     $default1->method('label')->willReturn('Global');
     $default1->method('get')->with('tags')->willReturn(['title' => '[site:name]']);
 
-    $default2 = $this->createMock(\Drupal\Core\Config\Entity\ConfigEntityInterface::class);
+    $default2 = $this->createMock(ConfigEntityInterface::class);
     $default2->method('id')->willReturn('node');
     $default2->method('label')->willReturn('Content');
     $default2->method('get')->with('tags')->willReturn(['title' => '[node:title]']);

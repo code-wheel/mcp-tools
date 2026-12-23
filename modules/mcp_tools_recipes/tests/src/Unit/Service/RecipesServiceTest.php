@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_recipes\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Core\File\FileSystemInterface;
@@ -15,9 +17,8 @@ use Drupal\mcp_tools_recipes\Service\RecipesService;
 use Drupal\Tests\UnitTestCase;
 use Psr\Log\LoggerInterface;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_recipes\Service\RecipesService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_recipes')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(RecipesService::class)]
+#[Group('mcp_tools_recipes')]
 final class RecipesServiceTest extends UnitTestCase {
 
   private string $appRoot;
@@ -46,7 +47,7 @@ final class RecipesServiceTest extends UnitTestCase {
   }
 
   private function createTestFileSystem(): FileSystemInterface {
-    $fileSystem = $this->createMock(FileSystemInterface::class);
+    $fileSystem = $this->createStub(FileSystemInterface::class);
     $fileSystem->method('mkdir')->willReturnCallback(static function (...$args): bool {
       $directory = (string) ($args[0] ?? '');
       $mode = (int) ($args[1] ?? 0755);

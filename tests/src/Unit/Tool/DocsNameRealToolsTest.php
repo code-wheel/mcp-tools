@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Tool;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
 
 /**
@@ -18,7 +19,7 @@ use Drupal\Tests\UnitTestCase;
  *
  * It does not bootstrap Drupal.
  */
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[Group('mcp_tools')]
 final class DocsNameRealToolsTest extends UnitTestCase {
 
   /**
@@ -28,6 +29,9 @@ final class DocsNameRealToolsTest extends UnitTestCase {
     // Other modules on drupal.org.
     'mcp_server',
     'mcp_server_tool_bridge',
+    'mcp_sentinel',
+    // The id of an import the migration examples run (docs/TOOL_EXAMPLES.md).
+    'mcp_import_sweep_page__ref',
     // The role and the user the remote settings form creates.
     'mcp_executor',
     // The query parameter for scopes.

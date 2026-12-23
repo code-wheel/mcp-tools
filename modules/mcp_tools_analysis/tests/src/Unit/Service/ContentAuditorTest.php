@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_analysis\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -15,8 +17,8 @@ use Drupal\Tests\UnitTestCase;
 /**
  * Tests for ContentAuditor.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\ContentAuditor::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
+#[CoversClass(ContentAuditor::class)]
+#[Group('mcp_tools_analysis')]
 final class ContentAuditorTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;

@@ -4,18 +4,33 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_config\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\StorageInterface;
 use Drupal\mcp_tools_config\Service\ConfigComparisonService;
 use Drupal\mcp_tools_config\Service\OperationPreviewService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for OperationPreviewService.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_config\Service\OperationPreviewService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(OperationPreviewService::class)]
+#[Group('mcp_tools_config')]
 final class OperationPreviewServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'activeStorage' => [
+      'testPreviewDeleteConfigValidConfig',
+    ],
+  ];
 
   private StorageInterface $activeStorage;
   private ConfigComparisonService $configComparisonService;
@@ -23,7 +38,7 @@ final class OperationPreviewServiceTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->activeStorage = $this->createMock(StorageInterface::class);
+    $this->activeStorage = $this->doubleFor('activeStorage', StorageInterface::class);
     $this->configComparisonService = $this->createStub(ConfigComparisonService::class);
 
     $this->service = new OperationPreviewService(

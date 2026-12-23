@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_structure\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\NodeType;
@@ -17,8 +19,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * a field key it did not take (settings, default_value, a typo). Both
  * said success, so a model went on as if all of it was there.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_structure')]
 final class SetupSaysWhatItSkipsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

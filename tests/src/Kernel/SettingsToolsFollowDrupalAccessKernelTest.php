@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\taxonomy\Entity\Vocabulary;
+use Drupal\node\Entity\NodeType;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 
@@ -16,8 +20,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * configuration", "administer modules" for a recipe, and the create access
  * of each kind a template makes.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class SettingsToolsFollowDrupalAccessKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -91,7 +95,7 @@ final class SettingsToolsFollowDrupalAccessKernelTest extends KernelTestBase {
     $this->assertNull($this->config('core.extension')->get("theme.$theme"), 'A refused call installed a theme.');
     $this->assertSame($key, $this->container->get('state')->get('system.cron_key'));
     $this->assertSame($interval, $this->config('automated_cron.settings')->get('interval'));
-    $this->assertSame([], \Drupal\taxonomy\Entity\Vocabulary::loadMultiple(), 'A refused template made a vocabulary.');
+    $this->assertSame([], Vocabulary::loadMultiple(), 'A refused template made a vocabulary.');
     $this->assertSame('stark', $this->config('system.theme')->get('default'), 'A refused call changed the default theme.');
   }
 
@@ -120,7 +124,7 @@ final class SettingsToolsFollowDrupalAccessKernelTest extends KernelTestBase {
     $result = $this->container->get('mcp_tools_templates.template')->applyTemplate('blog', ['components' => ['content_types']]);
     $this->assertSame('ACCESS_DENIED', $result['code'] ?? NULL, json_encode($result));
     $this->assertStringContainsString('administer node fields', $result['error']);
-    $this->assertSame([], \Drupal\node\Entity\NodeType::loadMultiple());
+    $this->assertSame([], NodeType::loadMultiple());
   }
 
   /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_webform\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\webform\Entity\Webform;
@@ -17,8 +19,8 @@ use Drupal\webform\Entity\WebformSubmission;
  * tool gave every element of every submission it listed: a user who may
  * read their own submissions read the private note on them too.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_webform')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_webform')]
 final class SubmissionsAsTheUserMaySeeKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

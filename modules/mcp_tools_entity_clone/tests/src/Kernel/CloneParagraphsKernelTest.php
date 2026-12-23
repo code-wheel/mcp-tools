@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_entity_clone\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\paragraphs\Entity\ParagraphsType;
+use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -19,8 +23,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * copied with no question: the check only refused, it kept nothing safe
  * (review of the audit fixes).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_entity_clone')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_entity_clone')]
 final class CloneParagraphsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -47,11 +51,11 @@ final class CloneParagraphsKernelTest extends KernelTestBase {
     $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'filter', 'node', 'mcp_tools']);
     NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
-    \Drupal\paragraphs\Entity\ParagraphsType::create(['id' => 'part', 'label' => 'Part'])->save();
+    ParagraphsType::create(['id' => 'part', 'label' => 'Part'])->save();
     FieldStorageConfig::create(['field_name' => 'field_parts', 'entity_type' => 'node', 'type' => 'entity_reference_revisions', 'settings' => ['target_type' => 'paragraph'], 'cardinality' => -1])->save();
     FieldConfig::create(['field_name' => 'field_parts', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Parts', 'settings' => ['handler' => 'default:paragraph']])->save();
     $this->createUser();
-    $part = \Drupal\paragraphs\Entity\Paragraph::create(['type' => 'part', 'status' => 0]);
+    $part = Paragraph::create(['type' => 'part', 'status' => 0]);
     $part->save();
     $node = Node::create(['type' => 'article', 'title' => 'With a hidden part', 'status' => 1, 'field_parts' => [$part]]);
     $node->save();

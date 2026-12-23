@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use CodeWheel\McpErrorCodes\ErrorCode;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(ErrorCode::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(ErrorCode::class)]
+#[Group('mcp_tools')]
 final class ErrorCodeTest extends UnitTestCase {
 
   public function testAllReturnsDefinedConstants(): void {

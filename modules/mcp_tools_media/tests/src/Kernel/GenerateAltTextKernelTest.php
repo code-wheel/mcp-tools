@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_media\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
+use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\file\Entity\File;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\media\Entity\Media;
@@ -23,11 +27,11 @@ use Symfony\Component\Uid\Uuid;
 /**
  * Alt text generation via MCP sampling (the client's own model).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_media')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_media')]
 class GenerateAltTextKernelTest extends KernelTestBase {
 
-  use \Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
+  use ContentModerationTestTrait;
   use MediaTypeCreationTrait;
   use SdkSuspensionTrait;
   use UserCreationTrait;
@@ -252,7 +256,7 @@ class GenerateAltTextKernelTest extends KernelTestBase {
   public function testALanguageOfItsOwn(): void {
     $this->enableModules(['language', 'content_translation']);
     $this->installConfig(['language']);
-    \Drupal\language\Entity\ConfigurableLanguage::createFromLangcode('de')->save();
+    ConfigurableLanguage::createFromLangcode('de')->save();
     $this->container->get('content_translation.manager')->setEnabled('media', 'image', TRUE);
     $storage = $this->container->get('entity_type.manager')->getStorage('media');
     $media = $storage->load($this->media->id());

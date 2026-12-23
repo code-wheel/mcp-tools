@@ -25,7 +25,7 @@ env:
 jobs:
   gitleaks:
     name: Gitleaks Secret Scan
-    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -48,7 +48,7 @@ jobs:
 
   php-security:
     name: PHP Security Check
-    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

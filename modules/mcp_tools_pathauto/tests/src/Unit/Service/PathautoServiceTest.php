@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_pathauto\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\pathauto\PathautoPatternInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -14,8 +18,8 @@ use Drupal\mcp_tools_pathauto\Service\PathautoService;
 use Drupal\pathauto\PathautoGeneratorInterface;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_pathauto\Service\PathautoService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_pathauto')]
+#[CoversClass(PathautoService::class)]
+#[Group('mcp_tools_pathauto')]
 final class PathautoServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): PathautoService {
@@ -28,7 +32,7 @@ final class PathautoServiceTest extends UnitTestCase {
   }
 
   public function testListPatternsReturnsAll(): void {
-    $pattern1 = $this->createStub(\Drupal\pathauto\PathautoPatternInterface::class);
+    $pattern1 = $this->createStub(PathautoPatternInterface::class);
     $pattern1->method('id')->willReturn('article_pattern');
     $pattern1->method('label')->willReturn('Article');
     $pattern1->method('get')->willReturnMap([
@@ -90,7 +94,7 @@ final class PathautoServiceTest extends UnitTestCase {
     $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
-    $existing = $this->createStub(\Drupal\Core\Entity\EntityInterface::class);
+    $existing = $this->createStub(EntityInterface::class);
 
     $storage = $this->createMock(EntityStorageInterface::class);
     $storage->method('load')->with('existing_id')->willReturn($existing);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_workspaces\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\Node;
@@ -22,8 +24,8 @@ use Drupal\workspaces\Entity\Workspace;
  * 2026-11-28). The record is about the call, not the content: it is
  * saved wherever the call runs.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_workspaces')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_workspaces')]
 final class StagedWithUndoKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

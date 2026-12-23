@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_recipes\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
@@ -22,8 +24,8 @@ use Drupal\user\Entity\Role;
  * recipe carries a mark until a person has read it, and the audit log says
  * when a marked recipe was applied.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_recipes')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_recipes')]
 final class RecipeReviewKernelTest extends KernelTestBase {
 
   use ForeignToolTestTrait;
@@ -126,17 +128,9 @@ final class RecipeReviewKernelTest extends KernelTestBase {
 
   /**
    * What the status report says about this module.
-   *
-   * Asked the way this version of Drupal asks: the hook class from 11.2,
-   * the function in the .install file before.
    */
   private function statusReport(): array {
-    $handler = $this->container->get('module_handler');
-    if (version_compare(\Drupal::VERSION, '11.2', '>=')) {
-      return $handler->invoke('mcp_tools_recipes', 'runtime_requirements') ?? [];
-    }
-    $handler->loadInclude('mcp_tools_recipes', 'install');
-    return $handler->invoke('mcp_tools_recipes', 'requirements', ['runtime']) ?? [];
+    return $this->container->get('module_handler')->invoke('mcp_tools_recipes', 'runtime_requirements') ?? [];
   }
 
   /**

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools\Mcp\Error\DefaultToolErrorHandler;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Mcp\Schema\Result\CallToolResult;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -12,17 +15,30 @@ use Psr\Log\LoggerInterface;
 /**
  * Tests for DefaultToolErrorHandler.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\Error\DefaultToolErrorHandler::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(DefaultToolErrorHandler::class)]
+#[Group('mcp_tools')]
 final class DefaultToolErrorHandlerTest extends TestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'logger' => [
+      'testInstantiationFailedLogsAndReturnsError',
+      'testExecutionFailedLogsAndReturnsError',
+    ],
+  ];
 
   private LoggerInterface $logger;
   private DefaultToolErrorHandler $handler;
 
   protected function setUp(): void {
     parent::setUp();
-    $this->logger = $this->createMock(LoggerInterface::class);
+    $this->logger = $this->doubleFor('logger', LoggerInterface::class);
     $this->handler = new DefaultToolErrorHandler($this->logger);
   }
 

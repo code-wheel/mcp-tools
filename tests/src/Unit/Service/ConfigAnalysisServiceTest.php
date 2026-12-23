@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\Config;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
@@ -15,8 +17,8 @@ use Drupal\Tests\UnitTestCase;
  * Tests for ConfigAnalysisService.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\ConfigAnalysisService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(ConfigAnalysisService::class)]
+#[Group('mcp_tools')]
 class ConfigAnalysisServiceTest extends UnitTestCase {
 
   public function testGetConfigRedactsSensitiveKeysByDefault(): void {

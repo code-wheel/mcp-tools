@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_users\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -18,8 +20,8 @@ use Drupal\user\Entity\User;
  * any tool (the framework's jobs on beta32). Name, password and the others
  * stay out of reach; mail, status and roles keep their own checks.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_users')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_users')]
 final class UserFieldsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

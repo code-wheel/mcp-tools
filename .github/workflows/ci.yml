@@ -34,7 +34,7 @@ env:
 jobs:
   php-lint:
     name: PHP Lint
-    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     strategy:
       matrix:
         php-version: ['8.3', '8.4']
@@ -53,7 +53,7 @@ jobs:
 
   phpcs:
     name: PHP CodeSniffer
-    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -75,7 +75,7 @@ jobs:
 
   phpunit:
     name: PHPUnit (Drupal ${{ matrix.drupal-version }}, mcp/sdk ${{ matrix.sdk-version }})
-    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     strategy:
       fail-fast: false
       matrix:
@@ -255,7 +255,7 @@ jobs:
 
   mcp-e2e:
     name: MCP E2E (STDIO + HTTP)
-    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     services:
       mysql:
         image: mysql:8.0
@@ -391,7 +391,7 @@ jobs:
 
   code-coverage:
     name: Code Coverage
-    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     services:
       mysql:
@@ -584,7 +584,7 @@ jobs:
 
   tool-registration:
     name: Verify All Tools Register
-    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     services:
       mysql:
         image: mysql:8.0
@@ -683,7 +683,7 @@ jobs:
 
   dependency-audit:
     name: Dependency Audit
-    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -725,7 +725,7 @@ jobs:
 
   documentation:
     name: Documentation Check
-    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -741,7 +741,7 @@ jobs:
 
   ai-function-call-bridge:
     name: AI FunctionCall Bridge
-    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     steps:
       - uses: actions/checkout@v7
 

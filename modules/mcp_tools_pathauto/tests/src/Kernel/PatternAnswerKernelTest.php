@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_pathauto\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\node\Entity\NodeType;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\pathauto\Entity\PathautoPattern;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -15,8 +18,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * The answer gave the pattern as sent, so a model compared it with what
  * the site lists and saw another one.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_pathauto')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_pathauto')]
 final class PatternAnswerKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -49,7 +52,7 @@ final class PatternAnswerKernelTest extends KernelTestBase {
 
     // A bundle the entity type does not have is refused: the pattern would
     // match nothing, and the README said bundles are checked.
-    \Drupal\node\Entity\NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
+    NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
     $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_pathauto_create');
     foreach (['id' => 'typo', 'label' => 'Typo', 'pattern' => 'a/[node:title]', 'entity_type' => 'node', 'bundle' => 'artcile'] as $key => $value) {
       $tool->setInputValue($key, $value);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ForeignToolTestTrait;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
@@ -25,8 +27,8 @@ use Symfony\Component\Uid\Uuid;
  * tool of another module that declares itself destructive ran without a
  * question. Where the client can ask its user, the server now asks first.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ForeignToolConfirmationKernelTest extends KernelTestBase {
 
   use SdkSuspensionTrait;

@@ -11,9 +11,6 @@
 
 declare(strict_types=1);
 
-use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
-use Drupal\mcp_tools_approval\Hook\McpToolsApprovalHooks;
-
 /**
  * Implements hook_schema().
  */
@@ -53,18 +50,4 @@ function mcp_tools_approval_schema(): array {
     ],
   ];
   return $schema;
-}
-
-/**
- * Implements hook_requirements().
- *
- * Drupal 11.3 and later run McpToolsApprovalHooks::runtime() and leave this
- * function alone.
- */
-#[LegacyRequirementsHook]
-function mcp_tools_approval_requirements(string $phase): array {
-  if ($phase !== 'runtime') {
-    return [];
-  }
-  return (new McpToolsApprovalHooks(\Drupal::service('mcp_tools_approval.gate')))->waiting(REQUIREMENT_WARNING);
 }

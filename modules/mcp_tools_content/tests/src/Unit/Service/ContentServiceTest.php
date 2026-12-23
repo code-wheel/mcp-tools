@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_content\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
@@ -17,15 +20,33 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_content\Service\ContentService;
 use Drupal\node\NodeTypeInterface;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for ContentService.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_content\Service\ContentService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(ContentService::class)]
+#[Group('mcp_tools_content')]
 class ContentServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'nodeStorage' => [
+      'testUpdateContentNodeNotFound',
+      'testDeleteContentNodeNotFound',
+      'testSetPublishStatusNodeNotFound',
+    ],
+    'nodeTypeStorage' => [
+      'testCreateContentInvalidContentType',
+    ],
+  ];
 
   /**
    * The mocked entity type manager.
@@ -76,8 +97,8 @@ class ContentServiceTest extends UnitTestCase {
     $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createStub(AuditLogger::class);
 
-    $this->nodeStorage = $this->createMock(EntityStorageInterface::class);
-    $this->nodeTypeStorage = $this->createMock(EntityStorageInterface::class);
+    $this->nodeStorage = $this->doubleFor('nodeStorage', EntityStorageInterface::class);
+    $this->nodeTypeStorage = $this->doubleFor('nodeTypeStorage', EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->willReturnMap([
@@ -93,7 +114,7 @@ class ContentServiceTest extends UnitTestCase {
    *   The mocked time service.
    */
   protected function mockTime(): TimeInterface {
-    $time = $this->createMock(TimeInterface::class);
+    $time = $this->createStub(TimeInterface::class);
     $time->method('getCurrentTime')->willReturn(time());
     return $time;
   }
@@ -246,7 +267,7 @@ class ContentServiceTest extends UnitTestCase {
    *
    * @dataProvider normalizeFieldValueProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('normalizeFieldValueProvider')]
+  #[DataProvider('normalizeFieldValueProvider')]
   public function testNormalizeFieldValueBehavior(string $fieldType, mixed $input, mixed $expected): void {
     $fieldDef = $this->createStub(FieldDefinitionInterface::class);
     $fieldDef->method('getType')->willReturn($fieldType);

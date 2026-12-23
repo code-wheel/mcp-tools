@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_entity_clone\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
@@ -17,12 +19,37 @@ use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_entity_clone\Service\EntityCloneService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_entity_clone\Service\EntityCloneService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_entity_clone')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(EntityCloneService::class)]
+#[Group('mcp_tools_entity_clone')]
 final class EntityCloneServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'entityTypeManager' => [
+      'testCloneEntityReturnsErrorWhenEntityNotFound',
+      'testCloneEntitySuccess',
+      'testCloneEntityWithCustomPrefixSuffix',
+      'testCloneEntitySetsUnpublished',
+      'testCloneEntityHandlesException',
+    ],
+    'entityFieldManager' => [
+      'testGetCloneSettingsReturnsFieldInfo',
+      'testGetCloneSettingsFiltersNonFieldPrefix',
+    ],
+    'auditLogger' => [
+      'testCloneEntitySuccess',
+      'testCloneEntityHandlesException',
+    ],
+  ];
 
   protected EntityTypeManagerInterface $entityTypeManager;
   protected EntityFieldManagerInterface $entityFieldManager;
@@ -32,11 +59,11 @@ final class EntityCloneServiceTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
-    $this->entityFieldManager = $this->createMock(EntityFieldManagerInterface::class);
+    $this->entityTypeManager = $this->doubleFor('entityTypeManager', EntityTypeManagerInterface::class);
+    $this->entityFieldManager = $this->doubleFor('entityFieldManager', EntityFieldManagerInterface::class);
     $this->configFactory = $this->createStub(ConfigFactoryInterface::class);
     $this->accessManager = $this->createStub(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->auditLogger = $this->doubleFor('auditLogger', AuditLogger::class);
 
     // Default: allow writes.
     $this->accessManager->method('canWrite')->willReturn(TRUE);
@@ -52,14 +79,17 @@ final class EntityCloneServiceTest extends UnitTestCase {
     );
   }
 
-  protected function createMockEntity(
+  protected function createEntityDouble(
     string $id,
     string $label,
     bool $hasStatus = TRUE,
     bool $fieldable = TRUE,
+    bool $mock = FALSE,
   ): FieldableEntityInterface {
-    // Create a mock that implements both interfaces.
-    $entity = $this->createMock(FieldableEntityInterface::class);
+    // A mock only for a test that sets expectations on the entity.
+    $entity = $mock
+      ? $this->createMock(FieldableEntityInterface::class)
+      : $this->createStub(FieldableEntityInterface::class);
 
     $entityType = $this->createMock(EntityTypeInterface::class);
     $entityType->method('getKey')->with('label')->willReturn('title');
@@ -122,8 +152,8 @@ final class EntityCloneServiceTest extends UnitTestCase {
   }
 
   public function testCloneEntitySuccess(): void {
-    $sourceEntity = $this->createMockEntity('1', 'Original Title');
-    $clonedEntity = $this->createMockEntity('2', 'Original Title (Clone)');
+    $sourceEntity = $this->createEntityDouble('1', 'Original Title');
+    $clonedEntity = $this->createEntityDouble('2', 'Original Title (Clone)', mock: TRUE);
 
     $sourceEntity->method('createDuplicate')->willReturn($clonedEntity);
     $clonedEntity->method('set')->willReturnSelf();
@@ -150,8 +180,8 @@ final class EntityCloneServiceTest extends UnitTestCase {
   }
 
   public function testCloneEntityWithCustomPrefixSuffix(): void {
-    $sourceEntity = $this->createMockEntity('1', 'Article');
-    $clonedEntity = $this->createMockEntity('2', 'Copy of Article - v2');
+    $sourceEntity = $this->createEntityDouble('1', 'Article');
+    $clonedEntity = $this->createEntityDouble('2', 'Copy of Article - v2');
 
     $sourceEntity->method('createDuplicate')->willReturn($clonedEntity);
 
@@ -184,8 +214,8 @@ final class EntityCloneServiceTest extends UnitTestCase {
   }
 
   public function testCloneEntitySetsUnpublished(): void {
-    $sourceEntity = $this->createMockEntity('1', 'Title', hasStatus: TRUE);
-    $clonedEntity = $this->createMockEntity('2', 'Title (Clone)', hasStatus: TRUE);
+    $sourceEntity = $this->createEntityDouble('1', 'Title', hasStatus: TRUE);
+    $clonedEntity = $this->createEntityDouble('2', 'Title (Clone)', hasStatus: TRUE);
 
     $sourceEntity->method('createDuplicate')->willReturn($clonedEntity);
 
@@ -214,7 +244,7 @@ final class EntityCloneServiceTest extends UnitTestCase {
   }
 
   public function testCloneEntityHandlesException(): void {
-    $sourceEntity = $this->createMockEntity('1', 'Title');
+    $sourceEntity = $this->createEntityDouble('1', 'Title');
     $sourceEntity->method('createDuplicate')
       ->willThrowException(new \Exception('Clone failed'));
 

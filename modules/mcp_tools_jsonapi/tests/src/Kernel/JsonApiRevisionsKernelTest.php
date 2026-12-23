@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_jsonapi\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -20,8 +22,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * keeps it), and on moderated content with a draft that waits the change
  * was public at once and the draft left behind (found 2026-11-28).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_jsonapi')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_jsonapi')]
 final class JsonApiRevisionsKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;
@@ -59,7 +61,7 @@ final class JsonApiRevisionsKernelTest extends KernelTestBase {
    */
   private function revisions(Node $node): int {
     $storage = $this->container->get('entity_type.manager')->getStorage('node');
-    return count($storage->revisionIds($node));
+    return count($storage->getQuery()->allRevisions()->accessCheck(FALSE)->condition('nid', $node->id())->execute());
   }
 
   /**

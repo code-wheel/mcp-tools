@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_redirect\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -17,8 +19,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * could not be run again to update them or be undone. It stays for sites
  * without migrate_plus; this is the import of mcp_tools_migration.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_redirect')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_redirect')]
 final class RedirectImportOnMigrateKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

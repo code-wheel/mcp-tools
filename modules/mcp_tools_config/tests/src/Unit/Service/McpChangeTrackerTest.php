@@ -4,24 +4,41 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_config\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\State\StateInterface;
 use Drupal\mcp_tools_config\Service\McpChangeTracker;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for McpChangeTracker.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_config\Service\McpChangeTracker::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(McpChangeTracker::class)]
+#[Group('mcp_tools_config')]
 final class McpChangeTrackerTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'state' => [
+      'testTrackChangeAddsNewEntry',
+      'testTrackChangeUpdatesExistingEntry',
+      'testClearTrackedChanges',
+    ],
+  ];
 
   private StateInterface $state;
   private McpChangeTracker $tracker;
 
   protected function setUp(): void {
     parent::setUp();
-    $this->state = $this->createMock(StateInterface::class);
+    $this->state = $this->doubleFor('state', StateInterface::class);
     $this->tracker = new McpChangeTracker($this->state);
   }
 

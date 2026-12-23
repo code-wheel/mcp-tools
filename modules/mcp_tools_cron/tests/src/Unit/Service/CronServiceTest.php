@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_cron\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Core\Queue\RequeueException;
+use Drupal\Core\Queue\SuspendQueueException;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Config\Config;
@@ -17,8 +21,8 @@ use Drupal\Core\State\StateInterface;
 use Drupal\mcp_tools_cron\Service\CronService;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_cron\Service\CronService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_cron')]
+#[CoversClass(CronService::class)]
+#[Group('mcp_tools_cron')]
 final class CronServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): CronService {
@@ -203,9 +207,9 @@ final class CronServiceTest extends UnitTestCase {
     $worker = $this->createStub(QueueWorkerInterface::class);
     $worker->method('processItem')->willReturnCallback(function ($data): void {
       match ($data) {
-        'requeue' => throw new \Drupal\Core\Queue\RequeueException(),
+        'requeue' => throw new RequeueException(),
         'error' => throw new \Error('Broken worker'),
-        'suspend' => throw new \Drupal\Core\Queue\SuspendQueueException('Service down'),
+        'suspend' => throw new SuspendQueueException('Service down'),
         default => NULL,
       };
     });

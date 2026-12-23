@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\CoversClass;
 use Drupal\mcp_tools\Service\SameOrigin;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * An Origin is this site by host and port, as the browser sent them.
  */
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\CoversClass(SameOrigin::class)]
+#[Group('mcp_tools')]
+#[CoversClass(SameOrigin::class)]
 final class SameOriginTest extends UnitTestCase {
 
   /**

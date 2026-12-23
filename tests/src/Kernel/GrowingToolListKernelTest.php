@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Mcp\GrowingFindHandler;
 use Drupal\mcp_tools\Mcp\GrowingToolList;
@@ -23,9 +25,8 @@ use Psr\Log\NullLogger;
  * discover and 17% get info, in 406 runs of our own. Shown once found, a
  * tool is called by its name from then on.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class GrowingToolListKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -40,7 +41,7 @@ final class GrowingToolListKernelTest extends KernelTestBase {
    */
   private function session(): SessionInterface {
     $data = [];
-    $session = $this->createMock(SessionInterface::class);
+    $session = $this->createStub(SessionInterface::class);
     $session->method('get')->willReturnCallback(function (string $key, mixed $default = NULL) use (&$data) {
       return $data[$key] ?? $default;
     });

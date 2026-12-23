@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\PrivateKey;
 use Drupal\Core\State\StateInterface;
 use Drupal\mcp_tools_remote\Service\ApiKeyManager;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_remote\Service\ApiKeyManager::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote')]
+#[CoversClass(ApiKeyManager::class)]
+#[Group('mcp_tools_remote')]
 final class ApiKeyManagerTest extends UnitTestCase {
 
   private StateInterface $state;

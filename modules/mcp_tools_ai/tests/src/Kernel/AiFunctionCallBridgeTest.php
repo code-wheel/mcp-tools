@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_ai\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionOutput;
@@ -17,7 +19,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  *
  * @group mcp_tools_ai
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_ai')]
 final class AiFunctionCallBridgeTest extends KernelTestBase {
 
   use ForeignToolTestTrait;

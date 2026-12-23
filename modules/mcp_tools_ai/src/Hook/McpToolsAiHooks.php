@@ -9,9 +9,6 @@ use Drupal\mcp_tools_ai\Plugin\AiFunctionCall\ToolApiFunctionCall;
 
 /**
  * The hooks of MCP Tools - AI Function Calls.
- *
- * Drupal 11.1 and later call these. Drupal 10 calls the #[LegacyHook]
- * function in mcp_tools_ai.module, which hands the work to this class.
  */
 final class McpToolsAiHooks {
 

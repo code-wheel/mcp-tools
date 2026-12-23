@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\mcp_tools\Commands\McpToolsCommands;
-use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Output\BufferedOutput;
+use Drupal\mcp_tools\Command\ServerInfoCommand;
+use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * Drush mcp:server-info says which other modules' tools a profile offers.
@@ -15,8 +16,8 @@ use Symfony\Component\Console\Output\BufferedOutput;
  * It said "Include all tools: Yes" and no more, which since the choice of
  * other modules on the settings page is not the whole answer (2026-11-29).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ServerInfoOtherModulesKernelTest extends KernelTestBase {
 
   /**
@@ -40,11 +41,9 @@ final class ServerInfoOtherModulesKernelTest extends KernelTestBase {
    *   The answer.
    */
   private function info(): array {
-    $commands = McpToolsCommands::create($this->container);
-    $commands->setInput(new ArrayInput([]));
-    $commands->setOutput($output = new BufferedOutput());
-    $commands->serverInfo(['server' => NULL, 'format' => 'json', 'tools' => TRUE, 'resources' => FALSE, 'prompts' => FALSE]);
-    $info = json_decode(trim($output->fetch()), TRUE);
+    $tester = new CommandTester($this->container->get(ServerInfoCommand::class));
+    $tester->execute(['--format' => 'json', '--tools' => TRUE]);
+    $info = json_decode(trim($tester->getDisplay()), TRUE);
     $this->assertIsArray($info, 'drush mcp:server-info gave no JSON.');
     return $info;
   }

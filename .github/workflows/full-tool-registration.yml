@@ -22,7 +22,7 @@ env:
 jobs:
   all-tools-register:
     name: Verify All 246 Tools Register
-    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     services:
       mysql:
         image: mysql:8.0

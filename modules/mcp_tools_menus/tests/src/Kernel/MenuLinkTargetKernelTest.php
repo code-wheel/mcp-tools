@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_menus\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\menu_link_content\Entity\MenuLinkContent;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -15,8 +18,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * The same fault as the redirect tools had: a model knows a page by its
  * title, makes its path up, and the link is stored with "success".
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_menus')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_menus')]
 final class MenuLinkTargetKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -91,7 +94,7 @@ final class MenuLinkTargetKernelTest extends KernelTestBase {
     $this->assertFalse($service->addMenuLink('probe_menu', 'Child', '/node/1', ['parent' => $top['data']['plugin_id']])['success'], 'A parent in another menu was taken.');
     $child = $service->addMenuLink('main', 'Child', '/node/1', ['parent' => (string) $top['data']['id']]);
     $this->assertTrue($child['success'], (string) ($child['error'] ?? ''));
-    $this->assertSame($top['data']['plugin_id'], \Drupal\menu_link_content\Entity\MenuLinkContent::load($child['data']['id'])->getParentId());
+    $this->assertSame($top['data']['plugin_id'], MenuLinkContent::load($child['data']['id'])->getParentId());
   }
 
   /**
@@ -194,8 +197,8 @@ final class MenuLinkTargetKernelTest extends KernelTestBase {
    * plugin ID and entity ID (audit of 1.0.0-beta43).
    */
   public function testTheTreeLeavesOutWhatTheUserMayNotReach(): void {
-    \Drupal\menu_link_content\Entity\MenuLinkContent::create(['title' => 'Settings', 'link' => ['uri' => 'internal:/admin/config'], 'menu_name' => 'main'])->save();
-    $open = \Drupal\menu_link_content\Entity\MenuLinkContent::create(['title' => 'Home', 'link' => ['uri' => 'internal:/'], 'menu_name' => 'main']);
+    MenuLinkContent::create(['title' => 'Settings', 'link' => ['uri' => 'internal:/admin/config'], 'menu_name' => 'main'])->save();
+    $open = MenuLinkContent::create(['title' => 'Home', 'link' => ['uri' => 'internal:/'], 'menu_name' => 'main']);
     $open->save();
     $this->setUpCurrentUser([], ['access content']);
     $tree = $this->container->get('mcp_tools.menu')->getMenuTree('main');
@@ -209,7 +212,7 @@ final class MenuLinkTargetKernelTest extends KernelTestBase {
    * and could not be found or moved (review of the audit fixes).
    */
   public function testAMenuManagerSeesEveryLink(): void {
-    $settings = \Drupal\menu_link_content\Entity\MenuLinkContent::create(['title' => 'Settings', 'link' => ['uri' => 'internal:/admin/config'], 'menu_name' => 'main']);
+    $settings = MenuLinkContent::create(['title' => 'Settings', 'link' => ['uri' => 'internal:/admin/config'], 'menu_name' => 'main']);
     $settings->save();
     $this->setUpCurrentUser([], ['access content', 'administer menu']);
     $tree = $this->container->get('mcp_tools.menu')->getMenuTree('main');

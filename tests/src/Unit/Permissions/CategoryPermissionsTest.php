@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Permissions;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Verifies every MCP Tools category has a corresponding permission defined.
  *
  */
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[Group('mcp_tools')]
 final class CategoryPermissionsTest extends UnitTestCase {
 
   /**

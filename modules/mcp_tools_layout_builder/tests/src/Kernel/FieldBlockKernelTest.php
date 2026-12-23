@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_layout_builder\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -18,8 +20,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * and a page of the bundle could not render it. A section past the end
  * was appended, and the answer gave the position asked.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_layout_builder')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_layout_builder')]
 final class FieldBlockKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

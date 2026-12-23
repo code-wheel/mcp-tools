@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_analysis\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Database\Connection;
@@ -11,15 +13,32 @@ use Drupal\Core\Database\Query\SelectInterface;
 use Drupal\Core\Database\StatementInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\mcp_tools_analysis\Service\PerformanceAnalyzer;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for PerformanceAnalyzer.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\PerformanceAnalyzer::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(PerformanceAnalyzer::class)]
+#[Group('mcp_tools_analysis')]
 final class PerformanceAnalyzerTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'configFactory' => [
+      'testTableSizesAreOnlyReadOnMysql',
+      'testAnalyzePerformanceReturnsCacheSettings',
+    ],
+    'moduleHandler' => [
+      'testAnalyzePerformanceWithDblog',
+    ],
+  ];
 
   private Connection $database;
   private ConfigFactoryInterface $configFactory;
@@ -31,8 +50,8 @@ final class PerformanceAnalyzerTest extends UnitTestCase {
     $this->database = $this->createStub(Connection::class);
     // The table size query is MySQL's and only runs there.
     $this->database->method('databaseType')->willReturn('mysql');
-    $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
-    $this->moduleHandler = $this->createMock(ModuleHandlerInterface::class);
+    $this->configFactory = $this->doubleFor('configFactory', ConfigFactoryInterface::class);
+    $this->moduleHandler = $this->doubleFor('moduleHandler', ModuleHandlerInterface::class);
 
     $this->analyzer = new PerformanceAnalyzer(
       $this->database,

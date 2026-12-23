@@ -19,10 +19,7 @@ class SystemStatusService {
   /**
    * Severity level labels, by the number of the severity.
    *
-   * Drupal 10 and 11 name the numbers SystemManager::REQUIREMENT_OK,
-   * _WARNING and _ERROR, and a global REQUIREMENT_INFO. From 11.2 there is
-   * the enum RequirementSeverity with the same numbers, and Drupal 12 has
-   * only the enum. The numbers are what all of them share.
+   * The numbers are the values of core's RequirementSeverity enum.
    */
   protected const SEVERITY_LABELS = [
     -1 => 'info',
@@ -91,9 +88,8 @@ class SystemStatusService {
 
     foreach ($requirements as $key => $requirement) {
       $severity = $requirement['severity'] ?? -1;
-      // Since Drupal 11.2 a requirement may give its severity as the
-      // RequirementSeverity enum instead of an integer; Drupal 12 only has
-      // the enum. Its values are the same integers.
+      // A requirement may give its severity as the RequirementSeverity enum
+      // instead of an integer; the enum's values are the same integers.
       if ($severity instanceof \BackedEnum) {
         $severity = $severity->value;
       }

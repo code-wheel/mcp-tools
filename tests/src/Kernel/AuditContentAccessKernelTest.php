@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\user\Entity\Role;
+use Drupal\user\Entity\User;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -20,8 +24,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * entity query is access checked, which on a site without node grants
  * leaves unpublished content in.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class AuditContentAccessKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -110,13 +114,13 @@ final class AuditContentAccessKernelTest extends KernelTestBase {
    * 1.0.0-beta43).
    */
   public function testBatchRolesAskTheRolesField(): void {
-    \Drupal\user\Entity\Role::create(['id' => 'helper', 'label' => 'Helper'])->save();
+    Role::create(['id' => 'helper', 'label' => 'Helper'])->save();
     $me = $this->createUser(['access content']);
     $this->setCurrentUser($me);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
     $result = $this->container->get('mcp_tools_batch.batch')->assignRoleToUsers('helper', [(int) $me->id()]);
     $this->container->get('entity_type.manager')->getStorage('user')->resetCache();
-    $this->assertNotContains('helper', \Drupal\user\Entity\User::load($me->id())->getRoles(), 'A user without "administer users" gave an account a role: ' . json_encode($result));
+    $this->assertNotContains('helper', User::load($me->id())->getRoles(), 'A user without "administer users" gave an account a role: ' . json_encode($result));
   }
 
   /**
@@ -126,8 +130,8 @@ final class AuditContentAccessKernelTest extends KernelTestBase {
    * them for "administer taxonomy" (audit of 1.0.0-beta43).
    */
   public function testUnpublishedTermsAreNotShown(): void {
-    \Drupal\taxonomy\Entity\Term::create(['vid' => 'tags', 'name' => 'Public tag'])->save();
-    \Drupal\taxonomy\Entity\Term::create(['vid' => 'tags', 'name' => 'Secret tag', 'status' => 0])->save();
+    Term::create(['vid' => 'tags', 'name' => 'Public tag'])->save();
+    Term::create(['vid' => 'tags', 'name' => 'Secret tag', 'status' => 0])->save();
     $this->as(['access content']);
     $taxonomy = $this->container->get('mcp_tools.taxonomy');
     $terms = $taxonomy->getTerms('tags');

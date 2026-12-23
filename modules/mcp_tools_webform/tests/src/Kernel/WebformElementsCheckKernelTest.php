@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_webform\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\webform\Entity\Webform;
@@ -17,8 +19,8 @@ use Drupal\webform\Entity\WebformSubmission;
  * showed: Webform's own source editor refuses that, with its elements
  * validator, and names the ways on.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_webform')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_webform')]
 final class WebformElementsCheckKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

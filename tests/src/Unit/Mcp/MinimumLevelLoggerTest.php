@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools\Mcp\MinimumLevelLogger;
 use Drupal\Tests\UnitTestCase;
 use Psr\Log\AbstractLogger;
 use Psr\Log\LogLevel;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\MinimumLevelLogger::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(MinimumLevelLogger::class)]
+#[Group('mcp_tools')]
 final class MinimumLevelLoggerTest extends UnitTestCase {
 
   private function recorder(): AbstractLogger {

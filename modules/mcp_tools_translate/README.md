@@ -7,7 +7,7 @@ through the Drupal HTTP endpoint.
 
 ## Requirements
 
-- Drupal 11 or 12 with `content_translation`; `paragraphs` when the
+- Drupal 11.4 or later, or Drupal 12, with `content_translation`; `paragraphs` when the
   content has paragraphs
 - `mcp_tools` module (1.0-beta7+) with `mcp_tools_remote` enabled
 - An API key with `read` and `write` scopes

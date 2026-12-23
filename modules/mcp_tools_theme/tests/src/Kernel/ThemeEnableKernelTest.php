@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_theme\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
@@ -15,8 +17,8 @@ use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
  * with "Call to undefined method" every time. The unit test only covered
  * the refusals.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_theme')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_theme')]
 final class ThemeEnableKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;

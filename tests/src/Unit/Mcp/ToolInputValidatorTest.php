@@ -4,16 +4,31 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
 use Drupal\mcp_tools\Mcp\ToolInputValidator;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Tool\ToolDefinition;
 use Psr\Log\LoggerInterface;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\ToolInputValidator::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(ToolInputValidator::class)]
+#[Group('mcp_tools')]
 final class ToolInputValidatorTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'logger' => [
+      'testValidateReturnsValidWhenSchemaCannotBeNormalized',
+    ],
+  ];
 
   protected ToolApiSchemaConverter $schemaConverter;
   protected LoggerInterface $logger;
@@ -21,7 +36,7 @@ final class ToolInputValidatorTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     $this->schemaConverter = $this->createStub(ToolApiSchemaConverter::class);
-    $this->logger = $this->createMock(LoggerInterface::class);
+    $this->logger = $this->doubleFor('logger', LoggerInterface::class);
   }
 
   protected function createValidator(): ToolInputValidator {
@@ -29,7 +44,7 @@ final class ToolInputValidatorTest extends UnitTestCase {
   }
 
   protected function createMockDefinition(): ToolDefinition {
-    return $this->createMock(ToolDefinition::class);
+    return $this->createStub(ToolDefinition::class);
   }
 
   public function testValidateReturnsValidForMatchingInput(): void {

@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_content\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field\Entity\FieldConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\mcp_tools_content\Service\ContentService;
@@ -15,9 +20,9 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 /**
  * Tests the delete safety guard and per-language delete of ContentService.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\CoversClass(ContentService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]
+#[RunTestsInSeparateProcesses]
+#[CoversClass(ContentService::class)]
+#[Group('mcp_tools_content')]
 class ContentServiceLanguageTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -257,8 +262,8 @@ class ContentServiceLanguageTest extends KernelTestBase {
     $none = $this->contentService->createContent('article', 'x', ['body' => 'Hello']);
     $this->assertStringContainsString('has no fields of its own', $none['error']);
 
-    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_subtitle', 'entity_type' => 'node', 'type' => 'string'])->save();
-    \Drupal\field\Entity\FieldConfig::create(['field_name' => 'field_subtitle', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Subtitle'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_subtitle', 'entity_type' => 'node', 'type' => 'string'])->save();
+    FieldConfig::create(['field_name' => 'field_subtitle', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Subtitle'])->save();
     $this->container->get('entity_field.manager')->clearCachedFieldDefinitions();
 
     $created = $this->contentService->createContent('article', 'x', ['body' => 'Hello']);

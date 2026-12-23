@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Drupal\file\Entity\File;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -14,8 +17,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * The texts named filemime and filesize for mime and size, item_count for
  * items, free_space for size: a model looked for a key that was not there.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class OutputTextKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -46,7 +49,7 @@ final class OutputTextKernelTest extends KernelTestBase {
    *
    * @dataProvider outputs
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('outputs')]
+  #[DataProvider('outputs')]
   public function testTheKeysTheTextNamesAreThere(string $tool, string $output, array $keys): void {
     $instance = $this->container->get('plugin.manager.tool')->createInstance($tool);
     $instance->execute();

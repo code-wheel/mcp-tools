@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\Entity\Role;
 
@@ -15,8 +17,8 @@ use Drupal\user\Entity\Role;
  * one after the update could not be saved: Drupal refuses a role with a
  * permission nobody defines.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class OldCategoryPermissionsKernelTest extends KernelTestBase {
 
   /**

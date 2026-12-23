@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_paragraphs\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
@@ -18,13 +20,37 @@ use Drupal\mcp_tools\Service\FieldInput;
 use Drupal\mcp_tools_paragraphs\Plugin\tool\Tool\AddParagraphField;
 use Drupal\mcp_tools_paragraphs\Service\ParagraphsService;
 use Drupal\paragraphs\ParagraphsTypeInterface;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Attribute\Tool;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(ParagraphsService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_paragraphs')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(ParagraphsService::class)]
+#[Group('mcp_tools_paragraphs')]
 final class ParagraphsServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'paragraphsTypeStorage' => [
+      'testGetParagraphTypeNotFound',
+      'testGetParagraphTypeReturnsDetails',
+      'testCreateParagraphTypeRejectsExisting',
+      'testDeleteParagraphTypeNotFound',
+      'testDeleteParagraphTypeBlockedWhenInUse',
+      'testForceDoesNotDeleteATypeInUse',
+      'testAddFieldRefusesATypeWhoseModuleIsOff',
+      'testAddFieldChecksParagraphTypeExists',
+      'testAddFieldChecksFieldAlreadyExists',
+    ],
+    'fieldConfigStorage' => [
+      'testDeleteFieldNotFound',
+    ],
+  ];
 
   protected EntityTypeManagerInterface $entityTypeManager;
   protected EntityFieldManagerInterface $entityFieldManager;
@@ -66,9 +92,9 @@ final class ParagraphsServiceTest extends UnitTestCase {
       ->willReturnCallback(fn (string $type): bool => !in_array($type, $this->missingFieldTypes, TRUE));
     $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createStub(AuditLogger::class);
-    $this->paragraphsTypeStorage = $this->createMock(EntityStorageInterface::class);
+    $this->paragraphsTypeStorage = $this->doubleFor('paragraphsTypeStorage', EntityStorageInterface::class);
     $this->paragraphStorage = $this->createStub(EntityStorageInterface::class);
-    $this->fieldConfigStorage = $this->createMock(EntityStorageInterface::class);
+    $this->fieldConfigStorage = $this->doubleFor('fieldConfigStorage', EntityStorageInterface::class);
     $this->fieldStorageConfigStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
@@ -98,7 +124,7 @@ final class ParagraphsServiceTest extends UnitTestCase {
   }
 
   protected function createMockParagraphType(string $id, string $label, string $description = ''): ParagraphsTypeInterface {
-    $type = $this->createMock(ParagraphsTypeInterface::class);
+    $type = $this->createStub(ParagraphsTypeInterface::class);
     $type->method('id')->willReturn($id);
     $type->method('label')->willReturn($label);
     $type->method('getDescription')->willReturn($description);
@@ -107,7 +133,7 @@ final class ParagraphsServiceTest extends UnitTestCase {
   }
 
   protected function createMockCountQuery(int $count): QueryInterface {
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('condition')->willReturnSelf();
     $query->method('count')->willReturnSelf();

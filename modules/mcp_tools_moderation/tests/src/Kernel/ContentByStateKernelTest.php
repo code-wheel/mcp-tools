@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_moderation\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools_moderation\Service\ModerationService;
 use Drupal\language\Entity\ConfigurableLanguage;
@@ -20,8 +22,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * not found" on every site that has a workflow. The unit test stopped at the
  * refusals.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_moderation')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_moderation')]
 final class ContentByStateKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;

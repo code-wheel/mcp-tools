@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_image_styles\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Core\Config\Entity\ConfigEntityInterface;
+use Drupal\Core\Config\ConfigManagerInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\image\ImageEffectInterface;
@@ -13,8 +17,8 @@ use Drupal\image\ImageStyleInterface;
 use Drupal\mcp_tools_image_styles\Service\ImageStyleService;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_image_styles\Service\ImageStyleService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_image_styles')]
+#[CoversClass(ImageStyleService::class)]
+#[Group('mcp_tools_image_styles')]
 final class ImageStyleServiceTest extends UnitTestCase {
 
   public function testCreateImageStyleValidatesNameAndExisting(): void {
@@ -49,10 +53,10 @@ final class ImageStyleServiceTest extends UnitTestCase {
     // Drupal's own delete form asks, as a dry run: a display that shows the style is
     // changed to go on without it.
     $style->method('getConfigDependencyName')->willReturn('image.style.test');
-    $display = $this->createStub(\Drupal\Core\Config\Entity\ConfigEntityInterface::class);
+    $display = $this->createStub(ConfigEntityInterface::class);
     $display->method('getConfigDependencyName')->willReturn('core.entity_view_display.node.article.default');
     $display->method('label')->willReturn('Article, default');
-    $configManager = $this->createMock(\Drupal\Core\Config\ConfigManagerInterface::class);
+    $configManager = $this->createMock(ConfigManagerInterface::class);
     $configManager->method('getConfigEntitiesToChangeOnDependencyRemoval')
       ->with('config', ['image.style.test'], TRUE)
       ->willReturn(['update' => [$display], 'delete' => [], 'unchanged' => []]);

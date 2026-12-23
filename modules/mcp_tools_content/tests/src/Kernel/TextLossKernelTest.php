@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_content\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\filter\Entity\FilterFormat;
@@ -17,8 +19,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * A table, a heading or a whole format was lost and the answer was plain
  * success: ten of fourteen kinds of text in Basic HTML.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_content')]
 final class TextLossKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_layout_builder\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\layout_builder\Entity\LayoutBuilderEntityViewDisplay;
@@ -16,8 +18,8 @@ use Drupal\node\Entity\NodeType;
  * on Drupal 10, so both failed there on every call. The unit test stopped
  * at the refusals.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_layout_builder')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_layout_builder')]
 final class LayoutBlockKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;

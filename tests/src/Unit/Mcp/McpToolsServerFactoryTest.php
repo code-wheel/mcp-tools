@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_tools\Mcp\Error\ToolErrorHandlerInterface;
@@ -12,6 +14,7 @@ use Drupal\mcp_tools\Mcp\Prompt\PromptRegistry;
 use Drupal\mcp_tools\Mcp\Resource\ResourceRegistry;
 use Drupal\mcp_tools\Mcp\Sdk;
 use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\tool\Tool\ToolDefinition;
 use Mcp\Server\Transport\StdioTransport;
 use PHPUnit\Framework\TestCase;
@@ -23,10 +26,23 @@ use Psr\Log\LogLevel;
 /**
  * Tests for McpToolsServerFactory.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\McpToolsServerFactory::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(McpToolsServerFactory::class)]
+#[Group('mcp_tools')]
 final class McpToolsServerFactoryTest extends TestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'logger' => [
+      'testCreateSkipsDuplicateResources',
+      'testCreateSkipsDuplicatePrompts',
+    ],
+  ];
 
   private PluginManagerInterface $toolManager;
   private ToolApiSchemaConverter $schemaConverter;
@@ -40,7 +56,7 @@ final class McpToolsServerFactoryTest extends TestCase {
     parent::setUp();
     $this->toolManager = $this->createStub(PluginManagerInterface::class);
     $this->schemaConverter = $this->createStub(ToolApiSchemaConverter::class);
-    $this->logger = $this->createMock(LoggerInterface::class);
+    $this->logger = $this->doubleFor('logger', LoggerInterface::class);
     $this->eventDispatcher = $this->createStub(EventDispatcherInterface::class);
     // PSR-14: dispatch() returns the event it was given. mcp/sdk 0.9 reads
     // the returned event, so a mock that returns something else breaks it.

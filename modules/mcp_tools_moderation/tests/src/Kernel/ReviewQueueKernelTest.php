@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_moderation\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\Node;
@@ -20,8 +22,8 @@ use Drupal\user\Entity\Role;
  * archived), oldest first, with the moves out of it and the roles that may
  * make each.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_moderation')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_moderation')]
 final class ReviewQueueKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;

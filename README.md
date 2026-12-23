@@ -76,9 +76,10 @@ A workflow that fits:
 
 ## Requirements
 
-- Drupal 11 or 12. Tested on 11.4. Drupal 12 needs a patch of Tool API
-  for now: see [Drupal 12](#drupal-12). The last release for Drupal 10
-  is 1.0.0-beta38.
+- Drupal 11.4 or later, or Drupal 12: the Drupal 11 minors with security
+  support. Tested on 11.4 and 11.5. Drupal 12 needs a patch of Tool API
+  for now: see [Drupal 12](#drupal-12). The last release for Drupal 11.0
+  to 11.3 is 1.0.0-beta51, and for Drupal 10 1.0.0-beta38.
 - PHP 8.3+. Tested on 8.3, 8.4 and 8.5.
 - [Tool API](https://www.drupal.org/project/tool) 1.0.0-beta12 or later
 - `mcp/sdk` 0.6 to 0.7.1, 0.9 or 0.10. Composer picks it. 0.8 is
@@ -155,9 +156,11 @@ composer require drupal/ai:^1.6@beta
 If you added `drupal/field_validation` to the lenient list for an
 earlier version of these steps, you can take it out again.
 
-What we ran on Drupal 12.0.0 (2026-12-13): our unit and kernel tests (PHP
-8.5), with the submodules for Pathauto, Migrate Plus, Search API, Trash
-and Metatag on their Drupal 12 releases. On 12.0.0-beta2 and 12.0.0-rc1
+What we ran on Drupal 12.0.1 (2026-12-22): our unit and kernel tests (PHP
+8.5), with the submodules for Pathauto, Migrate Plus, Search API, Trash,
+Metatag, Redirect (1.14.0), Drupal AI (1.6.0) and `mcp_tools_policy` (MCP
+Server 2.0.0-beta9 and its Tool Bridge 1.0.0-beta7) on their Drupal 12
+releases. On 12.0.0-beta2 and 12.0.0-rc1
 also: a new site built with these steps, our server over STDIO and HTTP
 with the official JavaScript and Python clients. On rc1 also the tests
 of `mcp_tools_ai` with Drupal AI 1.6.0-beta1 (on a new site with
@@ -166,16 +169,15 @@ Pathauto, Migrate Plus, Search API, Trash and Metatag (2.2.8) with their
 Drupal 12 releases. Not yet: every tool on Drupal 12.
 
 Some submodules are third-party integrations with a module that does
-not allow Drupal 12 yet (checked 2026-12-10). They can be enabled there
+not allow Drupal 12 yet (checked 2026-12-21). They can be enabled there
 once it does:
 `mcp_tools_paragraphs` (Paragraphs),
-`mcp_tools_webform` (Webform), `mcp_tools_redirect` (Redirect),
+`mcp_tools_webform` (Webform),
 `mcp_tools_scheduler` (Scheduler), `mcp_tools_sitemap` (Simple XML
 Sitemap), `mcp_tools_ultimate_cron` (Ultimate Cron),
 `mcp_tools_entity_clone` (Entity Clone), `mcp_tools_oauth` (Simple
-OAuth), `mcp_tools_mcp_server` (MCP Server 1.x) and `mcp_tools_policy`
-(MCP Server's Tool Bridge; MCP Server itself allows Drupal 12 since
-2.0.0-beta8). The base module and the other submodules work without them.
+OAuth) and `mcp_tools_mcp_server` (MCP Server 1.x). The base module and
+the other submodules work without them.
 
 To run the tools on Drupal 12, use MCP Tools' own server: STDIO
 (`drush mcp-tools:serve`) or the HTTP endpoint (`mcp_tools_remote`). It

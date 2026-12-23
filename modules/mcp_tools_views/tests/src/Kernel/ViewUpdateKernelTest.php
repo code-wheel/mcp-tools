@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_views\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
@@ -20,8 +22,8 @@ use Drupal\views\Entity\View;
  * first, and made a second view under another id (framework run of
  * 2026-11-27).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_views')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_views')]
 final class ViewUpdateKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;
@@ -152,7 +154,7 @@ final class ViewUpdateKernelTest extends KernelTestBase {
     $views = $this->container->get('mcp_tools_views.views');
     $made = $views->createView('signin', 'Sign in', 'node_field_data', ['page_path' => '/user/login']);
     $this->assertSame('PATH_TAKEN', $made['code'] ?? NULL, 'A view took the sign-in page: ' . json_encode($made));
-    $this->assertNull(\Drupal\views\Entity\View::load('signin'));
+    $this->assertNull(View::load('signin'));
 
     $made = $views->createView('news_page', 'News', 'node_field_data', ['page_path' => '/news-page']);
     $this->assertTrue($made['success'], json_encode($made));

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Cache\CacheCollector;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\State\State;
@@ -20,8 +22,8 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * What the security review of 2026-11-24 found stays closed.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ReviewedAccessKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_tools\Service\WatchdogAnalyzer;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\WatchdogAnalyzer::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(WatchdogAnalyzer::class)]
+#[Group('mcp_tools')]
 final class WatchdogAnalyzerTest extends UnitTestCase {
 
   public function testFormatMessageSubstitutesVariables(): void {

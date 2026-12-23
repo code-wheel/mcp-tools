@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\media\Entity\Media;
 use Drupal\media\Entity\MediaType;
@@ -21,8 +23,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * restore. In config-only mode the trash counted since 1.0.0-beta36; on
  * every other site it did not.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class TypeDeleteWithTrashKernelTest extends KernelTestBase {
 
   use MediaTypeCreationTrait;

@@ -10,8 +10,8 @@ use Drupal\Core\Hook\Attribute\Hook;
  * A site without the text_with_summary field type.
  *
  * Drupal 12 moved the type out of core, to the module text_with_summary. A
- * new site on 12 does not have it. This takes it away on Drupal 10 and 11,
- * so the same test runs on all three.
+ * new site on 12 does not have it. This takes it away on Drupal 11, so the
+ * same test runs on both.
  */
 final class NoSummaryTypeTestHooks {
 

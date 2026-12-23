@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_entity_clone\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\node\Entity\Node;
@@ -19,8 +21,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * translation was live in the other language. And where a workflow says
  * what is published, the clone kept the state "published" and went live.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_entity_clone')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_entity_clone')]
 final class CloneIsNotLiveKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;

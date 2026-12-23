@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools\Service;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\user\PermissionHandlerInterface;
 
 /**
@@ -15,6 +16,7 @@ class UserAnalysisService {
   public function __construct(
     protected EntityTypeManagerInterface $entityTypeManager,
     protected PermissionHandlerInterface $permissionHandler,
+    protected AccountProxyInterface $currentUser,
   ) {}
 
   /**
@@ -128,7 +130,7 @@ class UserAnalysisService {
     // Who has which role, and who is blocked, is for "administer users",
     // as core's people page (EntityAccess): every account's mail, roles,
     // status and last access went to anyone with the tool permission.
-    $admin = !EntityAccess::applies() || \Drupal::currentUser()->hasPermission('administer users');
+    $admin = !EntityAccess::applies() || $this->currentUser->hasPermission('administer users');
     if ($role && !$admin) {
       return EntityAccess::permissionDenied('administer users', 'list the users of a role') ?? [];
     }

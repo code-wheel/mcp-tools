@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_jsonapi\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -16,8 +18,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * access checked, which leaves drafts in on a site without node grants,
  * and a reader got the whole text of every draft (audit of 1.0.0-beta43).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_jsonapi')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_jsonapi')]
 final class ListOnlyWhatMayBeSeenKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

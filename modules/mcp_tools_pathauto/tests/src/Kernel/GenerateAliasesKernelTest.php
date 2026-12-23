@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_pathauto\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -16,8 +18,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * It took the first 500 in no order every time: on a bigger site the rest
  * never got an alias, and each call said "processed 500".
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_pathauto')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_pathauto')]
 final class GenerateAliasesKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

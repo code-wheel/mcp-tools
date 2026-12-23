@@ -4,20 +4,41 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\mcp_tools\Mcp\ServerConfigRepository;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\ServerConfigRepository::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(ServerConfigRepository::class)]
+#[Group('mcp_tools')]
 final class ServerConfigRepositoryTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'moduleHandler' => [
+      'testGetServersCallsAlterHook',
+    ],
+    'container' => [
+      'testCheckAccessResolvesServiceCallback',
+    ],
+    'logger' => [
+      'testCheckAccessHandlesCallbackException',
+    ],
+  ];
 
   protected ConfigFactoryInterface $configFactory;
   protected ModuleHandlerInterface $moduleHandler;
@@ -28,9 +49,9 @@ final class ServerConfigRepositoryTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
-    $this->moduleHandler = $this->createMock(ModuleHandlerInterface::class);
-    $this->container = $this->createMock(ContainerInterface::class);
-    $this->logger = $this->createMock(LoggerInterface::class);
+    $this->moduleHandler = $this->doubleFor('moduleHandler', ModuleHandlerInterface::class);
+    $this->container = $this->doubleFor('container', ContainerInterface::class);
+    $this->logger = $this->doubleFor('logger', LoggerInterface::class);
 
     $this->config = $this->createStub(ImmutableConfig::class);
     $this->configFactory->method('get')

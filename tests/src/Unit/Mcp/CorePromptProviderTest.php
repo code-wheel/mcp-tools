@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Mcp\Prompt\CorePromptProvider;
@@ -16,8 +18,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * Tests for CorePromptProvider.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\Prompt\CorePromptProvider::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(CorePromptProvider::class)]
+#[Group('mcp_tools')]
 final class CorePromptProviderTest extends TestCase {
 
   private SiteHealthService $siteHealthService;

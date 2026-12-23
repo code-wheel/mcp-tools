@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_redirect\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
@@ -17,8 +19,8 @@ use Drupal\Tests\UnitTestCase;
  * Tests for RedirectService.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_redirect\Service\RedirectService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_redirect')]
+#[CoversClass(RedirectService::class)]
+#[Group('mcp_tools_redirect')]
 class RedirectServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_media\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -21,8 +23,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * And only while the page holds the paragraph: one that was taken off its
  * page stays in the database, and is no use of the item.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_media')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_media')]
 final class MediaUsageParagraphsKernelTest extends KernelTestBase {
 
   use MediaTypeCreationTrait;

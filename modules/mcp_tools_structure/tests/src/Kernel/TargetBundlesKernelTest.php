@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_structure\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
@@ -16,8 +19,8 @@ use Drupal\node\Entity\NodeType;
  * stored as a target, and the call said success. The field then offered
  * nothing to refer to.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_structure')]
 final class TargetBundlesKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;
@@ -73,8 +76,8 @@ final class TargetBundlesKernelTest extends KernelTestBase {
     $this->installEntitySchema('taxonomy_term');
     // Enabling a module rebuilds the container, and the scopes with it.
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
-    \Drupal\taxonomy\Entity\Vocabulary::create(['vid' => 'tags', 'name' => 'Tags'])->save();
-    \Drupal\taxonomy\Entity\Vocabulary::create(['vid' => 'other', 'name' => 'Other'])->save();
+    Vocabulary::create(['vid' => 'tags', 'name' => 'Tags'])->save();
+    Vocabulary::create(['vid' => 'other', 'name' => 'Other'])->save();
     $service = $this->container->get('mcp_tools_structure.taxonomy');
     $elsewhere = $service->createTerm('other', 'Elsewhere');
     $this->assertTrue($elsewhere['success'], json_encode($elsewhere));

@@ -4,24 +4,49 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote\Unit\Storage;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\State\StateInterface;
 use Drupal\mcp_tools_remote\Storage\DrupalStateStorage;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Tests for DrupalStateStorage.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_remote\Storage\DrupalStateStorage::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(DrupalStateStorage::class)]
+#[Group('mcp_tools_remote')]
 final class DrupalStateStorageTest extends TestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'state' => [
+      'testGetAllReturnsEmptyArrayWhenNoData',
+      'testGetAllReturnsStoredKeys',
+      'testGetAllHandlesInvalidData',
+      'testSetAllStoresKeys',
+      'testGetReturnsKeyData',
+      'testGetReturnsNullForMissingKey',
+      'testGetReturnsNullForInvalidRecord',
+      'testSetAddsNewKey',
+      'testSetUpdatesExistingKey',
+      'testDeleteRemovesExistingKey',
+      'testDeleteReturnsFalseForMissingKey',
+    ],
+  ];
 
   private StateInterface $state;
   private DrupalStateStorage $storage;
 
   protected function setUp(): void {
     parent::setUp();
-    $this->state = $this->createMock(StateInterface::class);
+    $this->state = $this->doubleFor('state', StateInterface::class);
     $this->storage = new DrupalStateStorage($this->state);
   }
 
@@ -221,7 +246,7 @@ final class DrupalStateStorageTest extends TestCase {
   public function testAUseIsNotedAtMostOnceAMinute(): void {
     $record = ['label' => 'Agent', 'scopes' => ['read'], 'created' => 1000, 'last_used' => 5000];
     $kept = ['k1' => $record];
-    $state = $this->createMock(StateInterface::class);
+    $state = $this->createStub(StateInterface::class);
     $state->method('get')->willReturnCallback(static function () use (&$kept): array {
       return $kept;
     });

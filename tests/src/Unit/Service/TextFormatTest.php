@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools\Service\TextFormat;
 use Drupal\Tests\UnitTestCase;
@@ -13,8 +15,8 @@ use Drupal\Tests\UnitTestCase;
  *
  * What the class does on a real site is in TextFormatKernelTest.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\TextFormat::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(TextFormat::class)]
+#[Group('mcp_tools')]
 final class TextFormatTest extends UnitTestCase {
 
   /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 
 /**
@@ -14,8 +16,8 @@ use Drupal\KernelTests\KernelTestBase;
  * filled in the form keeps a "webhooks" block in its config, with a secret
  * in it, that no schema describes any more.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class RemovedSettingsUpdateKernelTest extends KernelTestBase {
 
   /**

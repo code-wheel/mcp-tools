@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_batch\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -20,8 +22,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * given by name, or by an id that is not there, was saved with "success"
  * and the page showed no tag.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_batch')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_batch')]
 final class ReferenceFieldsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

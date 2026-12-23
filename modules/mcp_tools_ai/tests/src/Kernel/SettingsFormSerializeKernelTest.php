@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_ai\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools_ai\Form\SettingsForm;
@@ -17,8 +19,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * it back, so a cached form had no manager (SettingsFormsSerializeKernelTest
  * of mcp_tools shows the same for the other forms).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_ai')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_ai')]
 final class SettingsFormSerializeKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

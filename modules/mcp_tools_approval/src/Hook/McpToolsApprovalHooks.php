@@ -26,16 +26,6 @@ class McpToolsApprovalHooks {
    */
   #[Hook('runtime_requirements')]
   public function runtime(): array {
-    return $this->waiting(RequirementSeverity::Warning);
-  }
-
-  /**
-   * The line, with the severity as the Drupal version names it.
-   *
-   * @param mixed $severity
-   *   RequirementSeverity::Warning, or REQUIREMENT_WARNING before 11.3.
-   */
-  public function waiting(mixed $severity): array {
     $waiting = count($this->queue->pending());
     if ($waiting === 0) {
       return [];
@@ -45,7 +35,7 @@ class McpToolsApprovalHooks {
         'title' => $this->t('MCP Tools: calls that wait for approval'),
         'value' => $this->formatPlural($waiting, '1 call', '@count calls'),
         'description' => $this->t('Strong MCP tool calls wait for a person to approve or deny them: <a href=":url">MCP tool call approvals</a>.', [':url' => Url::fromRoute('mcp_tools_approval.list')->toString()]),
-        'severity' => $severity,
+        'severity' => RequirementSeverity::Warning,
       ],
     ];
   }

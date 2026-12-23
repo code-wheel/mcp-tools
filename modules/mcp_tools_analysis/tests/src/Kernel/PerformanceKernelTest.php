@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_analysis\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 
 /**
  * The performance analysis runs on the site's own database.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_analysis')]
 final class PerformanceKernelTest extends KernelTestBase {
 
   /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_oauth\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\consumers\Entity\Consumer;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\NodeType;
@@ -22,8 +24,8 @@ use Symfony\Component\HttpFoundation\Request;
  * token's scopes let it have them, and our write scope only through a
  * scope the site mapped.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_oauth')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_oauth')]
 final class LoginPerUserKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

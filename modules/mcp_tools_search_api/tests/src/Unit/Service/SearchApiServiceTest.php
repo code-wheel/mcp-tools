@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_search_api\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\TypedData\ComplexDataInterface;
+use Drupal\search_api\Item\ItemInterface;
+use Drupal\search_api\ServerInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools_search_api\Service\SearchApiService;
@@ -11,12 +17,32 @@ use Drupal\search_api\IndexInterface;
 use Drupal\search_api\Query\QueryInterface;
 use Drupal\search_api\Query\ResultSetInterface;
 use Drupal\search_api\Tracker\TrackerInterface;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(SearchApiService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_search_api')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(SearchApiService::class)]
+#[Group('mcp_tools_search_api')]
 final class SearchApiServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'indexStorage' => [
+      'testSearchReturnsErrorWhenIndexNotFound',
+      'testSearchReturnsErrorWhenIndexDisabled',
+      'testSearchReturnsResults',
+      'testSearchRespectsLimitAndOffset',
+      'testSearchEnforcesMaxLimit',
+      'testGetIndexReturnsErrorWhenNotFound',
+      'testReindexReturnsErrorForDisabledIndex',
+      'testClearIndexReturnsErrorForReadOnlyIndex',
+    ],
+  ];
 
   private EntityTypeManagerInterface $entityTypeManager;
   private EntityStorageInterface $indexStorage;
@@ -31,14 +57,14 @@ final class SearchApiServiceTest extends UnitTestCase {
     }
 
     $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
-    $this->indexStorage = $this->createMock(EntityStorageInterface::class);
+    $this->indexStorage = $this->doubleFor('indexStorage', EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->willReturnCallback(function ($entityType) {
         if ($entityType === 'search_api_index') {
           return $this->indexStorage;
         }
-        return $this->createMock(EntityStorageInterface::class);
+        return $this->createStub(EntityStorageInterface::class);
       });
 
     $this->service = new SearchApiService($this->entityTypeManager);
@@ -199,14 +225,14 @@ final class SearchApiServiceTest extends UnitTestCase {
    */
   public function testAResultTheUserMayNotSeeIsLeftOut(): void {
     $item = function (string $label, bool $mayView) {
-      $entity = $this->createStub(\Drupal\Core\Entity\ContentEntityInterface::class);
+      $entity = $this->createStub(ContentEntityInterface::class);
       $entity->method('label')->willReturn($label);
       $entity->method('access')->willReturn($mayView);
       $entity->method('getEntityTypeId')->willReturn('node');
       $entity->method('hasLinkTemplate')->willReturn(FALSE);
-      $object = $this->createStub(\Drupal\Core\TypedData\ComplexDataInterface::class);
+      $object = $this->createStub(ComplexDataInterface::class);
       $object->method('getValue')->willReturn($entity);
-      $result = $this->createMock(\Drupal\search_api\Item\ItemInterface::class);
+      $result = $this->createStub(ItemInterface::class);
       $result->method('getOriginalObject')->willReturn($object);
       $result->method('getId')->willReturn('entity:node/' . $label);
       $result->method('getExcerpt')->willReturn('Excerpt of ' . $label);
@@ -241,7 +267,7 @@ final class SearchApiServiceTest extends UnitTestCase {
    * the backend failed, and ran a limit of 100000 in one request.
    */
   public function testIndexingIsBoundedAndHonest(): void {
-    $server = $this->createStub(\Drupal\search_api\ServerInterface::class);
+    $server = $this->createStub(ServerInterface::class);
     $server->method('isAvailable')->willReturn(TRUE);
     $tracker = $this->createStub(TrackerInterface::class);
     $tracker->method('getTotalItemsCount')->willReturn(500);

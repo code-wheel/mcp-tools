@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Mcp\Server\Suspension\RequestSuspension;
 use Mcp\Server\Stateless\InputContext;
 use Mcp\Server\Stateless\ElicitationReplay;
@@ -33,8 +35,8 @@ use Symfony\Component\Uid\Uuid;
  * as it does before a destructive tool of another module. A site can refuse
  * such a call for a client that cannot ask.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class AsksFirstKernelTest extends KernelTestBase {
 
   use SdkSuspensionTrait;

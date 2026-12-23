@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools\Mcp\FiberIsolation;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Drupal's Fiber suspensions stay inside; the SDK's pass through.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\FiberIsolation::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(FiberIsolation::class)]
+#[Group('mcp_tools')]
 final class FiberIsolationTest extends UnitTestCase {
 
   /**

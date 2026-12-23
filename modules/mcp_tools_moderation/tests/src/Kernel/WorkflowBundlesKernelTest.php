@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_moderation\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\Node;
@@ -20,8 +22,8 @@ use Drupal\workflows\Entity\Workflow;
  * workflow is refused, and so is taking a type out while its content
  * waits in a draft (it would be left in a state no workflow knows).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_moderation')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_moderation')]
 final class WorkflowBundlesKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;

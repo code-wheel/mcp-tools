@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_structure\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
@@ -14,15 +16,34 @@ use Drupal\mcp_tools_structure\Service\TaxonomyManagementService;
 use Drupal\taxonomy\VocabularyInterface;
 use Drupal\taxonomy\TermInterface;
 use Drupal\taxonomy\TermStorageInterface;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for TaxonomyManagementService.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_structure\Service\TaxonomyManagementService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(TaxonomyManagementService::class)]
+#[Group('mcp_tools_structure')]
 final class TaxonomyManagementServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'entityTypeManager' => [
+      'testGetVocabularyNotFound',
+      'testCreateVocabularyAlreadyExists',
+      'testCreateVocabularySuccess',
+    ],
+    'auditLogger' => [
+      'testCreateVocabularySuccess',
+      'testCreateTermSuccess',
+    ],
+  ];
 
   private EntityTypeManagerInterface $entityTypeManager;
   private AccessManager $accessManager;
@@ -31,9 +52,9 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $this->entityTypeManager = $this->doubleFor('entityTypeManager', EntityTypeManagerInterface::class);
     $this->accessManager = $this->createStub(AccessManager::class);
-    $this->auditLogger = $this->createMock(AuditLogger::class);
+    $this->auditLogger = $this->doubleFor('auditLogger', AuditLogger::class);
 
     $time = $this->createStub(TimeInterface::class);
     $time->method('getCurrentTime')->willReturn(time());
@@ -47,7 +68,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
   }
 
   public function testListVocabulariesReturnsEmptyList(): void {
-    $vocabStorage = $this->createMock(EntityStorageInterface::class);
+    $vocabStorage = $this->createStub(EntityStorageInterface::class);
     $vocabStorage->method('loadMultiple')->willReturn([]);
 
     $this->entityTypeManager->method('getStorage')
@@ -55,7 +76,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
         if ($type === 'taxonomy_vocabulary') {
           return $vocabStorage;
         }
-        return $this->createMock(EntityStorageInterface::class);
+        return $this->createStub(EntityStorageInterface::class);
       });
 
     $result = $this->service->listVocabularies();
@@ -256,7 +277,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
         if ($type === 'taxonomy_vocabulary') {
           return $vocabStorage;
         }
-        return $this->createMock(EntityStorageInterface::class);
+        return $this->createStub(EntityStorageInterface::class);
       });
 
     $result = $this->service->createTerm('nonexistent', 'Test Term');
@@ -338,7 +359,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
   public function testCreateTermsVocabularyNotFound(): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
-    $vocabStorage = $this->createMock(EntityStorageInterface::class);
+    $vocabStorage = $this->createStub(EntityStorageInterface::class);
     $vocabStorage->method('load')->willReturn(NULL);
 
     $this->entityTypeManager->method('getStorage')
@@ -346,7 +367,7 @@ final class TaxonomyManagementServiceTest extends UnitTestCase {
         if ($type === 'taxonomy_vocabulary') {
           return $vocabStorage;
         }
-        return $this->createMock(EntityStorageInterface::class);
+        return $this->createStub(EntityStorageInterface::class);
       });
 
     $result = $this->service->createTerms('nonexistent', ['Term1', 'Term2']);

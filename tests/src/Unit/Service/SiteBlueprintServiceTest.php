@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\node\NodeTypeInterface;
+use Drupal\user\RoleInterface;
+use Drupal\system\MenuInterface;
+use Drupal\views\ViewEntityInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
@@ -13,8 +19,8 @@ use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\mcp_tools\Service\SiteBlueprintService;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\SiteBlueprintService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(SiteBlueprintService::class)]
+#[Group('mcp_tools')]
 final class SiteBlueprintServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -99,12 +105,12 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
   }
 
   public function testGetBlueprintContentTypesWithTypes(): void {
-    $type1 = $this->createStub(\Drupal\node\NodeTypeInterface::class);
+    $type1 = $this->createStub(NodeTypeInterface::class);
     $type1->method('id')->willReturn('article');
     $type1->method('label')->willReturn('Article');
     $type1->method('getDescription')->willReturn('Use articles for blog posts');
 
-    $type2 = $this->createStub(\Drupal\node\NodeTypeInterface::class);
+    $type2 = $this->createStub(NodeTypeInterface::class);
     $type2->method('id')->willReturn('page');
     $type2->method('label')->willReturn('Basic page');
     $type2->method('getDescription')->willReturn('');
@@ -138,12 +144,12 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
   }
 
   public function testGetBlueprintRolesWithPermissionCount(): void {
-    $editorRole = $this->createStub(\Drupal\user\RoleInterface::class);
+    $editorRole = $this->createStub(RoleInterface::class);
     $editorRole->method('id')->willReturn('editor');
     $editorRole->method('label')->willReturn('Editor');
     $editorRole->method('getPermissions')->willReturn(['edit any article content', 'delete any article content']);
 
-    $adminRole = $this->createStub(\Drupal\user\RoleInterface::class);
+    $adminRole = $this->createStub(RoleInterface::class);
     $adminRole->method('id')->willReturn('administrator');
     $adminRole->method('label')->willReturn('Administrator');
     $adminRole->method('getPermissions')->willReturn(['administer site configuration']);
@@ -225,11 +231,11 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
   }
 
   public function testGetBlueprintMenus(): void {
-    $mainMenu = $this->createStub(\Drupal\system\MenuInterface::class);
+    $mainMenu = $this->createStub(MenuInterface::class);
     $mainMenu->method('id')->willReturn('main');
     $mainMenu->method('label')->willReturn('Main navigation');
 
-    $footerMenu = $this->createStub(\Drupal\system\MenuInterface::class);
+    $footerMenu = $this->createStub(MenuInterface::class);
     $footerMenu->method('id')->willReturn('footer');
     $footerMenu->method('label')->willReturn('Footer');
 
@@ -276,13 +282,13 @@ final class SiteBlueprintServiceTest extends UnitTestCase {
   }
 
   public function testGetBlueprintViewsWithStatus(): void {
-    $enabledView = $this->createMock(\Drupal\views\ViewEntityInterface::class);
+    $enabledView = $this->createMock(ViewEntityInterface::class);
     $enabledView->method('id')->willReturn('content');
     $enabledView->method('label')->willReturn('Content');
     $enabledView->method('status')->willReturn(TRUE);
     $enabledView->method('get')->with('base_table')->willReturn('node_field_data');
 
-    $disabledView = $this->createMock(\Drupal\views\ViewEntityInterface::class);
+    $disabledView = $this->createMock(ViewEntityInterface::class);
     $disabledView->method('id')->willReturn('archive');
     $disabledView->method('label')->willReturn('Archive');
     $disabledView->method('status')->willReturn(FALSE);

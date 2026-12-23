@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_layout_builder\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\EntityContext;
@@ -18,8 +20,8 @@ use Drupal\node\Entity\NodeType;
  * save writes the whole layout back: a section a tool added in between was
  * gone, and the tool had said success.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_layout_builder')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_layout_builder')]
 final class UnsavedLayoutKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;

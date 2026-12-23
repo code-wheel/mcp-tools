@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote\Functional;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\user\Entity\Role;
@@ -14,8 +16,8 @@ use Drupal\user\Entity\Role;
  * The form had unit tests with mocked services only, so it was never
  * rendered or saved in a test.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_remote')]
 final class RemoteSettingsFormTest extends BrowserTestBase {
 
   /**

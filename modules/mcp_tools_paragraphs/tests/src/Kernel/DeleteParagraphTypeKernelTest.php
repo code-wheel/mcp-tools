@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_paragraphs\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\views\Entity\View;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\NodeType;
@@ -19,8 +24,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * holds them. Paragraphs' own form refuses a type in use: the paragraphs
  * have to come out of that content first.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_paragraphs')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_paragraphs')]
 final class DeleteParagraphTypeKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -92,8 +97,8 @@ final class DeleteParagraphTypeKernelTest extends KernelTestBase {
    * is deleted. The answer said "deleted successfully" and no more.
    */
   public function testAFieldThatTakesTheTypeIsNamed(): void {
-    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_parts', 'entity_type' => 'node', 'type' => 'entity_reference_revisions', 'settings' => ['target_type' => 'paragraph']])->save();
-    \Drupal\field\Entity\FieldConfig::create([
+    FieldStorageConfig::create(['field_name' => 'field_parts', 'entity_type' => 'node', 'type' => 'entity_reference_revisions', 'settings' => ['target_type' => 'paragraph']])->save();
+    FieldConfig::create([
       'field_name' => 'field_parts',
       'entity_type' => 'node',
       'bundle' => 'page',
@@ -107,7 +112,7 @@ final class DeleteParagraphTypeKernelTest extends KernelTestBase {
     $result = $this->container->get('mcp_tools_paragraphs.paragraphs')->deleteParagraphType('unused');
     $this->assertTrue($result['success'], json_encode($result));
     $this->assertContains('field.field.node.page.field_parts', array_merge($result['data']['changed'], $result['data']['also_deleted']), 'The field that took the type was changed with it, and the answer does not say so: ' . json_encode($result));
-    $field = \Drupal\field\Entity\FieldConfig::loadByName('node', 'page', 'field_parts');
+    $field = FieldConfig::loadByName('node', 'page', 'field_parts');
     $this->assertNotNull($field);
     $this->assertArrayNotHasKey('unused', $field->getSetting('handler_settings')['target_bundles'] ?? []);
   }
@@ -123,9 +128,9 @@ final class DeleteParagraphTypeKernelTest extends KernelTestBase {
     $this->enableModules(['views']);
     // A new container: the scopes of the session are set on this one.
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
-    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_caption', 'entity_type' => 'paragraph', 'type' => 'string'])->save();
-    \Drupal\field\Entity\FieldConfig::create(['field_name' => 'field_caption', 'entity_type' => 'paragraph', 'bundle' => 'text', 'label' => 'Caption'])->save();
-    \Drupal\views\Entity\View::create([
+    FieldStorageConfig::create(['field_name' => 'field_caption', 'entity_type' => 'paragraph', 'type' => 'string'])->save();
+    FieldConfig::create(['field_name' => 'field_caption', 'entity_type' => 'paragraph', 'bundle' => 'text', 'label' => 'Caption'])->save();
+    View::create([
       'id' => 'captions',
       'label' => 'Captions',
       'base_table' => 'paragraphs_item_field_data',
@@ -139,7 +144,7 @@ final class DeleteParagraphTypeKernelTest extends KernelTestBase {
 
     $result = $this->container->get('mcp_tools_paragraphs.paragraphs')->deleteField('text', 'field_caption');
     $this->assertTrue($result['success'], json_encode($result));
-    $this->assertNull(\Drupal\views\Entity\View::load('captions'), 'Drupal no longer deletes a view with the storage of its field: this test no longer shows what it is for.');
+    $this->assertNull(View::load('captions'), 'Drupal no longer deletes a view with the storage of its field: this test no longer shows what it is for.');
     $this->assertContains('views.view.captions', $result['data']['also_deleted'] ?? [], 'The view went with the field, and the answer does not say so: ' . json_encode($result));
     $this->assertStringContainsString('views.view.captions', $result['data']['message']);
   }

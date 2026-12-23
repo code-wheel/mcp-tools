@@ -70,7 +70,7 @@ class RevisionService {
     // source language's title.
     $others = array_values(array_diff(array_keys($node->getTranslationLanguages()), [$language]));
     $perLanguage = $others !== [] || $language !== $node->getUntranslated()->language()->getId();
-    $ids = $perLanguage ? $this->revisionsOfLanguage($nid, $language) : array_reverse($storage->revisionIds($node));
+    $ids = $perLanguage ? $this->revisionsOfLanguage($nid, $language) : $this->allRevisionsOf($nid);
     $latest = $perLanguage ? (int) ($ids[0] ?? 0) : (int) $storage->getLatestRevisionId($nid);
     $live = $perLanguage ? $this->liveRevisionOf($ids) : (int) $node->getRevisionId();
     $revisions = [];
@@ -136,7 +136,23 @@ class RevisionService {
   }
 
   /**
-   * The revisions that changed one language, newest first.
+   * All revisions of a node, newest first.
+   *
+   * @return int[]
+   *   Revision IDs.
+   */
+  private function allRevisionsOf(int $nid): array {
+    $found = $this->entityTypeManager->getStorage('node')->getQuery()
+      ->allRevisions()
+      ->accessCheck(FALSE)
+      ->condition('nid', $nid)
+      ->sort('vid', 'DESC')
+      ->execute();
+    return array_map('intval', array_keys($found));
+  }
+
+  /**
+   * The revisions that changed one language of a node, newest first.
    *
    * @return int[]
    *   Revision IDs.

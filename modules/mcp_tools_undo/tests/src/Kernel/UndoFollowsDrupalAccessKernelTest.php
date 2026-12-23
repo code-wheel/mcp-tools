@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_undo\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\user\Entity\Role;
+use Drupal\user\Entity\User;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -17,8 +23,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * Drupal now (EntityAccess): delete for what was made, update for what was
  * changed, "administer site configuration" for a plain setting.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_undo')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_undo')]
 final class UndoFollowsDrupalAccessKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -178,11 +184,11 @@ final class UndoFollowsDrupalAccessKernelTest extends KernelTestBase {
    * no create access of its own, and was refused to everyone.
    */
   public function testADeletedFieldComesBackForOneWhoMayManageFields(): void {
-    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_note', 'entity_type' => 'node', 'type' => 'string'])->save();
-    \Drupal\field\Entity\FieldConfig::create(['field_name' => 'field_note', 'entity_type' => 'node', 'bundle' => 'page', 'label' => 'Note'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_note', 'entity_type' => 'node', 'type' => 'string'])->save();
+    FieldConfig::create(['field_name' => 'field_note', 'entity_type' => 'node', 'bundle' => 'page', 'label' => 'Note'])->save();
     $this->setCurrentUser($this->createUser(['access content', 'administer node fields']));
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
-    $callId = $this->call(fn() => \Drupal\field\Entity\FieldConfig::loadByName('node', 'page', 'field_note')->delete());
+    $callId = $this->call(fn() => FieldConfig::loadByName('node', 'page', 'field_note')->delete());
     $undo = $this->container->get('mcp_tools_undo.undo');
 
     $this->setCurrentUser($this->createUser(['access content']));
@@ -193,7 +199,7 @@ final class UndoFollowsDrupalAccessKernelTest extends KernelTestBase {
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
     $done = $undo->undo($callId);
     $this->assertTrue($done['success'], 'A deleted field could not be put back by one who may manage fields: ' . json_encode($done));
-    $this->assertNotNull(\Drupal\field\Entity\FieldConfig::loadByName('node', 'page', 'field_note'));
+    $this->assertNotNull(FieldConfig::loadByName('node', 'page', 'field_note'));
   }
 
   /**
@@ -204,9 +210,9 @@ final class UndoFollowsDrupalAccessKernelTest extends KernelTestBase {
    * who may edit roles (audit of 1.0.0-beta43).
    */
   public function testPermissionsComeBackOnlyAsTheyAreGiven(): void {
-    $role = \Drupal\user\Entity\Role::create(['id' => 'editor', 'label' => 'Editor']);
+    $role = Role::create(['id' => 'editor', 'label' => 'Editor']);
     $role->grantPermission('administer users')->grantPermission('access content')->save();
-    $callId = $this->call(fn() => \Drupal\user\Entity\Role::load('editor')->revokePermission('administer users')->revokePermission('access content')->save());
+    $callId = $this->call(fn() => Role::load('editor')->revokePermission('administer users')->revokePermission('access content')->save());
     $this->setCurrentUser($this->createUser(['access content', 'administer permissions']));
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
     $undo = $this->container->get('mcp_tools_undo.undo');
@@ -215,7 +221,7 @@ final class UndoFollowsDrupalAccessKernelTest extends KernelTestBase {
     $refused = $undo->undo($callId);
     $this->assertSame('ACCESS_DENIED', $refused['code'] ?? NULL, 'An undo gave a role back "administer users": ' . json_encode($refused));
     $this->container->get('entity_type.manager')->getStorage('user_role')->resetCache();
-    $this->assertFalse(\Drupal\user\Entity\Role::load('editor')->hasPermission('administer users'));
+    $this->assertFalse(Role::load('editor')->hasPermission('administer users'));
 
     // With them, by their rules: "administer users" is never given.
     $this->enableModules(['mcp_tools_structure']);
@@ -225,11 +231,11 @@ final class UndoFollowsDrupalAccessKernelTest extends KernelTestBase {
     $this->assertSame('ACCESS_DENIED', $refused['code'] ?? NULL, json_encode($refused));
     $this->assertStringContainsString('administer users', $refused['error']);
     $this->container->get('entity_type.manager')->getStorage('user_role')->resetCache();
-    $this->assertFalse(\Drupal\user\Entity\Role::load('editor')->hasPermission('administer users'));
+    $this->assertFalse(Role::load('editor')->hasPermission('administer users'));
 
     // A role whose permissions the tools give comes back.
-    \Drupal\user\Entity\Role::create(['id' => 'writer', 'label' => 'Writer'])->grantPermission('access content')->save();
-    $callId = $this->call(fn() => \Drupal\user\Entity\Role::load('writer')->revokePermission('access content')->save());
+    Role::create(['id' => 'writer', 'label' => 'Writer'])->grantPermission('access content')->save();
+    $callId = $this->call(fn() => Role::load('writer')->revokePermission('access content')->save());
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
     $done = $this->container->get('mcp_tools_undo.undo')->undo($callId);
     $this->assertTrue($done['success'], json_encode($done));
@@ -243,7 +249,7 @@ final class UndoFollowsDrupalAccessKernelTest extends KernelTestBase {
    * of 1.0.0-beta43).
    */
   public function testTheOwnAccountGetsNoRoleBackAboveItself(): void {
-    \Drupal\user\Entity\Role::create(['id' => 'boss', 'label' => 'Boss'])->grantPermission('administer site configuration')->save();
+    Role::create(['id' => 'boss', 'label' => 'Boss'])->grantPermission('administer site configuration')->save();
     $me = $this->createUser(['access content', 'administer users', 'administer permissions']);
     $me->addRole('boss');
     $me->save();
@@ -251,14 +257,14 @@ final class UndoFollowsDrupalAccessKernelTest extends KernelTestBase {
       $me->removeRole('boss');
       $me->save();
     });
-    $me = \Drupal\user\Entity\User::load($me->id());
+    $me = User::load($me->id());
     $this->setCurrentUser($me);
     $this->assertFalse($me->hasPermission('administer site configuration'));
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
     $refused = $this->container->get('mcp_tools_undo.undo')->undo($callId);
     $this->assertSame('ACCESS_DENIED', $refused['code'] ?? NULL, 'An undo gave the connection\'s own account a role above it: ' . json_encode($refused));
     $this->container->get('entity_type.manager')->getStorage('user')->resetCache();
-    $this->assertNotContains('boss', \Drupal\user\Entity\User::load($me->id())->getRoles());
+    $this->assertNotContains('boss', User::load($me->id())->getRoles());
   }
 
   /**
@@ -269,14 +275,14 @@ final class UndoFollowsDrupalAccessKernelTest extends KernelTestBase {
    * permission a call took away (review of the audit fixes).
    */
   public function testAPersonOnTheSiteIsHeldToDrupal(): void {
-    $role = \Drupal\user\Entity\Role::create(['id' => 'editor', 'label' => 'Editor']);
+    $role = Role::create(['id' => 'editor', 'label' => 'Editor']);
     $role->grantPermission('administer menu')->save();
-    $callId = $this->call(fn() => \Drupal\user\Entity\Role::load('editor')->revokePermission('administer menu')->save());
+    $callId = $this->call(fn() => Role::load('editor')->revokePermission('administer menu')->save());
     $this->setCurrentUser($this->createUser(['access content', 'administer permissions']));
     $done = $this->container->get('mcp_tools_undo.undo')->undo($callId, TRUE);
     $this->assertTrue($done['success'], 'A person was refused the undo of a revoke: ' . json_encode($done));
     $this->container->get('entity_type.manager')->getStorage('user_role')->resetCache();
-    $this->assertTrue(\Drupal\user\Entity\Role::load('editor')->hasPermission('administer menu'));
+    $this->assertTrue(Role::load('editor')->hasPermission('administer menu'));
   }
 
 }

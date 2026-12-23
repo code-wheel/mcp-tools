@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_approval\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
@@ -34,8 +36,8 @@ use Symfony\Component\Uid\Uuid;
  * instead: a person approves it in Drupal, and the same call made again
  * runs, once (as Site Agent does for its own calls).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_approval')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_approval')]
 final class ApprovalQueueKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_config\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\user\Entity\User;
@@ -15,8 +17,8 @@ use Drupal\user\Entity\User;
  * recipes); through MCP nothing could. Composer and Project Browser stay
  * the person's: only a module already in the codebase is enabled.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_config')]
 final class EnableModuleKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;

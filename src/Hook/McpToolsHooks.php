@@ -11,11 +11,6 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
 
 /**
  * The hooks of MCP Tools.
- *
- * Drupal 11.1 and later call these. Drupal 10 calls the #[LegacyHook]
- * functions in mcp_tools.module, which hand the work to this class (code
- * in a .module file is deprecated from Drupal 11.5). It has no
- * dependencies, so those functions can make it themselves.
  */
 final class McpToolsHooks {
 

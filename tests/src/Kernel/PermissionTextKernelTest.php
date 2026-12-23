@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\user\Entity\Role;
 use Drupal\filter\Entity\FilterFormat;
 use Drupal\KernelTests\KernelTestBase;
 
@@ -16,8 +19,8 @@ use Drupal\KernelTests\KernelTestBase;
  * (seen 2026-11-27 on a site built from the standard recipe; the sweep's
  * sites have none).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class PermissionTextKernelTest extends KernelTestBase {
 
   /**
@@ -56,7 +59,7 @@ final class PermissionTextKernelTest extends KernelTestBase {
     $this->installEntitySchema('user');
     $this->installConfig(['system', 'filter', 'mcp_tools']);
     FilterFormat::create(['format' => 'full_html', 'name' => 'Full HTML'])->save();
-    \Drupal\user\Entity\Role::create(['id' => 'writer', 'label' => 'Writer'])->grantPermission('use text format full_html')->save();
+    Role::create(['id' => 'writer', 'label' => 'Writer'])->grantPermission('use text format full_html')->save();
 
     $result = $this->container->get('mcp_tools_structure.role')->getRolePermissions('writer');
     $found = NULL;

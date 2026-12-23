@@ -29,13 +29,38 @@ use Drupal\Core\Menu\MenuLinkManagerInterface;
 use Drupal\Core\Routing\RouteBuilderInterface;
 use Drupal\Core\Theme\Registry;
 use Drupal\mcp_tools_cache\Service\CacheService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_cache\Service\CacheService::class)]
 #[\PHPUnit\Framework\Attributes\Group('mcp_tools_cache')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 final class CacheServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'cacheFactory' => [
+      'testClearCacheBinValidatesKnownBins',
+    ],
+    'routerBuilder' => [
+      'testRebuildValidatesTypeAndInvokesServices',
+    ],
+    'themeRegistry' => [
+      'testRebuildValidatesTypeAndInvokesServices',
+    ],
+    'cssOptimizer' => [
+      'testRebuildValidatesTypeAndInvokesServices',
+    ],
+    'jsOptimizer' => [
+      'testRebuildValidatesTypeAndInvokesServices',
+    ],
+  ];
 
   private CacheFactoryInterface $cacheFactory;
   private RouteBuilderInterface $routerBuilder;
@@ -49,11 +74,11 @@ final class CacheServiceTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->cacheFactory = $this->createMock(CacheFactoryInterface::class);
-    $this->routerBuilder = $this->createMock(RouteBuilderInterface::class);
-    $this->themeRegistry = $this->createMock(Registry::class);
-    $this->cssOptimizer = $this->createMock(AssetCollectionOptimizerInterface::class);
-    $this->jsOptimizer = $this->createMock(AssetCollectionOptimizerInterface::class);
+    $this->cacheFactory = $this->doubleFor('cacheFactory', CacheFactoryInterface::class);
+    $this->routerBuilder = $this->doubleFor('routerBuilder', RouteBuilderInterface::class);
+    $this->themeRegistry = $this->doubleFor('themeRegistry', Registry::class);
+    $this->cssOptimizer = $this->doubleFor('cssOptimizer', AssetCollectionOptimizerInterface::class);
+    $this->jsOptimizer = $this->doubleFor('jsOptimizer', AssetCollectionOptimizerInterface::class);
     $this->kernel = $this->createStub(DrupalKernelInterface::class);
     $this->menuLinkManager = $this->createStub(MenuLinkManagerInterface::class);
     // A container stand-in. Core lists the cache bin services in the

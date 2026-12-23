@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_structure\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_structure\Service\RoleService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\user\PermissionHandlerInterface;
 use Drupal\user\RoleInterface;
@@ -18,10 +22,31 @@ use Drupal\user\RoleInterface;
  * Tests for RoleService.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_structure\Service\RoleService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(RoleService::class)]
+#[Group('mcp_tools_structure')]
 class RoleServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'roleStorage' => [
+      'testCreateRoleAlreadyExists',
+      'testCreateRoleWithDangerousPermissions',
+      'testCreateRoleWithInvalidPermissions',
+      'testAnInvalidPermissionIsAnsweredWithTheNamesItMayMean',
+      'testDeleteRoleNotFound',
+      'testGrantPermissionsRoleNotFound',
+      'testGrantPermissionsBlocksDangerousPermissions',
+      'testGrantPermissionsBlocksAllDangerousPermissions',
+      'testRevokePermissionsRoleNotFound',
+      'testRevokePermissionsTracksDidntHave',
+    ],
+  ];
 
   protected EntityTypeManagerInterface $entityTypeManager;
   protected PermissionHandlerInterface $permissionHandler;
@@ -41,7 +66,7 @@ class RoleServiceTest extends UnitTestCase {
     $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createStub(AuditLogger::class);
 
-    $this->roleStorage = $this->createMock(EntityStorageInterface::class);
+    $this->roleStorage = $this->doubleFor('roleStorage', EntityStorageInterface::class);
     $this->userStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
@@ -79,7 +104,7 @@ class RoleServiceTest extends UnitTestCase {
   /**
    * @dataProvider invalidMachineNameProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('invalidMachineNameProvider')]
+  #[DataProvider('invalidMachineNameProvider')]
   public function testCreateRoleInvalidMachineName(string $invalidName): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
@@ -116,7 +141,7 @@ class RoleServiceTest extends UnitTestCase {
   /**
    * @dataProvider reservedRoleIdProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('reservedRoleIdProvider')]
+  #[DataProvider('reservedRoleIdProvider')]
   public function testCreateRoleReservedIds(string $reservedId): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
@@ -237,7 +262,7 @@ class RoleServiceTest extends UnitTestCase {
   /**
    * @dataProvider coreRoleIdProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('coreRoleIdProvider')]
+  #[DataProvider('coreRoleIdProvider')]
   public function testDeleteRolePreventsDeleteOfCoreRoles(string $coreRole): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
@@ -315,7 +340,7 @@ class RoleServiceTest extends UnitTestCase {
   /**
    * @dataProvider dangerousPermissionsProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('dangerousPermissionsProvider')]
+  #[DataProvider('dangerousPermissionsProvider')]
   public function testGrantPermissionsBlocksAllDangerousPermissions(string $dangerousPermission): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 

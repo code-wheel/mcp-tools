@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools_remote_media\Plugin\tool\Tool\FetchRemoteImage;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\StringTranslation\TranslationInterface;
@@ -17,9 +19,8 @@ use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\ToolApiSchemaConverter::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(ToolApiSchemaConverter::class)]
+#[Group('mcp_tools')]
 final class ToolApiSchemaConverterTest extends UnitTestCase {
 
   /**
@@ -427,7 +428,7 @@ final class ToolApiSchemaConverterTest extends UnitTestCase {
     array $constraints,
     bool $multiple = FALSE,
   ): InputDefinitionInterface {
-    $definition = $this->createMock(InputDefinitionInterface::class);
+    $definition = $this->createStub(InputDefinitionInterface::class);
     $definition->method('getDataType')->willReturn($dataType);
     $definition->method('isRequired')->willReturn($required);
     $definition->method('getDescription')->willReturn($description ? $this->markup($description) : NULL);

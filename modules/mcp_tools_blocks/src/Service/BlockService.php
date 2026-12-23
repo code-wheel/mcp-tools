@@ -657,21 +657,12 @@ class BlockService {
 
   /**
    * The theme's visible regions: machine name => label.
-   *
-   * The function system_region_list() is deprecated in Drupal 11.4 and
-   * removed in 13. Its replacement is on the theme object from 11.4, which
-   * Drupal 10 does not have.
    */
   protected function visibleRegions(string $theme): array {
     if (!$this->themeHandler->themeExists($theme)) {
       return [];
     }
-    $extension = $this->themeHandler->getTheme($theme);
-    if (method_exists($extension, 'listVisibleRegions')) {
-      return $extension->listVisibleRegions();
-    }
-    // @phpstan-ignore-next-line Drupal 10 and 11 before 11.4.
-    return system_region_list($theme, REGIONS_VISIBLE);
+    return $this->themeHandler->getTheme($theme)->listVisibleRegions();
   }
 
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_content\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\filter\Entity\FilterFormat;
@@ -21,8 +23,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * (e.g. mcp_server_tool_bridge) after the tool had already executed.
  * McpToolsToolBase backfills unset declared outputs with NULL.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_content')]
 class ContentToolOutputValuesTest extends KernelTestBase {
 
   use DeclaredOutputTypesTrait;

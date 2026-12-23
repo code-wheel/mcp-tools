@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Tool;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools_batch\Plugin\tool\Tool\CreateMultipleContent;
 use Drupal\mcp_tools_content\Plugin\tool\Tool\CreateContent;
 use Drupal\Tests\UnitTestCase;
@@ -16,7 +17,7 @@ use Drupal\tool\Attribute\Tool;
  * with one row changed, a model made the nodes one by one: an import tool
  * was called in 11 of 120 such task passes (framework, 2026-11-23).
  */
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[Group('mcp_tools')]
 final class ImportPointerTest extends UnitTestCase {
 
   public function testTheContentToolsNameTheImport(): void {

@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools\Mcp\Sdk;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Tests the mcp/sdk helper.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(Sdk::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(Sdk::class)]
+#[Group('mcp_tools')]
 final class SdkTest extends TestCase {
 
   /**
@@ -36,10 +38,10 @@ final class SdkTest extends TestCase {
   public function testNoMessagePinsAnSdkVersionOfItsOwn(): void {
     $root = dirname(__DIR__, 4);
     $files = [
-      'src/Commands/McpToolsCommands.php',
-      'modules/mcp_tools_stdio/src/Commands/McpToolsStdioCommands.php',
-      'modules/mcp_tools_stdio/mcp_tools_stdio.install',
-      'modules/mcp_tools_remote/mcp_tools_remote.install',
+      'src/Command/ServerSmokeCommand.php',
+      'modules/mcp_tools_stdio/src/Command/ServeCommand.php',
+      'modules/mcp_tools_stdio/src/Install/Requirements/McpToolsStdioRequirements.php',
+      'modules/mcp_tools_remote/src/Install/Requirements/McpToolsRemoteRequirements.php',
     ];
     foreach ($files as $file) {
       $code = (string) file_get_contents($root . '/' . $file);

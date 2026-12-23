@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_oauth\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools_oauth\OAuthBearer;
 use Drupal\simple_oauth\Authentication\TokenAuthUserInterface;
@@ -24,8 +26,8 @@ use Symfony\Component\HttpFoundation\Request;
  * declare no permission then ran writes for that user (local security
  * review, 2026-11-28).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_oauth')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_oauth')]
 final class ScopeMappingKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

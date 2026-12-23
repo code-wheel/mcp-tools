@@ -4,6 +4,63 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta52] - 2026-12-22
+
+### Changed
+
+- **Drupal 11.4 or later, or Drupal 12.** The module and every submodule
+  now require `^11.4 || ^12` (before: `^11 || ^12`): the Drupal 11 minors
+  with security support. Sites on Drupal 11.0 to 11.3 stay on beta51 until
+  they update core; Composer does not offer them beta52.
+- **Every command runs on Drupal's own console too.** The 17 commands
+  (`mcp:status`, `mcp:tools`, `mcp-tools:setup`, `mcp-tools:serve` and the
+  others) are Symfony Console commands in each module's `src/Command`, with
+  a Drush class of the same name beside them. `drush` runs them as before:
+  the same names, aliases, arguments, options, output and exit codes.
+  Core's `vendor/bin/dr` runs them as well. Drush-only commands are to stop
+  working by Drupal 13. What shows: `drush help` gives the examples in the
+  help text, and the commands no longer take Drush's `--notify` and
+  `--xh-link`.
+- The code that ran only on Drupal before 11.4 is gone: the
+  `#[LegacyHook]` functions in the `.module` files, the
+  `#[LegacyRequirementsHook]` functions in the `.install` files (their
+  checks are in the requirements classes, where 11.4 and 12 run them), and
+  the fallbacks for `getOriginal()`, `listVisibleRegions()` and
+  `RequirementSeverity`.
+- The base module's tests are in the package: the submodules' tests use
+  its traits, and could not run from a package without them.
+- The service `mcp_tools.user_analysis` takes the current user as a third
+  argument (`@current_user`). This matters only to code that builds the
+  service itself.
+- Tests: no PHPUnit 12-only attribute (a double nothing is expected of is
+  a stub), and class names imported as Rector writes them.
+
+### Fixed
+
+- Revision lists no longer call `NodeStorage::revisionIds()`, deprecated
+  in Drupal 11.3 and removed in 13: an entity query, newest first as
+  before.
+- `mcp_tools_oauth` calls Simple OAuth's `getClient()`, not the
+  deprecated `getConsumer()`, so it needs Simple OAuth 6.1.5 or later
+  (before: 6.0).
+- Smaller deprecations drupal.org's Upgrade Status found: the list
+  builder's cacheability, node's `NodePreviewMode`, and two duplicate keys
+  in the update status labels.
+
+### Drupal 12
+
+- **drupal.org's Project Update Bot finds nothing to change.** Its
+  analysis (Upgrade Status and Rector on Drupal core 11.x, PHP 8.5) now
+  reports only that `mcp_tools_mcp_server`, the bridge to MCP Server 1.x,
+  is deprecated, which it is: it stays until MCP Server's Tool Bridge is
+  stable. On beta50 it reported 172 errors, all in tests or in code
+  already guarded for both versions. The same analysis now runs before
+  every release.
+- Tested on Drupal 12.0.1: the tests of `mcp_tools_redirect` (Redirect
+  1.14.0), `mcp_tools_ai` (Drupal AI 1.6.0) and `mcp_tools_policy` (MCP
+  Server 2.0.0-beta9 with its Tool Bridge 1.0.0-beta7) now run and pass
+  there, beside the submodules tested before.
+
 ## [1.0.0-beta51] - 2026-12-13
 
 ### Added

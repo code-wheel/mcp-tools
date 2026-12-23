@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_analysis\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -15,8 +17,8 @@ use Drupal\taxonomy\Entity\Vocabulary;
  * The query filtered terms on "type"; a term's bundle key is "vid". It
  * threw, the field was skipped, and the answer was "all fields are in use".
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_analysis')]
 final class UnusedFieldsKernelTest extends KernelTestBase {
 
   /**

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_media\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\File\FileSystemInterface;
@@ -12,19 +15,33 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_media\Service\MediaService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for MediaService.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_media\Service\MediaService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_media')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(MediaService::class)]
+#[Group('mcp_tools_media')]
 class MediaServiceTest extends UnitTestCase {
 
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'mediaTypeStorage' => [
+      'testCreateMediaTypeAlreadyExists',
+      'testDeleteMediaTypeNotFound',
+    ],
+  ];
+
   protected function mockTime(): TimeInterface {
-    $time = $this->createMock(TimeInterface::class);
+    $time = $this->createStub(TimeInterface::class);
     $time->method('getCurrentTime')->willReturn(time());
     return $time;
   }
@@ -48,7 +65,7 @@ class MediaServiceTest extends UnitTestCase {
     $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createStub(AuditLogger::class);
 
-    $this->mediaTypeStorage = $this->createMock(EntityStorageInterface::class);
+    $this->mediaTypeStorage = $this->doubleFor('mediaTypeStorage', EntityStorageInterface::class);
     $this->mediaStorage = $this->createStub(EntityStorageInterface::class);
     $this->fileStorage = $this->createStub(EntityStorageInterface::class);
 
@@ -140,7 +157,7 @@ class MediaServiceTest extends UnitTestCase {
   /**
    * @dataProvider invalidDirectoryProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('invalidDirectoryProvider')]
+  #[DataProvider('invalidDirectoryProvider')]
   public function testUploadFileInvalidDirectory(string $directory): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 

@@ -15,7 +15,7 @@ Site configuration templates for MCP Tools. Apply pre-built templates for common
 ## Requirements
 
 - mcp_tools (base module)
-- Drupal 11 or 12
+- Drupal 11.4 or later, or Drupal 12
 - `admin` scope required for apply and export operations
 
 ## Installation

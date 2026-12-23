@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_ai\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 
@@ -14,8 +16,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * never run together: each tool is there twice, under names that do not
  * clash (tool__ and mcp_tools__), and both build.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_ai')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_ai')]
 final class WithToolAiConnectorKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

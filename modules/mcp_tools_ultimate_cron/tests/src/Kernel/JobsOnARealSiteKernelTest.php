@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_ultimate_cron\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\ultimate_cron\Entity\CronJob;
@@ -15,8 +17,8 @@ use Drupal\ultimate_cron\Entity\CronJob;
  * read from the database logger's table, so a job set to Ultimate Cron's
  * cache logger had run and the tool said it had no runs.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_ultimate_cron')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_ultimate_cron')]
 final class JobsOnARealSiteKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

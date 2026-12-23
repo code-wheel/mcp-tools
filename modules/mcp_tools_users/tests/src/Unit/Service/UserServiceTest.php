@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_users\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Password\PasswordGeneratorInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_users\Service\UserService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\user\UserInterface;
 use Drupal\user\RoleInterface;
@@ -18,10 +21,29 @@ use Drupal\user\RoleInterface;
  * Tests for UserService.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_users\Service\UserService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_users')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(UserService::class)]
+#[Group('mcp_tools_users')]
 class UserServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'userStorage' => [
+      'testUpdateUserNotFound',
+      'testBlockUserNotFound',
+      'testBlockUserAlreadyBlocked',
+      'testActivateUserNotFound',
+      'testActivateUserAlreadyActive',
+      'testAssignRolesNotFound',
+      'testAssignRolesFiltersAdministrator',
+      'testFilterRolesRemovesAdministrator',
+    ],
+  ];
 
   protected EntityTypeManagerInterface $entityTypeManager;
   protected PasswordGeneratorInterface $passwordGenerator;
@@ -43,7 +65,7 @@ class UserServiceTest extends UnitTestCase {
     $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createStub(AuditLogger::class);
 
-    $this->userStorage = $this->createMock(EntityStorageInterface::class);
+    $this->userStorage = $this->doubleFor('userStorage', EntityStorageInterface::class);
     $this->roleStorage = $this->createStub(EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
@@ -258,7 +280,7 @@ class UserServiceTest extends UnitTestCase {
 
     $this->userStorage->method('load')->with(5)->willReturn($user);
 
-    $editorRole = $this->createMock(RoleInterface::class);
+    $editorRole = $this->createStub(RoleInterface::class);
     $this->roleStorage->method('load')
       ->willReturnCallback(function ($roleId) use ($editorRole) {
         if ($roleId === 'editor') {
@@ -290,7 +312,7 @@ class UserServiceTest extends UnitTestCase {
 
     $this->userStorage->method('load')->with(5)->willReturn($user);
 
-    $contentEditorRole = $this->createMock(RoleInterface::class);
+    $contentEditorRole = $this->createStub(RoleInterface::class);
     $this->roleStorage->method('load')
       ->willReturnCallback(function ($roleId) use ($contentEditorRole) {
         if ($roleId === 'content_editor') {

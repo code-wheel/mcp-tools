@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Tool;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Cache\Context\CacheContextsManager;
@@ -17,8 +19,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Logger\LoggerChannelInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Tool\McpToolsToolBase::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(McpToolsToolBase::class)]
+#[Group('mcp_tools')]
 final class McpToolsToolBaseTest extends UnitTestCase {
 
   private ?object $previousContainer = NULL;

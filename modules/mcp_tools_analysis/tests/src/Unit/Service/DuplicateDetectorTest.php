@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_analysis\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
@@ -15,9 +17,8 @@ use Drupal\Tests\UnitTestCase;
 /**
  * Tests for DuplicateDetector.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\DuplicateDetector::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(DuplicateDetector::class)]
+#[Group('mcp_tools_analysis')]
 final class DuplicateDetectorTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -135,7 +136,7 @@ final class DuplicateDetectorTest extends UnitTestCase {
    * Creates a mock node.
    */
   private function createMockNode(int $id, string $title): NodeInterface {
-    $node = $this->createMock(NodeInterface::class);
+    $node = $this->createStub(NodeInterface::class);
     // The caller of these tests may see the node.
     $node->method('access')->willReturn(TRUE);
     $node->method('id')->willReturn($id);

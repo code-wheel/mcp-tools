@@ -4,28 +4,43 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_analysis\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\mcp_tools_analysis\Service\AccessibilityAnalyzer;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for AccessibilityAnalyzer.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\AccessibilityAnalyzer::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(AccessibilityAnalyzer::class)]
+#[Group('mcp_tools_analysis')]
 final class AccessibilityAnalyzerTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'entityTypeManager' => [
+      'testCheckAccessibilityEntityNotFound',
+    ],
+  ];
 
   private EntityTypeManagerInterface $entityTypeManager;
   private AccessibilityAnalyzer $analyzer;
 
   protected function setUp(): void {
     parent::setUp();
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $this->entityTypeManager = $this->doubleFor('entityTypeManager', EntityTypeManagerInterface::class);
     $this->analyzer = new AccessibilityAnalyzer($this->entityTypeManager);
   }
 
@@ -111,11 +126,11 @@ final class AccessibilityAnalyzerTest extends UnitTestCase {
    * Creates a mock entity with text content.
    */
   private function createMockEntity(string $bodyContent): ContentEntityInterface {
-    $entity = $this->createMock(ContentEntityInterface::class);
+    $entity = $this->createStub(ContentEntityInterface::class);
     $entity->method('label')->willReturn('Test Title');
 
     // Create a mock field with text content.
-    $fieldDef = $this->createMock(FieldDefinitionInterface::class);
+    $fieldDef = $this->createStub(FieldDefinitionInterface::class);
     $fieldDef->method('getType')->willReturn('text_with_summary');
 
     $fieldItem = new \stdClass();

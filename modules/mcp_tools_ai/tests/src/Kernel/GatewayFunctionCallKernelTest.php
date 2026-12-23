@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_ai\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionOutput;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -16,8 +18,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * Running keeps the rules of the function call of one tool: the tool's
  * access, the site's rules, and only the operations opened to Drupal AI.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_ai')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_ai')]
 final class GatewayFunctionCallKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

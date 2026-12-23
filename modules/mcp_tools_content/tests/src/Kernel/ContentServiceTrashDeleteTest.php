@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_content\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools_content\Service\ContentService;
 use Drupal\node\Entity\Node;
@@ -13,9 +16,9 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 /**
  * Tests that a confirmed full delete is trash-aware.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\CoversClass(ContentService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_content')]
+#[RunTestsInSeparateProcesses]
+#[CoversClass(ContentService::class)]
+#[Group('mcp_tools_content')]
 class ContentServiceTrashDeleteTest extends KernelTestBase {
 
   use UserCreationTrait;

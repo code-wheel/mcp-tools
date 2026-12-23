@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_migration\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -20,8 +22,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * draft was left behind it (lead 6 of the second look, 2026-11-28). That
  * row is refused with the way on; the other rows run.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_migration')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_migration')]
 final class ImportOverADraftKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;

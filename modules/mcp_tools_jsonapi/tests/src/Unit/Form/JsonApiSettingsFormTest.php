@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_jsonapi\Unit\Form;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\Config;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
@@ -19,9 +21,8 @@ use Drupal\Tests\UnitTestCase;
 /**
  * Tests for JsonApiSettingsForm.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_jsonapi\Form\JsonApiSettingsForm::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_jsonapi')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(JsonApiSettingsForm::class)]
+#[Group('mcp_tools_jsonapi')]
 final class JsonApiSettingsFormTest extends UnitTestCase {
 
   private EntityTypeManagerInterface $entityTypeManager;
@@ -208,7 +209,7 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
   }
 
   public function testSubmitFormHandlesEmptyCheckboxes(): void {
-    $config = $this->createMock(Config::class);
+    $config = $this->createStub(Config::class);
 
     $setCalls = [];
     $config->method('set')->willReturnCallback(function (string $key, $value) use ($config, &$setCalls): Config {

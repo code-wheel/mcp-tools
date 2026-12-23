@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_recipes\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 
 /**
@@ -13,8 +15,8 @@ use Drupal\KernelTests\KernelTestBase;
  * map as it was: a JSON object, which the JS and Python SDKs refuse as not
  * matching the schema, once a single recipe had been applied.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_recipes')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_recipes')]
 final class AppliedRecipesListKernelTest extends KernelTestBase {
 
   /**

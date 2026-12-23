@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_moderation\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\content_moderation\ModerationInformationInterface;
 use Drupal\content_moderation\StateTransitionValidationInterface;
@@ -16,8 +18,8 @@ use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_moderation\Service\ModerationService;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_moderation\Service\ModerationService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_moderation')]
+#[CoversClass(ModerationService::class)]
+#[Group('mcp_tools_moderation')]
 final class ModerationServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): ModerationService {

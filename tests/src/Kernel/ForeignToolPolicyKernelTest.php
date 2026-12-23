@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ForeignToolTestTrait;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
@@ -22,8 +24,8 @@ use Psr\Log\NullLogger;
  * with "all tools" on it could be called without limit and left no trace.
  * The server now does both for it.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class ForeignToolPolicyKernelTest extends KernelTestBase {
 
   use ForeignToolTestTrait;

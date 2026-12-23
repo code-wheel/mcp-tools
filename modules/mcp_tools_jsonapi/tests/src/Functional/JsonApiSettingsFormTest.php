@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_jsonapi\Functional;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\BrowserTestBase;
 
 /**
@@ -12,8 +14,8 @@ use Drupal\Tests\BrowserTestBase;
  * The form had a unit test with mocked services only, so it was never
  * rendered or saved in a test.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_jsonapi')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_jsonapi')]
 final class JsonApiSettingsFormTest extends BrowserTestBase {
 
   /**

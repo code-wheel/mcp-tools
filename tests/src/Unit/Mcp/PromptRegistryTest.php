@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools\Mcp\Prompt\PromptProviderInterface;
 use Drupal\mcp_tools\Mcp\Prompt\PromptRegistry;
 use PHPUnit\Framework\TestCase;
@@ -11,8 +13,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * Tests for PromptRegistry.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\Prompt\PromptRegistry::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(PromptRegistry::class)]
+#[Group('mcp_tools')]
 final class PromptRegistryTest extends TestCase {
 
   public function testGetPromptsWithNoProviders(): void {

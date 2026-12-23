@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_config\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Core\Site\Settings;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 
@@ -14,8 +17,8 @@ use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
  * (and config_split, config_ignore) were not applied, and translations
  * (language collections) were never written.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_config')]
 final class ConfigExportKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;
@@ -58,7 +61,7 @@ final class ConfigExportKernelTest extends KernelTestBase {
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
     // The sync directory as the site names it: the storage's own
     // getFilePath() is not on the wrapper Drupal 11.5 puts around it.
-    $syncDir = (string) \Drupal\Core\Site\Settings::get('config_sync_directory');
+    $syncDir = (string) Settings::get('config_sync_directory');
     if (!is_dir($syncDir)) {
       mkdir($syncDir, 0775, TRUE);
     }

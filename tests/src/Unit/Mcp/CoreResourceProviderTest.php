@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Mcp\Resource\CoreResourceProvider;
@@ -11,15 +13,28 @@ use Drupal\mcp_tools\Service\ConfigAnalysisService;
 use Drupal\mcp_tools\Service\SiteBlueprintService;
 use Drupal\mcp_tools\Service\SiteHealthService;
 use Drupal\mcp_tools\Service\SystemStatusService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Tests for CoreResourceProvider.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\Resource\CoreResourceProvider::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(CoreResourceProvider::class)]
+#[Group('mcp_tools')]
 final class CoreResourceProviderTest extends TestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'systemStatusService' => [
+      'testGetSiteSnapshotReturnsCompactOverview',
+    ],
+  ];
 
   private SiteHealthService $siteHealthService;
   private SystemStatusService $systemStatusService;
@@ -31,7 +46,7 @@ final class CoreResourceProviderTest extends TestCase {
     parent::setUp();
 
     $this->siteHealthService = $this->createStub(SiteHealthService::class);
-    $this->systemStatusService = $this->createMock(SystemStatusService::class);
+    $this->systemStatusService = $this->doubleFor('systemStatusService', SystemStatusService::class);
     $this->siteBlueprintService = $this->createStub(SiteBlueprintService::class);
     $this->configAnalysisService = $this->createStub(ConfigAnalysisService::class);
 

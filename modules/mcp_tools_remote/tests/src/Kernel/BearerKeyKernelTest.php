@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\mcp_tools_remote\Controller\McpToolsRemoteController;
 use Drupal\Core\Access\AccessResult;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -18,8 +21,8 @@ use Symfony\Component\HttpFoundation\Request;
  * with Simple OAuth (MCP Server's OAuth, Agent Access) our API key was
  * refused as a broken OAuth token before our controller saw it.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_remote')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_remote')]
 final class BearerKeyKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -103,7 +106,7 @@ final class BearerKeyKernelTest extends KernelTestBase {
    * 1.0.0-beta43).
    */
   public function testTheSessionFolderIsPrivate(): void {
-    $controller = \Drupal\mcp_tools_remote\Controller\McpToolsRemoteController::create($this->container);
+    $controller = McpToolsRemoteController::create($this->container);
     $folder = (new \ReflectionMethod($controller, 'sessionFolder'))->invoke($controller, 'client-a');
     $known = 'mcp_tools_remote_sessions_' . substr(hash('sha256', $this->container->getParameter('app.root') . "\0client-a"), 0, 24);
     $this->assertNotSame($known, basename($folder), 'The folder is named by what others can know.');

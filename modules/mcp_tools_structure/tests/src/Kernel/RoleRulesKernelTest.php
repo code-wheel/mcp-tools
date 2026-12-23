@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_structure\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\filter\Entity\FilterFormat;
+use Drupal\node\Entity\NodeType;
 use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ForeignToolTestTrait;
@@ -22,8 +26,8 @@ use Drupal\user\Entity\User;
  * admin scope, and the audit log names them. Roles were protected by name:
  * an administrator role could be deleted, "administrator" too.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_structure')]
 final class RoleRulesKernelTest extends KernelTestBase {
 
   use ForeignToolTestTrait;
@@ -246,13 +250,13 @@ final class RoleRulesKernelTest extends KernelTestBase {
    */
   public function testUnsafePermissionsAreNotForEveryone(): void {
     $this->installConfig(['user', 'filter']);
-    \Drupal\filter\Entity\FilterFormat::create(['format' => 'full_html', 'name' => 'Full HTML'])->save();
-    \Drupal\filter\Entity\FilterFormat::create([
+    FilterFormat::create(['format' => 'full_html', 'name' => 'Full HTML'])->save();
+    FilterFormat::create([
       'format' => 'basic_html',
       'name' => 'Basic HTML',
       'filters' => ['filter_html' => ['status' => TRUE, 'settings' => ['allowed_html' => '<p> <a href>']]],
     ])->save();
-    \Drupal\node\Entity\NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
+    NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
 
     foreach (['use text format full_html', 'view user email addresses', 'edit any article content', 'delete any article content'] as $permission) {
       [$success, $message] = $this->callTool('mcp_structure_grant_permissions', ['role' => 'anonymous', 'permissions' => [$permission]]);

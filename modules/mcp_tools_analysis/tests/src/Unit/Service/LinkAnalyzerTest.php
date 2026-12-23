@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_analysis\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Core\Entity\Query\QueryInterface;
+use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools_analysis\Service\LinkAnalyzer;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 use GuzzleHttp\ClientInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -16,10 +21,22 @@ use Symfony\Component\HttpFoundation\RequestStack;
 /**
  * Tests for LinkAnalyzer.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_analysis\Service\LinkAnalyzer::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_analysis')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(LinkAnalyzer::class)]
+#[Group('mcp_tools_analysis')]
 final class LinkAnalyzerTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'entityTypeManager' => [
+      'testFindBrokenLinksWithValidBaseUrl',
+    ],
+  ];
 
   private EntityTypeManagerInterface $entityTypeManager;
   private ClientInterface $httpClient;
@@ -29,7 +46,7 @@ final class LinkAnalyzerTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $this->entityTypeManager = $this->doubleFor('entityTypeManager', EntityTypeManagerInterface::class);
     $this->httpClient = $this->createStub(ClientInterface::class);
     $this->configFactory = $this->createStub(ConfigFactoryInterface::class);
     $this->requestStack = $this->createStub(RequestStack::class);
@@ -102,13 +119,13 @@ final class LinkAnalyzerTest extends UnitTestCase {
     $this->requestStack->method('getCurrentRequest')->willReturn($request);
 
     // Mock node storage returning empty results.
-    $query = $this->createStub(\Drupal\Core\Entity\Query\QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('condition')->willReturnSelf();
     $query->method('accessCheck')->willReturnSelf();
     $query->method('range')->willReturnSelf();
     $query->method('execute')->willReturn([]);
 
-    $nodeStorage = $this->createStub(\Drupal\Core\Entity\EntityStorageInterface::class);
+    $nodeStorage = $this->createStub(EntityStorageInterface::class);
     $nodeStorage->method('getQuery')->willReturn($query);
     $nodeStorage->method('loadMultiple')->willReturn([]);
 

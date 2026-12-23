@@ -16,7 +16,7 @@ Drupal Recipes integration for MCP Tools.
 ## Requirements
 
 - mcp_tools (base module)
-- Drupal 11 or 12
+- Drupal 11.4 or later, or Drupal 12
 - `admin` scope required for apply operations
 
 ## Installation

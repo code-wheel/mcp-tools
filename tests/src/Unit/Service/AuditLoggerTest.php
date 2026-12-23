@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
@@ -21,8 +23,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * Tests for AuditLogger service.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\AuditLogger::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(AuditLogger::class)]
+#[Group('mcp_tools')]
 class AuditLoggerTest extends UnitTestCase {
 
   protected ConfigFactoryInterface $configFactory;

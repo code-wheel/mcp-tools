@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_entity_clone\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -19,8 +21,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * A wrong field name was skipped and the clone shared the original's
  * references, and the write limit counted one for all the clones.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_entity_clone')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_entity_clone')]
 final class CloneReferencesKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

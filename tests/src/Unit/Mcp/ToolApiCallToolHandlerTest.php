@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
@@ -27,8 +29,8 @@ use Psr\Log\NullLogger;
  * Tests for ToolApiCallToolHandler.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\ToolApiCallToolHandler::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(ToolApiCallToolHandler::class)]
+#[Group('mcp_tools')]
 final class ToolApiCallToolHandlerTest extends UnitTestCase {
 
   public function testUnknownToolReturnsMethodNotFoundError(): void {

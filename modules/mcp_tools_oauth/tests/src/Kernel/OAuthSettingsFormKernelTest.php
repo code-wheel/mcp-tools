@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_oauth\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\consumers\Entity\Consumer;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
@@ -20,8 +22,8 @@ use Drupal\user\Entity\Role;
  * site's Simple OAuth scopes for write and for admin, and saves their
  * names, as the token check reads them.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_oauth')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_oauth')]
 final class OAuthSettingsFormKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

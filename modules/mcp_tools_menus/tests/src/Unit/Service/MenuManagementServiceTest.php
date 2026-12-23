@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_menus\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Menu\MenuLinkManagerInterface;
@@ -11,15 +14,34 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_menus\Service\MenuManagementService;
 use Drupal\system\MenuInterface;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * Tests for MenuManagementService.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_menus\Service\MenuManagementService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_menus')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(MenuManagementService::class)]
+#[Group('mcp_tools_menus')]
 class MenuManagementServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'menuStorage' => [
+      'testCreateMenuAlreadyExists',
+      'testDeleteMenuNotFound',
+      'testAddMenuLinkMenuNotFound',
+    ],
+    'menuLinkStorage' => [
+      'testUpdateMenuLinkNotFound',
+      'testDeleteMenuLinkNotFound',
+    ],
+  ];
 
   protected EntityTypeManagerInterface $entityTypeManager;
   protected MenuLinkManagerInterface $menuLinkManager;
@@ -39,8 +61,8 @@ class MenuManagementServiceTest extends UnitTestCase {
     $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createStub(AuditLogger::class);
 
-    $this->menuStorage = $this->createMock(EntityStorageInterface::class);
-    $this->menuLinkStorage = $this->createMock(EntityStorageInterface::class);
+    $this->menuStorage = $this->doubleFor('menuStorage', EntityStorageInterface::class);
+    $this->menuLinkStorage = $this->doubleFor('menuLinkStorage', EntityStorageInterface::class);
 
     $this->entityTypeManager->method('getStorage')
       ->willReturnMap([
@@ -77,7 +99,7 @@ class MenuManagementServiceTest extends UnitTestCase {
   /**
    * @dataProvider invalidMenuMachineNameProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('invalidMenuMachineNameProvider')]
+  #[DataProvider('invalidMenuMachineNameProvider')]
   public function testCreateMenuInvalidMachineName(string $invalidName): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 
@@ -139,7 +161,7 @@ class MenuManagementServiceTest extends UnitTestCase {
   /**
    * @dataProvider protectedMenuProvider
    */
-  #[\PHPUnit\Framework\Attributes\DataProvider('protectedMenuProvider')]
+  #[DataProvider('protectedMenuProvider')]
   public function testDeleteMenuProtectsSystemMenus(string $protectedMenu): void {
     $this->accessManager->method('canWrite')->willReturn(TRUE);
 

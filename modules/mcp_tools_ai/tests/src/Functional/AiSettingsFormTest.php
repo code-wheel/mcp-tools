@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_ai\Functional;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\BrowserTestBase;
 
 /**
@@ -13,8 +15,8 @@ use Drupal\Tests\BrowserTestBase;
  * rendered or saved it. Needs drupal/ai, so it runs where the kernel tests
  * of this submodule run.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_ai')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_ai')]
 final class AiSettingsFormTest extends BrowserTestBase {
 
   /**

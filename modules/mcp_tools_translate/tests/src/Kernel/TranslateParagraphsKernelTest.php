@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_translate\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\filter\Entity\FilterFormat;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -21,8 +24,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * module setup — to verify buildPidTargetMap() resolves the target-language
  * paragraph translation and updateTranslation() edits only that language.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_translate')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_translate')]
 class TranslateParagraphsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -247,7 +250,7 @@ class TranslateParagraphsKernelTest extends KernelTestBase {
     $this->assertFalse($result['success'], 'A field the paragraph does not have was counted as updated: ' . json_encode($result));
     $this->assertStringContainsString('field_txt', $result['error']);
     $this->container->get('entity_type.manager')->getStorage('node')->resetCache([$node->id()]);
-    $this->assertSame('FR titre', \Drupal\node\Entity\Node::load($node->id())->getTranslation('fr')->label(), 'The node was saved all the same.');
+    $this->assertSame('FR titre', Node::load($node->id())->getTranslation('fr')->label(), 'The node was saved all the same.');
   }
 
   /**
@@ -258,7 +261,7 @@ class TranslateParagraphsKernelTest extends KernelTestBase {
    * paragraphs, and said only that it was created or updated.
    */
   public function testATranslationSaysWhatTheFormatLoses(): void {
-    \Drupal\filter\Entity\FilterFormat::create([
+    FilterFormat::create([
       'format' => 'basic_html',
       'name' => 'Basic',
       'filters' => ['filter_html' => ['status' => TRUE, 'settings' => ['allowed_html' => '<p> <strong>', 'filter_html_help' => FALSE, 'filter_html_nofollow' => FALSE]]],

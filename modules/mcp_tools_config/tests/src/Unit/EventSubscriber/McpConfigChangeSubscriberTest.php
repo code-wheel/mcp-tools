@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_config\Unit\EventSubscriber;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\Config;
 use Drupal\Core\Config\ConfigCrudEvent;
 use Drupal\Core\Config\ConfigEvents;
@@ -11,15 +13,38 @@ use Drupal\Core\Config\ConfigRenameEvent;
 use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\mcp_tools_config\EventSubscriber\McpConfigChangeSubscriber;
 use Drupal\mcp_tools_config\Service\ConfigManagementService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Tests for McpConfigChangeSubscriber.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_config\EventSubscriber\McpConfigChangeSubscriber::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_config')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(McpConfigChangeSubscriber::class)]
+#[Group('mcp_tools_config')]
 final class McpConfigChangeSubscriberTest extends TestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'configManagement' => [
+      'testOnConfigSaveIgnoresWhenNotInMcpContext',
+      'testOnConfigSaveIgnoresEmptyConfigName',
+      'testOnConfigSaveTracksCreateForNewConfig',
+      'testOnConfigSaveTracksUpdateForExistingConfig',
+      'testOnConfigDeleteIgnoresWhenNotInMcpContext',
+      'testOnConfigDeleteIgnoresEmptyConfigName',
+      'testOnConfigDeleteTracksDelete',
+      'testOnConfigRenameIgnoresWhenNotInMcpContext',
+      'testOnConfigRenameTracksRenameForBothNames',
+      'testOnConfigRenameIgnoresEmptyOldName',
+      'testOnConfigRenameIgnoresEmptyNewName',
+    ],
+  ];
 
   private ConfigManagementService $configManagement;
   private McpToolCallContext $toolCallContext;
@@ -27,7 +52,7 @@ final class McpConfigChangeSubscriberTest extends TestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $this->configManagement = $this->createMock(ConfigManagementService::class);
+    $this->configManagement = $this->doubleFor('configManagement', ConfigManagementService::class);
     $this->toolCallContext = $this->createStub(McpToolCallContext::class);
 
     $this->subscriber = new McpConfigChangeSubscriber(

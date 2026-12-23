@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote_media\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -12,6 +14,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_media\Service\MediaService;
 use Drupal\mcp_tools_remote_media\Service\RemoteImageService;
+use Drupal\Tests\mcp_tools\Traits\StubUnlessExpectedTrait;
 use Drupal\Tests\UnitTestCase;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\RequestException;
@@ -26,9 +29,22 @@ use GuzzleHttp\Psr7\Response;
  *
  * @group mcp_tools_remote_media
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(RemoteImageService::class)]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(RemoteImageService::class)]
+#[Group('mcp_tools_remote_media')]
 class RemoteImageServiceTest extends UnitTestCase {
+
+  use StubUnlessExpectedTrait;
+
+  /**
+   * The tests that set expectations on each shared double.
+   *
+   * @see self::doubleFor()
+   */
+  private const TESTS_WITH_EXPECTATIONS = [
+    'httpClient' => [
+      'testSsrfBlocksPrivateIp',
+    ],
+  ];
 
   /**
    * The entity type manager mock.
@@ -87,10 +103,7 @@ class RemoteImageServiceTest extends UnitTestCase {
 
     $this->entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $this->fileSystem = $this->createStub(FileSystemInterface::class);
-    $this->httpClient = $this->getMockBuilder(Client::class)
-      ->disableOriginalConstructor()
-      ->onlyMethods(['get', 'request', 'send'])
-      ->getMock();
+    $this->httpClient = $this->doubleFor('httpClient', Client::class);
     $this->accessManager = $this->createStub(AccessManager::class);
     $this->auditLogger = $this->createStub(AuditLogger::class);
     $this->time = $this->createStub(TimeInterface::class);

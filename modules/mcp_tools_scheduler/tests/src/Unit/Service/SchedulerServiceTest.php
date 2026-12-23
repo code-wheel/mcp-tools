@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_scheduler\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\node\NodeTypeInterface;
+use Drupal\node\NodeInterface;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -12,8 +16,8 @@ use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_scheduler\Service\SchedulerService;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_scheduler\Service\SchedulerService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_scheduler')]
+#[CoversClass(SchedulerService::class)]
+#[Group('mcp_tools_scheduler')]
 final class SchedulerServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): SchedulerService {
@@ -101,7 +105,7 @@ final class SchedulerServiceTest extends UnitTestCase {
     $nodes = $this->createMock(EntityStorageInterface::class);
     $nodes->method('load')->with(1)->willReturn($node);
 
-    $type = $this->createStub(\Drupal\node\NodeTypeInterface::class);
+    $type = $this->createStub(NodeTypeInterface::class);
     // Any other module or setting name gets FALSE, so asking for the wrong
     // one fails the test that expects scheduling to be on.
     $type->method('getThirdPartySetting')->willReturnCallback(
@@ -180,7 +184,7 @@ final class SchedulerServiceTest extends UnitTestCase {
   }
 
   private function createNodeMock(int $id, string $title, string $bundle, bool $hasPublishOn, bool $hasUnpublishOn): object {
-    $node = $this->createMock(\Drupal\node\NodeInterface::class);
+    $node = $this->createMock(NodeInterface::class);
     $node->method('id')->willReturn($id);
     $node->method('getTitle')->willReturn($title);
     $node->method('bundle')->willReturn($bundle);

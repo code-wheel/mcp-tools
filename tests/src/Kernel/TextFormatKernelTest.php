@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\filter\Entity\FilterFormat;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Service\TextFormat;
@@ -13,9 +16,9 @@ use Drupal\user\Entity\Role;
 /**
  * A text is saved with a format the site has.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Service\TextFormat::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[CoversClass(TextFormat::class)]
+#[Group('mcp_tools')]
 final class TextFormatKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

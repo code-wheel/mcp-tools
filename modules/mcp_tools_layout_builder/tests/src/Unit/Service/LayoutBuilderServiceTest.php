@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_layout_builder\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Core\Block\BlockPluginInterface;
 use Drupal\Component\Uuid\UuidInterface;
 use Drupal\Core\Block\BlockManagerInterface;
 use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
@@ -16,9 +19,8 @@ use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools_layout_builder\Service\LayoutBuilderService;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_layout_builder\Service\LayoutBuilderService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_layout_builder')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(LayoutBuilderService::class)]
+#[Group('mcp_tools_layout_builder')]
 final class LayoutBuilderServiceTest extends UnitTestCase {
 
   private function createDisplay(array $sections, bool $enabled = TRUE): object {
@@ -65,7 +67,7 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
   }
 
   public function testEnableLayoutBuilderRespectsWriteAccess(): void {
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(FALSE);
     $accessManager->method('getWriteAccessDenied')->willReturn(['success' => FALSE, 'code' => 'INSUFFICIENT_SCOPE']);
 
@@ -86,7 +88,7 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
   public function testEnableLayoutBuilderEnablesAndSaves(): void {
     $display = $this->createDisplay([], FALSE);
 
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $auditLogger = $this->createMock(AuditLogger::class);
@@ -112,7 +114,7 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
     $layoutPluginManager = $this->createMock(LayoutPluginManagerInterface::class);
     $layoutPluginManager->method('hasDefinition')->with('layout_onecol')->willReturn(FALSE);
 
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $service = $this->createService(
@@ -132,10 +134,10 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
   public function testAddAndRemoveSectionUpdatesCount(): void {
     $display = $this->createDisplay([new Section('layout_onecol')], TRUE);
 
-    $layoutPluginManager = $this->createMock(LayoutPluginManagerInterface::class);
+    $layoutPluginManager = $this->createStub(LayoutPluginManagerInterface::class);
     $layoutPluginManager->method('hasDefinition')->willReturn(TRUE);
 
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $service = $this->createService(
@@ -165,21 +167,21 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
       }
     };
 
-    $layoutPluginManager = $this->createMock(LayoutPluginManagerInterface::class);
+    $layoutPluginManager = $this->createStub(LayoutPluginManagerInterface::class);
     $layoutPluginManager->method('hasDefinition')->willReturn(TRUE);
     $layoutPluginManager->method('getDefinition')->willReturn($layoutDefinition);
 
     $blockManager = $this->createMock(BlockManagerInterface::class);
     $blockManager->method('hasDefinition')->with('system_powered_by_block')->willReturn(TRUE);
     // A block manager makes the plugin, as Drupal's does.
-    $plugin = $this->createStub(\Drupal\Core\Block\BlockPluginInterface::class);
+    $plugin = $this->createStub(BlockPluginInterface::class);
     $plugin->method('getConfiguration')->willReturn(['id' => 'system_powered_by_block', 'label' => 'Powered by', 'provider' => 'system']);
     $blockManager->method('createInstance')->willReturn($plugin);
 
-    $uuid = $this->createMock(UuidInterface::class);
+    $uuid = $this->createStub(UuidInterface::class);
     $uuid->method('generate')->willReturn('uuid-123');
 
-    $accessManager = $this->createMock(AccessManager::class);
+    $accessManager = $this->createStub(AccessManager::class);
     $accessManager->method('canWrite')->willReturn(TRUE);
 
     $service = $this->createService(
@@ -203,7 +205,7 @@ final class LayoutBuilderServiceTest extends UnitTestCase {
   public function testListLayoutPluginsSortsByCategoryThenLabel(): void {
     $display = $this->createDisplay([], TRUE);
 
-    $layoutPluginManager = $this->createMock(LayoutPluginManagerInterface::class);
+    $layoutPluginManager = $this->createStub(LayoutPluginManagerInterface::class);
     $layoutPluginManager->method('getDefinitions')->willReturn([
       'b' => new class() {
         public function getRegions(): array { return ['content' => ['label' => 'Content']]; }

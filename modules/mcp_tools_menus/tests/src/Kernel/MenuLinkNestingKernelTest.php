@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_menus\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -16,8 +18,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * loop on 1.0.0-beta33: 16 of 16 nested menu failures were a call with no
  * parent). Landed from its patch on 2026-11-29.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_menus')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_menus')]
 final class MenuLinkNestingKernelTest extends KernelTestBase {
 
   use UserCreationTrait;

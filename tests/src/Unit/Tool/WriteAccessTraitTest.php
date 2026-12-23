@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Tool;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Trait\WriteAccessTrait;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Trait\WriteAccessTrait::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(WriteAccessTrait::class)]
+#[Group('mcp_tools')]
 final class WriteAccessTraitTest extends UnitTestCase {
 
   public function testCheckWriteAccessReturnsNullWhenAllowed(): void {

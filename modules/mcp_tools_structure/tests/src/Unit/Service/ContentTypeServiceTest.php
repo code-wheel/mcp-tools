@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_structure\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
@@ -21,9 +23,8 @@ use Drupal\Tests\UnitTestCase;
  * Tests for ContentTypeService.
  *
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_structure\Service\ContentTypeService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_structure')]
-#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+#[CoversClass(ContentTypeService::class)]
+#[Group('mcp_tools_structure')]
 class ContentTypeServiceTest extends UnitTestCase {
 
   protected EntityTypeManagerInterface $entityTypeManager;
@@ -77,7 +78,7 @@ class ContentTypeServiceTest extends UnitTestCase {
    * Creates a mock node type.
    */
   protected function createMockNodeType(string $id, string $label, string $description = ''): NodeTypeInterface {
-    $type = $this->createMock(NodeTypeInterface::class);
+    $type = $this->createStub(NodeTypeInterface::class);
     $type->method('id')->willReturn($id);
     $type->method('label')->willReturn($label);
     // getDescription returns TranslatableMarkup in Drupal 10+.
@@ -91,7 +92,7 @@ class ContentTypeServiceTest extends UnitTestCase {
    * Creates a mock count query that returns the specified count.
    */
   protected function createMockCountQuery(int $count): QueryInterface {
-    $query = $this->createMock(QueryInterface::class);
+    $query = $this->createStub(QueryInterface::class);
     $query->method('accessCheck')->willReturnSelf();
     $query->method('condition')->willReturnSelf();
     $query->method('count')->willReturnSelf();

@@ -10,9 +10,6 @@ use Drupal\Core\Hook\Attribute\Hook;
 
 /**
  * Writes down what a tool call changes, so that it can be undone.
- *
- * Drupal 11.1 and later call these. Drupal 10 calls the #[LegacyHook]
- * functions in mcp_tools_undo.module, which hand the work to this class.
  */
 final class McpToolsUndoHooks {
 

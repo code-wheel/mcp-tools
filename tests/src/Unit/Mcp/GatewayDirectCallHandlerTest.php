@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit\Mcp;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\mcp_tools\Mcp\GatewayDirectCallHandler;
 use Drupal\mcp_tools\Mcp\ToolApiGateway;
 use Drupal\Tests\UnitTestCase;
@@ -23,8 +25,8 @@ use Mcp\Server\Session\SessionInterface;
  * through the gateway's run tool. The server said "Tool not found", and a
  * small model then tried the same call until it ran out of turns.
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools\Mcp\GatewayDirectCallHandler::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[CoversClass(GatewayDirectCallHandler::class)]
+#[Group('mcp_tools')]
 final class GatewayDirectCallHandlerTest extends UnitTestCase {
 
   private const GATEWAY_TOOLS = [

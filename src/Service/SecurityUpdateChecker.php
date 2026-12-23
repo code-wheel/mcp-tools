@@ -33,10 +33,6 @@ class SecurityUpdateChecker {
     -3 => 'not_fetched',
   // UPDATE_FETCH_PENDING.
     -4 => 'fetch_pending',
-  // UPDATE_NOT_FETCHED.
-    -3 => 'not_fetched',
-  // UPDATE_FETCH_PENDING.
-    -4 => 'fetch_pending',
   ];
 
   /**

@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\mcp_tools\Commands\McpToolsCommands;
-use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Output\BufferedOutput;
+use Drupal\mcp_tools\Command\CheckToolsCommand;
+use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * drush mcp-tools:check-tools: the tool lint, for any module's tools.
@@ -15,8 +16,8 @@ use Symfony\Component\Console\Output\BufferedOutput;
  * Strategy F1 (2026-12-08): the rules MCP Tools' own 245 tools pass, for
  * tool authors to run on theirs. tool_check_test has one fault of each.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class CheckToolsCommandKernelTest extends KernelTestBase {
 
   /**
@@ -39,11 +40,9 @@ final class CheckToolsCommandKernelTest extends KernelTestBase {
    *   The exit code and the output.
    */
   private function check(string $prefix, bool $json = FALSE): array {
-    $commands = McpToolsCommands::create($this->container);
-    $commands->setInput(new ArrayInput([]));
-    $commands->setOutput($output = new BufferedOutput());
-    $code = $commands->checkTools($prefix, ['json' => $json]);
-    return [$code, $output->fetch()];
+    $tester = new CommandTester($this->container->get(CheckToolsCommand::class));
+    $code = $tester->execute(['prefix' => $prefix] + ($json ? ['--json' => TRUE] : []));
+    return [$code, $tester->getDisplay()];
   }
 
   /**

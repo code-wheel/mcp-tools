@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_jsonapi\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
@@ -22,8 +24,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
  * which no revision of the page points to: the change was lost, and the
  * answer said to publish it (local security review, 2026-11-28).
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_jsonapi')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools_jsonapi')]
 final class JsonApiParagraphDraftKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;

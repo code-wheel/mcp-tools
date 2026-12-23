@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_ultimate_cron\Unit\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Database\Query\SelectInterface;
 use Drupal\Core\Database\StatementInterface;
@@ -12,8 +14,8 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools_ultimate_cron\Service\UltimateCronService;
 use Drupal\Tests\UnitTestCase;
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\Drupal\mcp_tools_ultimate_cron\Service\UltimateCronService::class)]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools_ultimate_cron')]
+#[CoversClass(UltimateCronService::class)]
+#[Group('mcp_tools_ultimate_cron')]
 final class UltimateCronServiceTest extends UnitTestCase {
 
   private function createService(array $overrides = []): UltimateCronService {

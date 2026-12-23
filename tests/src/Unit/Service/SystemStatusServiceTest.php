@@ -68,10 +68,6 @@ final class SystemStatusServiceTest extends UnitTestCase {
    * it. The integer constants go away in Drupal 12.
    */
   public function testGetRequirementsReadsEnumSeverities(): void {
-    if (!enum_exists(RequirementSeverity::class)) {
-      $this->markTestSkipped('RequirementSeverity needs Drupal 11.2 or later.');
-    }
-
     $moduleHandler = $this->createStub(ModuleHandlerInterface::class);
     $moduleHandler->method('getModuleList')->willReturn([
       'mcp_tools_test_requirements_enum' => (object) [],

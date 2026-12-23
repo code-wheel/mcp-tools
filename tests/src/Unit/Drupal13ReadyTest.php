@@ -4,19 +4,20 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Unit;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
 
 /**
  * What Drupal 11 deprecates and Drupal 12 or 13 refuses, kept out.
  *
- * Every function in a .module file is a #[LegacyHook] of a hook class.
- * Drupal 11.5 deprecates code in .module files ("must be converted before
- * drupal:13.0.0"), seen in the Drupal 12 rc1 trial. Drupal 11.1 and later
- * call the hook classes in src/Hook; Drupal 10 has none, so it calls the
- * #[LegacyHook] functions, which hand the work to those classes. Core does
- * not warn about a file whose functions are all marked so.
+ * No .module file holds code: every hook is a method of a class in
+ * src/Hook. Drupal 11.5 deprecates code in .module files ("must be
+ * converted before drupal:13.0.0"), seen in the Drupal 12 rc1 trial. Until
+ * 1.0.0-beta51 the files held #[LegacyHook] functions for Drupal 10 and
+ * 11.0; from beta52 the module needs Drupal 11.4, which calls the hook
+ * classes itself.
  */
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[Group('mcp_tools')]
 final class Drupal13ReadyTest extends UnitTestCase {
 
   /**
@@ -27,25 +28,20 @@ final class Drupal13ReadyTest extends UnitTestCase {
   }
 
   /**
-   * Each .module function has the attribute on the line before it.
+   * No .module file has a function, with or without #[LegacyHook].
    */
-  public function testEveryModuleFunctionIsALegacyHook(): void {
+  public function testNoModuleFileHoldsAFunction(): void {
+    $this->assertFileExists($this->root() . '/mcp_tools.info.yml', 'The root is wrong.');
     $files = new \RegexIterator(new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->root(), \FilesystemIterator::SKIP_DOTS)), '/\.module$/');
-    $bare = [];
-    $seen = 0;
+    $found = [];
     foreach ($files as $file) {
-      $lines = file((string) $file, FILE_IGNORE_NEW_LINES) ?: [];
-      foreach ($lines as $i => $line) {
-        if (preg_match('/^function (\w+)\(/', $line, $match)) {
-          $seen++;
-          if (trim($lines[$i - 1] ?? '') !== '#[LegacyHook]') {
-            $bare[] = substr((string) $file, strlen($this->root()) + 1) . ': ' . $match[1];
-          }
+      foreach (file((string) $file, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+        if (preg_match('/^\s*function (\w+)\(/', $line, $match)) {
+          $found[] = substr((string) $file, strlen($this->root()) + 1) . ': ' . $match[1];
         }
       }
     }
-    $this->assertGreaterThan(0, $seen, 'No .module functions were found: the root is wrong.');
-    $this->assertSame([], $bare, "These functions are code in a .module file, deprecated from Drupal 11.5: move each into a #[Hook] method of a class in src/Hook, and keep it here as a #[LegacyHook] that calls it.\n" . implode("\n", $bare));
+    $this->assertSame([], $found, "These functions are code in a .module file, deprecated from Drupal 11.5: move each into a #[Hook] method of a class in src/Hook.\n" . implode("\n", $found));
   }
 
   /**

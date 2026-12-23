@@ -68,8 +68,7 @@ final class SaveGuard {
     }
     $original = NULL;
     if (!$entity->isNew()) {
-      // getOriginal() came with Drupal 11.2; before, the "original" property.
-      $original = method_exists($entity, 'getOriginal') ? $entity->getOriginal() : ($entity->original ?? NULL);
+      $original = $entity->getOriginal();
     }
     try {
       $new = $original === NULL ? $now : array_diff($now, self::violations($original));

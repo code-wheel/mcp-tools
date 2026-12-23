@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\mcp_tools\Service\SaveRefusedException;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\image\Entity\ImageStyle;
 use Drupal\node\Entity\Node;
@@ -17,8 +22,8 @@ use Drupal\user\Entity\User;
  * The tools saved without it: an email "nope" was stored for a user, an
  * image effect with no width for a style, a title longer than its field.
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
-#[\PHPUnit\Framework\Attributes\Group('mcp_tools')]
+#[RunTestsInSeparateProcesses]
+#[Group('mcp_tools')]
 final class SaveGuardKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -40,8 +45,8 @@ final class SaveGuardKernelTest extends KernelTestBase {
     $this->installSchema('node', ['node_access']);
     $this->installConfig(['system', 'filter', 'node', 'image', 'mcp_tools']);
     NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
-    \Drupal\field\Entity\FieldStorageConfig::create(['field_name' => 'field_reviewer', 'entity_type' => 'node', 'type' => 'entity_reference', 'settings' => ['target_type' => 'user']])->save();
-    \Drupal\field\Entity\FieldConfig::create(['field_name' => 'field_reviewer', 'entity_type' => 'node', 'bundle' => 'page'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_reviewer', 'entity_type' => 'node', 'type' => 'entity_reference', 'settings' => ['target_type' => 'user']])->save();
+    FieldConfig::create(['field_name' => 'field_reviewer', 'entity_type' => 'node', 'bundle' => 'page'])->save();
     $this->setUpCurrentUser([], [], TRUE);
   }
 
@@ -64,8 +69,8 @@ final class SaveGuardKernelTest extends KernelTestBase {
         }
         catch (\Exception $e) {
           // Entity storage wraps what a presave hook throws.
-          $refusal = $e instanceof \Drupal\mcp_tools\Service\SaveRefusedException ? $e : $e->getPrevious();
-          if (!$refusal instanceof \Drupal\mcp_tools\Service\SaveRefusedException) {
+          $refusal = $e instanceof SaveRefusedException ? $e : $e->getPrevious();
+          if (!$refusal instanceof SaveRefusedException) {
             throw $e;
           }
           return $refusal->getMessage();
