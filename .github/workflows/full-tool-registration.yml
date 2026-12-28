@@ -1,6 +1,8 @@
 # =============================================================================
 # Full Tool Registration Workflow
-# Installs optional contrib dependencies and verifies all 246 tools register.
+# Installs optional contrib dependencies, enables every submodule in modules/
+# but the few listed in NOT_ENABLED, and verifies that every tool in the
+# source registers and runs.
 # Intended for scheduled/manual runs (not every PR) to keep CI fast and stable.
 # =============================================================================
 
@@ -14,14 +16,35 @@ on:
 # The private dev repository runs on the fleet's own runners (surfcutter,
 # a fresh container a job; GitHub's runner image, so setup-php needs to be
 # told it is self-hosted). The public copy of these workflows runs on
-# GitHub's runners: a self-hosted runner never takes a public repository's
-# jobs, where anyone's pull request would run on it.
+# Blacksmith's machines (since 12-15): a self-hosted runner never takes a
+# public repository's jobs, where anyone's pull request would run on it.
+# There runner stays empty, and setup-php tells the machine's kind itself:
+# Blacksmith's image looks self-hosted to it, so "github" stopped every job
+# at Setup PHP (the 1.0.0-beta52 sync, 12-22).
 env:
-  runner: ${{ github.repository == 'code-wheel/mcp-tools-dev' && 'self-hosted' || 'github' }}
+  runner: ${{ github.repository == 'code-wheel/mcp-tools-dev' && 'self-hosted' || '' }}
 
 jobs:
   all-tools-register:
-    name: Verify All 246 Tools Register
+    name: Verify Every Tool Registers
+    # Every submodule in modules/ is enabled (a folder with its own
+    # .info.yml), so a new one is never left out, except these. Each needs
+    # something this job does not install; the harness leaves out the same
+    # three (scripts/docker-test/checks/all-contrib.sh, NOT_HERE):
+    #   mcp_tools_ai          needs Drupal AI (drupal/ai). Its own check:
+    #                         checks/ai-bridge.sh.
+    #   mcp_tools_mcp_server  the deprecated bridge to MCP Server 1.x
+    #                         (mcp_server <2.0), which cannot sit beside the
+    #                         Tool API and MCP SDK installed here. Its own
+    #                         check: checks/mcp-server-bridge.sh.
+    #   mcp_tools_policy      needs MCP Server 2.x and its tool bridge
+    #                         (mcp_server, mcp_server_tool_bridge). Its tools
+    #                         are not counted here.
+    # The expected tool count is read from the source: every #[Tool(
+    # attribute under src/Plugin/tool and modules/*/src/Plugin/tool, less
+    # the modules above (as all-contrib.sh counts).
+    env:
+      NOT_ENABLED: mcp_tools_ai mcp_tools_mcp_server mcp_tools_policy
     runs-on: ${{ fromJSON(github.repository == 'code-wheel/mcp-tools-dev' && '["self-hosted", "fleet"]' || '"blacksmith-2vcpu-ubuntu-2604"') }}
     services:
       mysql:
@@ -56,7 +79,7 @@ jobs:
           # consolidation/robo 5.2.1 to 5.2.3 (2026-11-12) call
           # Application::addCommand(), which Symfony Console 6.4 (Drupal 10)
           # lacks, so every drush command fatals. Remove once fixed upstream.
-          composer require drush/drush "consolidation/robo:<5.2.1" --no-interaction
+          composer require drush/drush:^13 "consolidation/robo:<5.2.1" --no-interaction
           composer require drupal/tool:^1.0.0-beta12 mcp/sdk:^0.10 -W --no-interaction
           composer require code-wheel/mcp-http-security:^1.0 code-wheel/mcp-error-codes:^1.3 code-wheel/mcp-events:^2.0 code-wheel/mcp-schema-builder:^1.1 code-wheel/mcp-tool-gateway:^1.2.1 "enshrined/svg-sanitize:^0.22 || ^1.0" -W --no-interaction
 
@@ -72,6 +95,7 @@ jobs:
             drupal/redirect \
             drupal/scheduler \
             drupal/search_api \
+            drupal/simple_oauth:^6.1 \
             drupal/simple_sitemap \
             drupal/ultimate_cron:^2@beta \
             drupal/webform \
@@ -102,19 +126,23 @@ jobs:
       - name: Enable MCP Tools + all submodules
         run: |
           cd drupal
-          ./vendor/bin/drush en tool dblog update -y
+          M=web/modules/contrib/mcp_tools
+          # automated_cron, as a standard install has it: the cron settings
+          # tool sets its interval there (as in checks/all-contrib.sh).
+          ./vendor/bin/drush en tool dblog update automated_cron -y
           ./vendor/bin/drush en mcp_tools -y
-          ./vendor/bin/drush en mcp_tools_stdio mcp_tools_remote -y
 
-          # Enable all submodules.
-          for module in mcp_tools_analysis mcp_tools_batch mcp_tools_blocks mcp_tools_cache mcp_tools_config \
-                        mcp_tools_content mcp_tools_cron mcp_tools_entity_clone mcp_tools_field_group mcp_tools_image_styles \
-                        mcp_tools_jsonapi mcp_tools_layout_builder mcp_tools_media mcp_tools_menus mcp_tools_metatag \
-                        mcp_tools_migration mcp_tools_moderation mcp_tools_paragraphs mcp_tools_pathauto \
-                        mcp_tools_recipes mcp_tools_redirect mcp_tools_scheduler mcp_tools_search_api \
-                        mcp_tools_sitemap mcp_tools_structure mcp_tools_templates mcp_tools_theme mcp_tools_translate \
-                        mcp_tools_ultimate_cron mcp_tools_users mcp_tools_views mcp_tools_webform \
-                        mcp_tools_remote_media; do
+          # A name on the list that is no longer a submodule is a stale list.
+          for module in $NOT_ENABLED; do
+            [ -f "$M/modules/$module/$module.info.yml" ] || { echo "ERROR: NOT_ENABLED names $module, which is not in modules/"; exit 1; }
+          done
+
+          # Every submodule in the repository, but NOT_ENABLED (job env).
+          for info in $M/modules/*/*.info.yml; do
+            module=$(basename "$info" .info.yml)
+            case " $NOT_ENABLED " in
+              *" $module "*) echo "not enabled, as listed: $module"; continue ;;
+            esac
             ./vendor/bin/drush en "$module" -y
           done
           ./vendor/bin/drush cr
@@ -122,14 +150,16 @@ jobs:
       - name: Verify tool registration count
         run: |
           cd drupal
+          M=web/modules/contrib/mcp_tools
+          EXPECTED=$(grep -rl '#\[Tool(' $M/src/Plugin/tool $M/modules/*/src/Plugin/tool | grep -vE "/modules/(${NOT_ENABLED// /|})/" | wc -l)
           MCP_TOOL_COUNT=$(./vendor/bin/drush eval '$defs = \Drupal::service("plugin.manager.tool")->getDefinitions(); $defs = array_filter($defs, static fn($def): bool => str_starts_with($def->getProvider(), "mcp_tools")); echo count($defs);')
-          echo "Registered MCP Tools tools: $MCP_TOOL_COUNT"
+          echo "Registered MCP Tools tools: $MCP_TOOL_COUNT of $EXPECTED in the source"
 
-          if [ "$MCP_TOOL_COUNT" -ne 246 ]; then
-            echo "ERROR: Expected 246 MCP Tools tools, found $MCP_TOOL_COUNT"
+          if [ "$EXPECTED" -le 0 ] || [ "$MCP_TOOL_COUNT" -ne "$EXPECTED" ]; then
+            echo "ERROR: Expected $EXPECTED MCP Tools tools (the source, less NOT_ENABLED), found $MCP_TOOL_COUNT"
             exit 1
           fi
-          echo "✓ All tools registered (246)"
+          echo "✓ All tools registered ($EXPECTED)"
 
       - name: Verify all tool schemas convert
         run: |
@@ -180,12 +210,18 @@ jobs:
         with:
           node-version: '20'
 
-      # Calls all 246 tools with real arguments through the STDIO server
+      # Calls every tool with real arguments through the STDIO server
       # and the official JS SDK client. The script lives only in the dev
       # repo; the public mirror strips scripts/ on sync.
       - name: Call every tool for real
         run: |
           if [ -f scripts/mcp_tool_scenarios.mjs ]; then
+            # A new site has write limits on (120 a minute since 1.0.0-beta48)
+            # and the sweep makes more than that, so the limit, not the tool,
+            # answered the calls past it. They stay on, with room, as in
+            # scripts/docker-test/checks/all-contrib.sh (roomy-limits.php
+            # says why); the limits have tests of their own.
+            (cd drupal && ./vendor/bin/drush php:script "$GITHUB_WORKSPACE/scripts/docker-test/checks/roomy-limits.php")
             npm install --no-save --no-package-lock @modelcontextprotocol/sdk zod
             node scripts/mcp_tool_scenarios.mjs --drupal-root drupal
           else

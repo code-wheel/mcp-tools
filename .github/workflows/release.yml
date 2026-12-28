@@ -90,7 +90,7 @@ jobs:
           composer config --global policy.advisories.block false
           composer create-project drupal/recommended-project:^11 drupal --no-interaction
           cd drupal
-          composer require --dev drupal/core-dev:^11 phpspec/prophecy-phpunit:^2 drush/drush --with-all-dependencies --no-interaction
+          composer require --dev drupal/core-dev:^11 phpspec/prophecy-phpunit:^2 drush/drush:^13 --with-all-dependencies --no-interaction
 
       - name: Install MCP dependencies
         run: |

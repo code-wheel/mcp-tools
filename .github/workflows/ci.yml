@@ -26,10 +26,13 @@ concurrency:
 # The private dev repository runs on the fleet's own runners (surfcutter,
 # a fresh container a job; GitHub's runner image, so setup-php needs to be
 # told it is self-hosted). The public copy of these workflows runs on
-# GitHub's runners: a self-hosted runner never takes a public repository's
-# jobs, where anyone's pull request would run on it.
+# Blacksmith's machines (since 12-15): a self-hosted runner never takes a
+# public repository's jobs, where anyone's pull request would run on it.
+# There runner stays empty, and setup-php tells the machine's kind itself:
+# Blacksmith's image looks self-hosted to it, so "github" stopped every job
+# at Setup PHP (the 1.0.0-beta52 sync, 12-22).
 env:
-  runner: ${{ github.repository == 'code-wheel/mcp-tools-dev' && 'self-hosted' || 'github' }}
+  runner: ${{ github.repository == 'code-wheel/mcp-tools-dev' && 'self-hosted' || '' }}
 
 jobs:
   php-lint:
@@ -133,7 +136,7 @@ jobs:
           # consolidation/robo 5.2.1 to 5.2.3 (2026-11-12) call
           # Application::addCommand(), which Symfony Console 6.4 (Drupal 10)
           # lacks, so every drush command fatals. Remove once fixed upstream.
-          composer require --dev drupal/core-dev:^${{ matrix.drupal-version }} phpspec/prophecy-phpunit:^2 drush/drush "consolidation/robo:<5.2.1" --with-all-dependencies --no-interaction
+          composer require --dev drupal/core-dev:^${{ matrix.drupal-version }} phpspec/prophecy-phpunit:^2 drush/drush:^13 "consolidation/robo:<5.2.1" --with-all-dependencies --no-interaction
 
       - name: Install Tool API dependency
         run: |
@@ -290,7 +293,7 @@ jobs:
           # consolidation/robo 5.2.1 to 5.2.3 (2026-11-12) call
           # Application::addCommand(), which Symfony Console 6.4 (Drupal 10)
           # lacks, so every drush command fatals. Remove once fixed upstream.
-          composer require --dev drupal/core-dev:^11 phpspec/prophecy-phpunit:^2 drush/drush "consolidation/robo:<5.2.1" --with-all-dependencies --no-interaction
+          composer require --dev drupal/core-dev:^11 phpspec/prophecy-phpunit:^2 drush/drush:^13 "consolidation/robo:<5.2.1" --with-all-dependencies --no-interaction
           composer require drupal/tool:^1.0.0-beta12 mcp/sdk:^0.10 code-wheel/mcp-http-security:^1.0 code-wheel/mcp-error-codes:^1.3 code-wheel/mcp-events:^2.0 code-wheel/mcp-schema-builder:^1.1 code-wheel/mcp-tool-gateway:^1.2.1 -W --no-interaction
 
       - name: Copy MCP Tools module
@@ -434,7 +437,7 @@ jobs:
           # consolidation/robo 5.2.1 to 5.2.3 (2026-11-12) call
           # Application::addCommand(), which Symfony Console 6.4 (Drupal 10)
           # lacks, so every drush command fatals. Remove once fixed upstream.
-          composer require --dev drupal/core-dev:^11 phpspec/prophecy-phpunit:^2 drush/drush "consolidation/robo:<5.2.1" --with-all-dependencies --no-interaction
+          composer require --dev drupal/core-dev:^11 phpspec/prophecy-phpunit:^2 drush/drush:^13 "consolidation/robo:<5.2.1" --with-all-dependencies --no-interaction
 
       - name: Install Tool API dependency
         run: |
@@ -618,7 +621,7 @@ jobs:
           # run through its tool.runner service (#3613063).
           composer create-project drupal/recommended-project:^11 drupal --no-interaction
           cd drupal
-          composer require drush/drush --no-interaction
+          composer require drush/drush:^13 --no-interaction
           composer require drupal/tool:^1.0.0-beta12 mcp/sdk:^0.10 code-wheel/mcp-http-security:^1.0 code-wheel/mcp-error-codes:^1.3 code-wheel/mcp-events:^2.0 code-wheel/mcp-schema-builder:^1.1 code-wheel/mcp-tool-gateway:^1.2.1 -W --no-interaction
 
       - name: Copy module

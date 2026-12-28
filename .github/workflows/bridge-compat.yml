@@ -18,10 +18,13 @@ on:
 # The private dev repository runs on the fleet's own runners (surfcutter,
 # a fresh container a job; GitHub's runner image, so setup-php needs to be
 # told it is self-hosted). The public copy of these workflows runs on
-# GitHub's runners: a self-hosted runner never takes a public repository's
-# jobs, where anyone's pull request would run on it.
+# Blacksmith's machines (since 12-15): a self-hosted runner never takes a
+# public repository's jobs, where anyone's pull request would run on it.
+# There runner stays empty, and setup-php tells the machine's kind itself:
+# Blacksmith's image looks self-hosted to it, so "github" stopped every job
+# at Setup PHP (the 1.0.0-beta52 sync, 12-22).
 env:
-  runner: ${{ github.repository == 'code-wheel/mcp-tools-dev' && 'self-hosted' || 'github' }}
+  runner: ${{ github.repository == 'code-wheel/mcp-tools-dev' && 'self-hosted' || '' }}
 
 jobs:
   bridge-compat:
@@ -44,7 +47,7 @@ jobs:
           composer config --global policy.advisories.block false
           composer create-project drupal/recommended-project:^11 drupal --no-interaction
           cd drupal
-          composer require drush/drush --no-interaction
+          composer require drush/drush:^13 --no-interaction
           composer require drupal/tool:^1.0.0-beta12 "mcp/sdk:^0.9 || ^0.10" code-wheel/mcp-http-security:^1.0 code-wheel/mcp-error-codes:^1.3 code-wheel/mcp-events:^2.0 code-wheel/mcp-schema-builder:^1.1 code-wheel/mcp-tool-gateway:^1.2.1 "enshrined/svg-sanitize:^0.22 || ^1.0" -W --no-interaction
           composer require "drupal/mcp_server:^2.0@alpha" -W --no-interaction
 
