@@ -11,6 +11,7 @@ use Drupal\filter\Entity\FilterFormat;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Service\TextFormat;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 use Drupal\user\Entity\Role;
 
 /**
@@ -22,6 +23,7 @@ use Drupal\user\Entity\Role;
 final class TextFormatKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -97,10 +99,9 @@ final class TextFormatKernelTest extends KernelTestBase {
     $this->grantPermissions(Role::load('authenticated'), ['use text format basic_html']);
 
     $list = function (): array {
-      $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_list_text_formats');
-      $tool->execute();
+      $tool = $this->runTool('mcp_list_text_formats');
       $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
-      return $tool->getOutputValues();
+      return $this->outputsOf($tool);
     };
 
     $values = $list();

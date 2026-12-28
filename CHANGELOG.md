@@ -4,6 +4,18 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta53] - 2026-12-28
+
+### Fixed
+
+- **Setup works on Drush 15.** `mcp-tools:setup` and
+  `mcp-tools:client-config` wrote a client config that starts
+  `vendor/bin/drush`. Drush 15 (Drupal 11.5 and later) has no such command
+  any more, so the client got no server. They now name core's
+  `vendor/bin/dr` when the site has Drush 15 or later, or no Drush. An
+  entry setup wrote before is changed to `dr` when you run setup again, and
+  keeps its options; one you wrote by hand is left alone, with a warning.
+
 ## [1.0.0-beta52] - 2026-12-22
 
 ### Changed

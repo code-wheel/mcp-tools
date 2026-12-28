@@ -12,6 +12,7 @@ use Drupal\mcp_tools_structure\Service\ContentTypeService;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A content type deleted with force takes its content with it.
@@ -25,6 +26,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class ForceDeleteTypeKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -62,10 +64,7 @@ final class ForceDeleteTypeKernelTest extends KernelTestBase {
    *   Success, the message and the data.
    */
   private function delete(string $id): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_structure_delete_content_type');
-    $tool->setInputValue('id', $id);
-    $tool->setInputValue('force', TRUE);
-    $tool->execute();
+    $tool = $this->runTool('mcp_structure_delete_content_type', ['id' => $id, 'force' => TRUE]);
     $result = $tool->getResult();
     return [$result->isSuccess(), McpToolsToolBase::plainMessage($result->getMessage()), $result->getContextValues()];
   }
@@ -165,7 +164,7 @@ final class ForceDeleteTypeKernelTest extends KernelTestBase {
    * Content the user may not delete stops it, before anything is deleted.
    */
   public function testContentTheUserMayNotDeleteStopsIt(): void {
-    $this->setUpCurrentUser([], ['administer content types', 'access content']);
+    $this->setUpCurrentUser([], ['mcp_tools use structure', 'administer content types', 'access content']);
     [$ok, $message] = $this->delete('page');
     $this->assertFalse($ok, $message);
     $this->assertSame(3, $this->stored('page'), 'Nodes were deleted by a user who may not delete them.');

@@ -50,12 +50,12 @@ class ClientConfigCommand extends McpToolsCommandBase {
     $isDdev = (bool) getenv('IS_DDEV_PROJECT');
     $isLando = (bool) getenv('LANDO');
 
-    // Where Composer installed drush. On a site built from
+    // Where Composer installed drush (or core's dr). On a site built from
     // drupal/recommended-project that is beside the web root, not inside it.
     $vendorDir = dirname((string) (new \ReflectionClass(ClassLoader::class))->getFileName(), 2);
 
     $generator = new ClientConfigGenerator();
-    $config = $generator->buildConfig($drupalRoot, $isDdev, $isLando, $scope, $uid, $vendorDir);
+    $config = $generator->buildConfig($drupalRoot, $isDdev, $isLando, $scope, $uid, $vendorDir, ClientConfigGenerator::consoleOf($vendorDir));
 
     // JSON to stdout (pipeable to file).
     $output->write(json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");

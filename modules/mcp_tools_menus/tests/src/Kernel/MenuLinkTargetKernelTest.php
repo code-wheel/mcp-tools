@@ -11,6 +11,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A menu link to a path where nothing is says so.
@@ -23,6 +24,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class MenuLinkTargetKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -106,11 +108,7 @@ final class MenuLinkTargetKernelTest extends KernelTestBase {
    */
   public function testAParentOfZeroIsRefused(): void {
     $this->container->get('mcp_tools_menus.menu')->addMenuLink('main', 'Guides', '/node/1');
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_menus_add_menu_link');
-    foreach (['menu' => 'main', 'title' => 'About', 'uri' => 'internal:/node/1', 'parent' => 0, 'weight' => 1] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_menus_add_menu_link', ['menu' => 'main', 'title' => 'About', 'uri' => 'internal:/node/1', 'parent' => 0, 'weight' => 1]);
     $this->assertFalse($tool->getResult()->isSuccess(), 'A link with parent 0 was added at the top, with no word.');
     $this->assertStringContainsString('mcp_tools_get_menu_tree', (string) $tool->getResult()->getMessage());
     $titles = array_map(static fn($link) => $link->label(), $this->container->get('entity_type.manager')->getStorage('menu_link_content')->loadMultiple());
@@ -180,11 +178,7 @@ final class MenuLinkTargetKernelTest extends KernelTestBase {
    * run of 2026-11-27).
    */
   public function testANewMenuGivesItsBlock(): void {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_menus_create_menu');
-    foreach (['id' => 'help', 'label' => 'Help'] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_menus_create_menu', ['id' => 'help', 'label' => 'Help']);
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
     $this->assertSame('system_menu_block:help', $tool->getResult()->getContextValues()['block_plugin_id'] ?? NULL);
     $this->assertStringContainsString('system_menu_block:help', (string) $tool->getResult()->getMessage());

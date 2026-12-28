@@ -10,6 +10,7 @@ use Drupal\Core\Config\StorageInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * What the config tools say is what the site uses.
@@ -23,6 +24,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class ConfigTruthKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -46,11 +48,7 @@ final class ConfigTruthKernelTest extends KernelTestBase {
    *   Success, the message and the data.
    */
   private function call(string $id, array $input = []): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($id);
-    foreach ($input as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool($id, $input);
     $result = $tool->getResult();
     return [$result->isSuccess(), McpToolsToolBase::plainMessage($result->getMessage()), $result->getContextValues()];
   }

@@ -18,6 +18,7 @@ use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A term and a menu link get a language version.
@@ -33,6 +34,7 @@ final class TranslateEntityKernelTest extends KernelTestBase {
   use ContentModerationTestTrait;
   use MediaTypeCreationTrait;
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -70,11 +72,7 @@ final class TranslateEntityKernelTest extends KernelTestBase {
    *   Success, the message and the data.
    */
   private function call(string $id, array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($id);
-    foreach ($input as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool($id, $input);
     $result = $tool->getResult();
     return [$result->isSuccess(), McpToolsToolBase::plainMessage($result->getMessage()), $result->getContextValues()];
   }
@@ -334,7 +332,7 @@ final class TranslateEntityKernelTest extends KernelTestBase {
     $term->save();
     // The first user is uid 1; this one may edit terms and not translate.
     $this->createUser();
-    $this->setUpCurrentUser([], ['access content', 'edit terms in tags']);
+    $this->setUpCurrentUser([], ['mcp_tools use translation', 'access content', 'edit terms in tags']);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     [$ok, $said] = $this->call('mcp_translate_entity', ['entity_type' => 'taxonomy_term', 'id' => (int) $term->id(), 'language' => 'fr', 'values' => ['name' => 'Couleur']]);
     $this->assertFalse($ok, 'A user without a translate permission translated: ' . $said);

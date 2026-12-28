@@ -12,6 +12,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 use Drupal\workflows\Entity\Workflow;
 
 /**
@@ -28,6 +29,7 @@ final class WorkflowBundlesKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -44,11 +46,7 @@ final class WorkflowBundlesKernelTest extends KernelTestBase {
    *   Success, and the message.
    */
   private function call(array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_moderation_set_workflow_types');
-    foreach ($input + ['workflow' => 'editorial'] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_moderation_set_workflow_types', $input + ['workflow' => 'editorial']);
     return [$tool->getResult()->isSuccess(), McpToolsToolBase::plainMessage($tool->getResult()->getMessage())];
   }
 

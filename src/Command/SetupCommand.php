@@ -301,8 +301,14 @@ class SetupCommand extends McpToolsCommandBase {
     $offersOthers = (array) ($settings->get('access.other_modules') ?? []) !== [];
     $kept = $readable && isset($existing->mcpServers->drupal) && $existing->mcpServers->drupal instanceof \stdClass;
     $added = [];
+    $console = ClientConfigGenerator::consoleOf($vendorDir);
+    $moved = FALSE;
     if ($kept) {
       $entry = $existing->mcpServers->drupal;
+      // An entry from before Drush 15 starts a drush that no longer runs.
+      if ($console === 'dr') {
+        $moved = ClientConfigGenerator::moveToDr($entry, $vendorDir);
+      }
       if (isset($entry->args) && is_array($entry->args)) {
         if ($offersOthers && !in_array('--all-tools', $entry->args, TRUE)) {
           $entry->args[] = '--all-tools';
@@ -315,7 +321,7 @@ class SetupCommand extends McpToolsCommandBase {
       }
     }
     else {
-      $entry = (new ClientConfigGenerator())->buildConfig($this->appRoot, (bool) getenv('IS_DDEV_PROJECT'), (bool) getenv('LANDO'), 'read,write', $uidAsked !== '' ? $uidAsked : '1', $vendorDir)['mcpServers']['drupal'];
+      $entry = (new ClientConfigGenerator())->buildConfig($this->appRoot, (bool) getenv('IS_DDEV_PROJECT'), (bool) getenv('LANDO'), 'read,write', $uidAsked !== '' ? $uidAsked : '1', $vendorDir, $console)['mcpServers']['drupal'];
       if ($offersOthers) {
         $entry['args'][] = '--all-tools';
       }
@@ -372,8 +378,14 @@ class SetupCommand extends McpToolsCommandBase {
     if ($kept && $readable && empty($input->getOption('print'))) {
       $io->text('Kept the drupal entry already in .mcp.json, with its scope, user and options' . ($added ? '; added ' . implode(' and ', $added) : '') . '. To have setup write it new, remove that entry and run setup again.');
     }
+    if ($moved === TRUE && $written) {
+      $io->text("The entry started drush, which does not run commands on this site: it starts core's dr now.");
+    }
+    elseif ($moved === NULL) {
+      $io->warning("The drupal entry in .mcp.json is one setup did not write this way, and it starts drush. This site has Drush 15 or later, or no Drush: if the entry is for this site, it starts no server. It is left as it is. Have it start $vendorDir/bin/dr (in a container, the path there) without Drush's own options (--root, -l, -y; --uri is --url), or remove the entry and run setup again.");
+    }
     if ($written) {
-      $io->success("Wrote $file. Open Claude Code in $dir and ask. Other clients: drush mcp-tools:client-config shows where theirs goes.");
+      $io->success("Wrote $file. " . ($moved === NULL ? '' : "Open Claude Code in $dir and ask. ") . "Other clients: $console mcp-tools:client-config shows where theirs goes.");
     }
     else {
       if ($failed !== '') {
@@ -384,8 +396,8 @@ class SetupCommand extends McpToolsCommandBase {
     if (!empty($input->getOption('http'))) {
       $this->configFactory->reset('mcp_tools_remote.settings');
       $next = self::nextIndex((array) ($this->configFactory->get('mcp_tools_remote.settings')->get('allowed_origins') ?? []));
-      $io->text('HTTP: choose the user the tools run as and make a key at /admin/config/services/mcp-tools/remote (the page gives the line to paste), or: drush mcp-tools:remote-setup && drush mcp-tools:remote-key-create --label=Claude --scopes=read,write');
-      $io->text("For any address but localhost, add its exact host name under Allowed origins on that page, or: drush config:set mcp_tools_remote.settings allowed_origins.$next example.com. Until then the endpoint refuses it with a 403 and logs the host.");
+      $io->text('HTTP: choose the user the tools run as and make a key at /admin/config/services/mcp-tools/remote (the page gives the line to paste), or: ' . "$console mcp-tools:remote-setup && $console mcp-tools:remote-key-create --label=Claude --scopes=read,write");
+      $io->text("For any address but localhost, add its exact host name under Allowed origins on that page, or: $console config:set mcp_tools_remote.settings allowed_origins.$next example.com. Until then the endpoint refuses it with a 403 and logs the host.");
     }
     return $failed === '' ? self::SUCCESS : self::FAILURE;
   }

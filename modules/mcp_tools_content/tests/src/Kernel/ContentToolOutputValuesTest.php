@@ -14,6 +14,7 @@ use Drupal\Tests\mcp_tools\Traits\DeclaredOutputTypesTrait;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * Executes content tool plugins and reads their typed output values.
@@ -30,6 +31,7 @@ class ContentToolOutputValuesTest extends KernelTestBase {
   use DeclaredOutputTypesTrait;
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -66,7 +68,7 @@ class ContentToolOutputValuesTest extends KernelTestBase {
     // An editor who may create and edit content (tools follow entity
     // access).
     // Publishing is for 'administer nodes', as on the node form.
-    $this->setUpCurrentUser([], ['bypass node access', 'administer nodes']);
+    $this->setUpCurrentUser([], ['mcp_tools use content', 'bypass node access', 'administer nodes']);
     $this->config('mcp_tools.settings')
       ->set('access.allowed_scopes', ['read', 'write'])
       ->set('access.read_only_mode', FALSE)
@@ -81,16 +83,13 @@ class ContentToolOutputValuesTest extends KernelTestBase {
     $node = Node::create(['type' => 'article', 'title' => 'Doomed', 'langcode' => 'en']);
     $node->save();
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_delete_content');
-    $tool->setInputValue('nid', (int) $node->id());
-    $tool->setInputValue('confirm_delete_all', TRUE);
-    $tool->execute();
+    $tool = $this->runTool('mcp_delete_content', ['nid' => (int) $node->id(), 'confirm_delete_all' => TRUE]);
 
     $result = $tool->getResult();
     $this->assertTrue($result->isSuccess(), (string) $result->getMessage());
-    $this->assertOutputsHaveDeclaredTypes($tool, (string) $tool->getPluginId());
+    $this->assertOutputsHaveDeclaredTypes($tool, 'mcp_delete_content');
 
-    $values = $tool->getOutputValues();
+    $values = $this->outputsOf($tool);
     $this->assertNull($values['language'], 'The single-translation output is NULL on a full delete.');
     $this->assertSame(['en'], $values['languages_deleted']);
     $this->assertSame([], $values['remaining_languages']);
@@ -105,33 +104,24 @@ class ContentToolOutputValuesTest extends KernelTestBase {
    * "created successfully" and reported a published item.
    */
   public function testCreateContentSaysWhetherTheItemIsPublished(): void {
-    $manager = $this->container->get('plugin.manager.tool');
-
-    $tool = $manager->createInstance('mcp_create_content');
-    $tool->setInputValue('type', 'article');
-    $tool->setInputValue('title', 'No status given');
-    $tool->execute();
+    $tool = $this->runTool('mcp_create_content', ['type' => 'article', 'title' => 'No status given']);
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
-    $this->assertOutputsHaveDeclaredTypes($tool, (string) $tool->getPluginId());
-    $values = $tool->getOutputValues();
+    $this->assertOutputsHaveDeclaredTypes($tool, 'mcp_create_content');
+    $values = $this->outputsOf($tool);
     $this->assertFalse(Node::load($values['nid'])->isPublished());
     $this->assertSame('draft', $values['status']);
     $this->assertStringContainsString('unpublished draft', $values['message']);
     $this->assertStringContainsString('mcp_publish_content', $values['message']);
 
-    $tool = $manager->createInstance('mcp_create_content');
-    $tool->setInputValue('type', 'article');
-    $tool->setInputValue('title', 'Published');
-    $tool->setInputValue('status', TRUE);
-    $tool->execute();
-    $values = $tool->getOutputValues();
+    $tool = $this->runTool('mcp_create_content', ['type' => 'article', 'title' => 'Published', 'status' => TRUE]);
+    $values = $this->outputsOf($tool);
     $this->assertTrue(Node::load($values['nid'])->isPublished());
     $this->assertSame('published', $values['status']);
     $this->assertStringContainsString('published', $values['message']);
     $this->assertStringNotContainsString('draft', $values['message']);
 
     // What the input says about its default is what the code does.
-    $description = (string) $tool->getPluginDefinition()->getInputDefinitions()['status']->getDescription();
+    $description = (string) $this->container->get('plugin.manager.tool')->getDefinition('mcp_create_content')->getInputDefinitions()['status']->getDescription();
     $this->assertStringNotContainsString('Defaults to true', $description);
     $this->assertStringContainsString('draft', $description);
   }
@@ -148,14 +138,8 @@ class ContentToolOutputValuesTest extends KernelTestBase {
    */
   public function testCreateContentSaysWhenOnlyTheTitleWasSet(): void {
     $this->addArticleFields();
-    $manager = $this->container->get('plugin.manager.tool');
-
-    $tool = $manager->createInstance('mcp_create_content');
-    $tool->setInputValue('type', 'article');
-    $tool->setInputValue('title', 'Title only');
-    $tool->setInputValue('status', TRUE);
-    $tool->execute();
-    $message = $tool->getOutputValues()['message'];
+    $tool = $this->runTool('mcp_create_content', ['type' => 'article', 'title' => 'Title only', 'status' => TRUE]);
+    $message = $this->outputsOf($tool)['message'];
     $this->assertStringContainsString('created and published', $message);
     $this->assertStringContainsString('Only the title was set', $message);
     $this->assertStringContainsString('body, field_subtitle', $message);
@@ -164,14 +148,14 @@ class ContentToolOutputValuesTest extends KernelTestBase {
     // The example in the input's description is one that works: a text
     // field takes a plain string. And an item with a field value does not
     // get the note, whatever else is left empty.
-    $description = (string) $tool->getPluginDefinition()->getInputDefinitions()['fields']->getDescription();
+    $description = (string) $this->container->get('plugin.manager.tool')->getDefinition('mcp_create_content')->getInputDefinitions()['fields']->getDescription();
     $this->assertStringContainsString('{"body": "The text"}', $description);
-    $tool = $manager->createInstance('mcp_create_content');
-    $tool->setInputValue('type', 'article');
-    $tool->setInputValue('title', 'With a body');
-    $tool->setInputValue('fields', ['body' => 'The text']);
-    $tool->execute();
-    $values = $tool->getOutputValues();
+    $tool = $this->runTool('mcp_create_content', [
+      'type' => 'article',
+      'title' => 'With a body',
+      'fields' => ['body' => 'The text'],
+    ]);
+    $values = $this->outputsOf($tool);
     $this->assertSame('The text', Node::load($values['nid'])->get('body')->value);
     $this->assertStringNotContainsString('Only the title was set', $values['message']);
   }
@@ -189,20 +173,18 @@ class ContentToolOutputValuesTest extends KernelTestBase {
   public function testTextIsSavedInAFormatTheSiteHas(): void {
     $this->addArticleFields();
     $this->assertNull(FilterFormat::load('basic_html'), 'The test site has no basic_html.');
-    $manager = $this->container->get('plugin.manager.tool');
-
     $bodies = [
       'a plain string' => 'The text',
       'a format the site does not have' => ['value' => 'The text', 'format' => 'basic_html'],
     ];
     foreach ($bodies as $case => $body) {
-      $tool = $manager->createInstance('mcp_create_content');
-      $tool->setInputValue('type', 'article');
-      $tool->setInputValue('title', $case);
-      $tool->setInputValue('fields', ['body' => $body]);
-      $tool->execute();
+      $tool = $this->runTool('mcp_create_content', [
+        'type' => 'article',
+        'title' => $case,
+        'fields' => ['body' => $body],
+      ]);
       $this->assertTrue($tool->getResult()->isSuccess(), $case . ': ' . $tool->getResult()->getMessage());
-      $item = Node::load($tool->getOutputValues()['nid'])->get('body');
+      $item = Node::load($this->outputsOf($tool)['nid'])->get('body');
       $this->assertSame('The text', $item->value, $case);
       $this->assertNotNull(FilterFormat::load((string) $item->format), $case . ': saved with the format "' . $item->format . '", which this site does not have.');
       // What a visitor gets: the text, not nothing.
@@ -210,10 +192,10 @@ class ContentToolOutputValuesTest extends KernelTestBase {
     }
 
     // The same through an update.
-    $tool = $manager->createInstance('mcp_update_content');
-    $tool->setInputValue('nid', (int) Node::load(1)->id());
-    $tool->setInputValue('updates', ['body' => 'Another text']);
-    $tool->execute();
+    $tool = $this->runTool('mcp_update_content', [
+      'nid' => (int) Node::load(1)->id(),
+      'updates' => ['body' => 'Another text'],
+    ]);
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
     $this->container->get('entity_type.manager')->getStorage('node')->resetCache();
     $item = Node::load(1)->get('body');
@@ -223,22 +205,22 @@ class ContentToolOutputValuesTest extends KernelTestBase {
     // A site that has basic_html, and a user who may not use it, gets the
     // fallback format: Drupal would refuse basic_html for that user.
     FilterFormat::create(['format' => 'basic_html', 'name' => 'Basic HTML'])->save();
-    $tool = $manager->createInstance('mcp_create_content');
-    $tool->setInputValue('type', 'article');
-    $tool->setInputValue('title', 'Not for me');
-    $tool->setInputValue('fields', ['body' => 'The text']);
-    $tool->execute();
+    $tool = $this->runTool('mcp_create_content', [
+      'type' => 'article',
+      'title' => 'Not for me',
+      'fields' => ['body' => 'The text'],
+    ]);
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
-    $this->assertSame('plain_text', Node::load($tool->getOutputValues()['nid'])->get('body')->format);
+    $this->assertSame('plain_text', Node::load($this->outputsOf($tool)['nid'])->get('body')->format);
 
     // A user who may use it gets it, as before.
-    $this->setUpCurrentUser([], ['bypass node access', 'administer nodes', 'use text format basic_html']);
-    $tool = $manager->createInstance('mcp_create_content');
-    $tool->setInputValue('type', 'article');
-    $tool->setInputValue('title', 'With basic_html');
-    $tool->setInputValue('fields', ['body' => 'The text']);
-    $tool->execute();
-    $this->assertSame('basic_html', Node::load($tool->getOutputValues()['nid'])->get('body')->format);
+    $this->setUpCurrentUser([], ['mcp_tools use content', 'bypass node access', 'administer nodes', 'use text format basic_html']);
+    $tool = $this->runTool('mcp_create_content', [
+      'type' => 'article',
+      'title' => 'With basic_html',
+      'fields' => ['body' => 'The text'],
+    ]);
+    $this->assertSame('basic_html', Node::load($this->outputsOf($tool)['nid'])->get('body')->format);
   }
 
   /**
@@ -261,16 +243,13 @@ class ContentToolOutputValuesTest extends KernelTestBase {
     $node = Node::create(['type' => 'article', 'title' => 'Before', 'langcode' => 'en']);
     $node->save();
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_update_content');
-    $tool->setInputValue('nid', (int) $node->id());
-    $tool->setInputValue('updates', ['title' => 'After']);
-    $tool->execute();
+    $tool = $this->runTool('mcp_update_content', ['nid' => (int) $node->id(), 'updates' => ['title' => 'After']]);
 
     $result = $tool->getResult();
     $this->assertTrue($result->isSuccess(), (string) $result->getMessage());
-    $this->assertOutputsHaveDeclaredTypes($tool, (string) $tool->getPluginId());
+    $this->assertOutputsHaveDeclaredTypes($tool, 'mcp_update_content');
 
-    $values = $tool->getOutputValues();
+    $values = $this->outputsOf($tool);
     $this->assertSame('After', $values['title']);
     $this->assertSame('en', $values['language']);
     $this->assertNull($values['paragraph_fields_updated'], 'Translate-only output is NULL on a source-language update.');

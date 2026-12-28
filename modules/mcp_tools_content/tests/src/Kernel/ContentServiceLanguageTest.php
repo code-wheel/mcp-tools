@@ -16,6 +16,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * Tests the delete safety guard and per-language delete of ContentService.
@@ -26,6 +27,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 class ContentServiceLanguageTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -73,7 +75,7 @@ class ContentServiceLanguageTest extends KernelTestBase {
     // An editor who may edit and delete any content (tools follow entity
     // access on a new site).
     // Publishing is for 'administer nodes', as on the node form.
-    $this->setUpCurrentUser([], ['bypass node access', 'administer nodes']);
+    $this->setUpCurrentUser([], ['mcp_tools use content', 'bypass node access', 'administer nodes']);
     $this->config('mcp_tools.settings')
       ->set('access.allowed_scopes', ['read', 'write'])
       ->set('access.read_only_mode', FALSE)
@@ -376,13 +378,13 @@ class ContentServiceLanguageTest extends KernelTestBase {
     $node->getTranslation('it')->setPublished();
     $node->save();
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_publish_content');
-    $tool->setInputValue('nid', (int) $node->id());
-    $tool->setInputValue('publish', FALSE);
-    $tool->setInputValue('language', 'it');
-    $tool->execute();
+    $tool = $this->runTool('mcp_publish_content', [
+      'nid' => (int) $node->id(),
+      'publish' => FALSE,
+      'language' => 'it',
+    ]);
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
-    $values = $tool->getOutputValues();
+    $values = $this->outputsOf($tool);
     $this->assertSame('it', $values['language']);
     $this->assertSame(['en' => 'published', 'it' => 'unpublished'], $values['languages']);
     $this->assertTrue($this->reload((int) $node->id())->isPublished());

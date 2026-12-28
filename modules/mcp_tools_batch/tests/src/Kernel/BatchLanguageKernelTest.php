@@ -11,6 +11,7 @@ use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * Batch publish can publish one language version of many items.
@@ -24,6 +25,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class BatchLanguageKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -58,11 +60,7 @@ final class BatchLanguageKernelTest extends KernelTestBase {
     $english = Node::create(['type' => 'page', 'title' => 'English only', 'status' => 0]);
     $english->save();
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_batch_publish');
-    foreach (['ids' => [...$ids, (int) $english->id()], 'publish' => TRUE, 'language' => 'fr'] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_batch_publish', ['ids' => [...$ids, (int) $english->id()], 'publish' => TRUE, 'language' => 'fr']);
     $out = $tool->getResult()->getContextValues();
     $this->assertSame(2, $out['processed_count'] ?? NULL, json_encode($out));
     $this->assertSame(1, $out['error_count']);

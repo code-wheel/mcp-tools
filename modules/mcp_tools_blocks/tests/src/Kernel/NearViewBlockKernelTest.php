@@ -10,6 +10,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A view's block given without its display is answered with the full id.
@@ -23,6 +24,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class NearViewBlockKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -50,11 +52,7 @@ final class NearViewBlockKernelTest extends KernelTestBase {
     $this->assertTrue($made['success'], (string) ($made['error'] ?? ''));
     $this->container->get('plugin.manager.block')->clearCachedDefinitions();
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_place_block');
-    foreach (['plugin_id' => 'views_block:newest_recipes', 'region' => 'content'] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_place_block', ['plugin_id' => 'views_block:newest_recipes', 'region' => 'content']);
     $this->assertFalse($tool->getResult()->isSuccess());
     $this->assertStringContainsString('views_block:newest_recipes-block_1', McpToolsToolBase::plainMessage($tool->getResult()->getMessage()), 'The block meant was not named.');
   }

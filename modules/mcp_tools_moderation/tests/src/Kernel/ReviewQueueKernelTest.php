@@ -12,6 +12,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 use Drupal\user\Entity\Role;
 
 /**
@@ -28,6 +29,7 @@ final class ReviewQueueKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -44,8 +46,7 @@ final class ReviewQueueKernelTest extends KernelTestBase {
     $this->installEntitySchema('user');
     $this->installConfig(['system', 'mcp_tools']);
     $this->setUpCurrentUser([], [], TRUE);
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_moderation_review_queue');
-    $tool->execute();
+    $tool = $this->runTool('mcp_moderation_review_queue');
     $result = $tool->getResult();
     $this->assertTrue($result->isSuccess(), 'Nothing waiting was answered as a failure: ' . McpToolsToolBase::plainMessage($result->getMessage()));
     $this->assertSame(0, $result->getContextValues()['total']);
@@ -77,8 +78,7 @@ final class ReviewQueueKernelTest extends KernelTestBase {
     $live->save();
     Node::create(['type' => 'article', 'title' => 'Gone', 'moderation_state' => 'archived'])->save();
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_moderation_review_queue');
-    $tool->execute();
+    $tool = $this->runTool('mcp_moderation_review_queue');
     $result = $tool->getResult();
     $this->assertTrue($result->isSuccess(), McpToolsToolBase::plainMessage($result->getMessage()));
     $queue = $result->getContextValues()['queue'];

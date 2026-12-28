@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Drupal\file\Entity\File;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * The keys an output's text names are the keys of the answer.
@@ -22,6 +23,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class OutputTextKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -51,11 +53,10 @@ final class OutputTextKernelTest extends KernelTestBase {
    */
   #[DataProvider('outputs')]
   public function testTheKeysTheTextNamesAreThere(string $tool, string $output, array $keys): void {
-    $instance = $this->container->get('plugin.manager.tool')->createInstance($tool);
-    $instance->execute();
+    $instance = $this->runTool($tool);
     $this->assertTrue($instance->getResult()->isSuccess(), (string) $instance->getResult()->getMessage());
     $text = (string) $this->container->get('plugin.manager.tool')->getDefinition($tool)->getOutputDefinition($output)->getDescription();
-    $items = $instance->getOutputValues()[$output];
+    $items = $this->outputsOf($instance)[$output];
     $first = (array) reset($items);
     foreach ($keys as $key) {
       // As a word: "filesize" does not name size.

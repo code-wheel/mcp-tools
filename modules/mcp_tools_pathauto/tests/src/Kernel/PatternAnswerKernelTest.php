@@ -10,6 +10,7 @@ use Drupal\node\Entity\NodeType;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\pathauto\Entity\PathautoPattern;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A pattern made by the tool is answered as Pathauto stored it.
@@ -23,6 +24,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class PatternAnswerKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -39,11 +41,7 @@ final class PatternAnswerKernelTest extends KernelTestBase {
     $this->setUpCurrentUser([], [], TRUE);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_pathauto_create');
-    foreach (['id' => 'articles', 'label' => 'Articles', 'pattern' => ' articles/[node:title] ', 'entity_type' => 'node'] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_pathauto_create', ['id' => 'articles', 'label' => 'Articles', 'pattern' => ' articles/[node:title] ', 'entity_type' => 'node']);
     $result = $tool->getResult();
     $this->assertTrue($result->isSuccess());
     $stored = PathautoPattern::load('articles')->getPattern();
@@ -53,11 +51,7 @@ final class PatternAnswerKernelTest extends KernelTestBase {
     // A bundle the entity type does not have is refused: the pattern would
     // match nothing, and the README said bundles are checked.
     NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_pathauto_create');
-    foreach (['id' => 'typo', 'label' => 'Typo', 'pattern' => 'a/[node:title]', 'entity_type' => 'node', 'bundle' => 'artcile'] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_pathauto_create', ['id' => 'typo', 'label' => 'Typo', 'pattern' => 'a/[node:title]', 'entity_type' => 'node', 'bundle' => 'artcile']);
     $this->assertFalse($tool->getResult()->isSuccess(), 'A pattern for a bundle that is not there was made.');
     $this->assertNull(PathautoPattern::load('typo'));
     $this->assertStringContainsString('article', (string) $tool->getResult()->getMessage());

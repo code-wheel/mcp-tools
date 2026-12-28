@@ -26,6 +26,7 @@ Common issues and fixes for MCP Tools.
 ## STDIO (mcp_tools_stdio)
 
 - Ensure `mcp_tools_stdio` is enabled.
+- **"Instead of calling drush, call dr"**, or a client that stopped connecting after an update to Drush 15: Drush 15 has no `drush` command. In the client's config, put the full path of the site's `vendor/bin/dr` in place of `drush`, take out `--root`, and write `--uri` as `--url`. Or run `vendor/bin/dr mcp-tools:setup` again: it makes that change to an entry it wrote and keeps its options. (Setup also enables the site-building submodules and the safety settings, as on a new site: change the line by hand on a site you narrowed.)
 - Run `drush mcp-tools:serve --uid=1` (or a dedicated MCP user) to avoid anonymous access.
 - **Changes made elsewhere do not show**: the server is one long-running process. It reads content, config, State, permissions and field lists fresh on every call. A new language, a workflow put on a content type, or a newly installed module only show after the client restarts the server.
 

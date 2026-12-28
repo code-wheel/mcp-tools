@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Drupal\image\Entity\ImageStyle;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * An effect is added the way Drupal's image style form adds one.
@@ -21,6 +22,7 @@ use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 final class AddEffectKernelTest extends KernelTestBase {
 
   use ActsAsSiteAdminTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -90,12 +92,9 @@ final class AddEffectKernelTest extends KernelTestBase {
     // Not about who may: see ActsAsSiteAdminTrait.
     $this->actAsSiteAdmin();
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_image_styles_create');
-    $tool->setInputValue('id', 'hero');
-    $tool->setInputValue('label', 'Hero');
-    $tool->execute();
+    $tool = $this->runTool('mcp_image_styles_create', ['id' => 'hero', 'label' => 'Hero']);
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
-    $this->assertSame('hero', $tool->getOutputValues()['id'] ?? NULL);
+    $this->assertSame('hero', $this->outputsOf($tool)['id'] ?? NULL);
   }
 
 }

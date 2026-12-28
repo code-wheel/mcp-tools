@@ -10,6 +10,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * The text in configuration gets a language version.
@@ -25,6 +26,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class TranslateConfigKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -69,11 +71,7 @@ final class TranslateConfigKernelTest extends KernelTestBase {
    *   Success, the message and the data.
    */
   private function call(string $id, array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($id);
-    foreach ($input as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool($id, $input);
     $result = $tool->getResult();
     return [$result->isSuccess(), McpToolsToolBase::plainMessage($result->getMessage()), $result->getContextValues()];
   }

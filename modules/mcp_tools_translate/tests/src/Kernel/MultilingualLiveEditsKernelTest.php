@@ -14,6 +14,7 @@ use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * On a site with languages and no moderation, every edit is live.
@@ -29,6 +30,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class MultilingualLiveEditsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -76,11 +78,7 @@ final class MultilingualLiveEditsKernelTest extends KernelTestBase {
    *   Success, and the message.
    */
   private function call(string $id, array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($id);
-    foreach ($input + ['nid' => $this->nid] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool($id, $input + ['nid' => $this->nid]);
     return [$tool->getResult()->isSuccess(), McpToolsToolBase::plainMessage($tool->getResult()->getMessage())];
   }
 

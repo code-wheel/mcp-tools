@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * The cache and cron status tools say what they found.
@@ -20,6 +21,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class StatusToolsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -35,10 +37,9 @@ final class StatusToolsKernelTest extends KernelTestBase {
     $this->installConfig(['system', 'mcp_tools']);
     $this->setUpCurrentUser([], [], TRUE);
     foreach (['mcp_cache_get_status' => ['total_bins', 'bins'], 'mcp_cron_get_status' => ['last_run', 'is_overdue']] as $tool => $outputs) {
-      $instance = $this->container->get('plugin.manager.tool')->createInstance($tool);
-      $instance->execute();
+      $instance = $this->runTool($tool);
       $this->assertTrue($instance->getResult()->isSuccess(), (string) $instance->getResult()->getMessage());
-      $values = $instance->getOutputValues();
+      $values = $this->outputsOf($instance);
       foreach ($outputs as $output) {
         $this->assertNotNull($values[$output] ?? NULL, "$tool said success with $output empty.");
       }

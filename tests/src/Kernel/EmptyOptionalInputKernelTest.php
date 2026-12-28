@@ -11,6 +11,7 @@ use Drupal\Tests\mcp_tools\Traits\DeclaredOutputTypesTrait;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * Tests that an empty string for an optional filter means "no filter".
@@ -25,6 +26,7 @@ final class EmptyOptionalInputKernelTest extends KernelTestBase {
   use DeclaredOutputTypesTrait;
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -70,14 +72,10 @@ final class EmptyOptionalInputKernelTest extends KernelTestBase {
    * Runs mcp_tools_get_recent_content and returns its outputs.
    */
   private function runRecentContent(array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_tools_get_recent_content');
-    foreach ($input as $name => $value) {
-      $tool->setInputValue($name, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_tools_get_recent_content', $input);
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
-    $this->assertOutputsHaveDeclaredTypes($tool, (string) $tool->getPluginId());
-    return $tool->getOutputValues();
+    $this->assertOutputsHaveDeclaredTypes($tool, 'mcp_tools_get_recent_content');
+    return $this->outputsOf($tool);
   }
 
 }

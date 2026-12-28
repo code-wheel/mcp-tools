@@ -16,6 +16,7 @@ use Drupal\paragraphs\Entity\ParagraphsType;
 use Drupal\paragraphs\ParagraphInterface;
 use Drupal\Tests\mcp_tools\Traits\DeclaredOutputTypesTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * Runs a multilingual node with paragraphs through the tool plugins.
@@ -34,6 +35,7 @@ class TranslationToolFlowKernelTest extends KernelTestBase {
 
   use DeclaredOutputTypesTrait;
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -119,16 +121,16 @@ class TranslationToolFlowKernelTest extends KernelTestBase {
    * Shared paragraphs: create, read, translate, update, unpublish, delete.
    */
   public function testSharedParagraphFlow(): void {
-    $this->assertSame(1, $this->runTool('mcp_paragraphs_list_types', [])['total']);
-    $this->assertSame('text_block', $this->runTool('mcp_paragraphs_get_type', ['id' => 'text_block'])['id']);
+    $this->assertSame(1, $this->runForOutputs('mcp_paragraphs_list_types', [])['total']);
+    $this->assertSame('text_block', $this->runForOutputs('mcp_paragraphs_get_type', ['id' => 'text_block'])['id']);
 
     [$nid, $pid] = $this->createArticle();
 
-    $source = $this->runTool('mcp_get_translatable_content', ['nid' => $nid]);
+    $source = $this->runForOutputs('mcp_get_translatable_content', ['nid' => $nid]);
     $this->assertSame(['en'], $source['existing_translations']);
     $this->assertArrayHasKey($pid, $source['paragraphs']);
 
-    $status = $this->runTool('mcp_get_translation_status', ['nid' => $nid]);
+    $status = $this->runForOutputs('mcp_get_translation_status', ['nid' => $nid]);
     $this->assertFalse($status['languages']['fr']['has_translation']);
 
     // Translate everything the source lists, as the tool asks.
@@ -141,7 +143,7 @@ class TranslationToolFlowKernelTest extends KernelTestBase {
         $translations['paragraphs'][$id][$field] = '<p>FR texte</p>';
       }
     }
-    $translated = $this->runTool('mcp_translate_content', [
+    $translated = $this->runForOutputs('mcp_translate_content', [
       'nid' => $nid,
       'language' => 'fr',
       'translations' => $translations,
@@ -154,10 +156,10 @@ class TranslationToolFlowKernelTest extends KernelTestBase {
     $this->assertTrue($paragraph->hasTranslation('fr'), 'The shared paragraph got its own translation.');
     $this->assertSame('<p>FR texte</p>', $paragraph->getTranslation('fr')->get('field_text')->value);
 
-    $status = $this->runTool('mcp_get_translation_status', ['nid' => $nid]);
+    $status = $this->runForOutputs('mcp_get_translation_status', ['nid' => $nid]);
     $this->assertTrue($status['languages']['fr']['has_translation']);
 
-    $updated = $this->runTool('mcp_update_content', [
+    $updated = $this->runForOutputs('mcp_update_content', [
       'nid' => $nid,
       'language' => 'fr',
       'updates' => [
@@ -177,14 +179,14 @@ class TranslationToolFlowKernelTest extends KernelTestBase {
     $this->assertSame('<p>FR texte 2</p>', $paragraph->getTranslation('fr')->get('field_text')->value);
     $this->assertSame('<p>EN text</p>', $paragraph->get('field_text')->value, 'The source paragraph is untouched.');
 
-    $this->runTool('mcp_publish_content', ['nid' => $nid, 'publish' => FALSE]);
+    $this->runForOutputs('mcp_publish_content', ['nid' => $nid, 'publish' => FALSE]);
 
-    $deleted = $this->runTool('mcp_delete_content', ['nid' => $nid, 'language' => 'fr']);
+    $deleted = $this->runForOutputs('mcp_delete_content', ['nid' => $nid, 'language' => 'fr']);
     $this->assertSame(['en'], array_values($deleted['remaining_languages']));
 
     // A bare delete of the whole node is refused; a confirmed one works.
-    $this->runTool('mcp_delete_content', ['nid' => $nid], FALSE);
-    $this->runTool('mcp_delete_content', ['nid' => $nid, 'confirm_delete_all' => TRUE]);
+    $this->runForOutputs('mcp_delete_content', ['nid' => $nid], FALSE);
+    $this->runForOutputs('mcp_delete_content', ['nid' => $nid, 'confirm_delete_all' => TRUE]);
     $nodes->resetCache([$nid]);
     $this->assertNull($nodes->load($nid));
   }
@@ -200,7 +202,7 @@ class TranslationToolFlowKernelTest extends KernelTestBase {
 
     [$nid, $pid] = $this->createArticle();
 
-    $translated = $this->runTool('mcp_translate_content', [
+    $translated = $this->runForOutputs('mcp_translate_content', [
       'nid' => $nid,
       'language' => 'fr',
       'translations' => [
@@ -222,7 +224,7 @@ class TranslationToolFlowKernelTest extends KernelTestBase {
     $this->assertFalse($source->hasTranslation('fr'), 'The source paragraph is not translated in place.');
 
     // Updates are keyed by the source paragraph ID and land on the copy.
-    $this->runTool('mcp_update_content', [
+    $this->runForOutputs('mcp_update_content', [
       'nid' => $nid,
       'language' => 'fr',
       'updates' => ['paragraphs' => [$pid => ['field_text' => '<p>FR texte 2</p>']]],
@@ -235,17 +237,17 @@ class TranslationToolFlowKernelTest extends KernelTestBase {
    * Paragraph type and field management through the tools.
    */
   public function testParagraphTypeTools(): void {
-    $this->assertSame('quote', $this->runTool('mcp_paragraphs_create_type', ['id' => 'quote', 'label' => 'Quote'])['id']);
-    $field = $this->runTool('mcp_paragraphs_add_field', [
+    $this->assertSame('quote', $this->runForOutputs('mcp_paragraphs_create_type', ['id' => 'quote', 'label' => 'Quote'])['id']);
+    $field = $this->runForOutputs('mcp_paragraphs_add_field', [
       'bundle' => 'quote',
       'field_name' => 'source',
       'field_type' => 'string',
       'label' => 'Source',
     ]);
     $this->assertSame('quote', $field['bundle']);
-    $this->assertNotEmpty($this->runTool('mcp_paragraphs_get_type', ['id' => 'quote'])['fields']);
-    $this->runTool('mcp_paragraphs_delete_field', ['bundle' => 'quote', 'field_name' => $field['field_name']]);
-    $this->runTool('mcp_paragraphs_delete_type', ['id' => 'quote']);
+    $this->assertNotEmpty($this->runForOutputs('mcp_paragraphs_get_type', ['id' => 'quote'])['fields']);
+    $this->runForOutputs('mcp_paragraphs_delete_field', ['bundle' => 'quote', 'field_name' => $field['field_name']]);
+    $this->runForOutputs('mcp_paragraphs_delete_type', ['id' => 'quote']);
     $this->assertNull(ParagraphsType::load('quote'));
   }
 
@@ -256,7 +258,7 @@ class TranslationToolFlowKernelTest extends KernelTestBase {
    *   The node ID and the paragraph ID.
    */
   private function createArticle(): array {
-    $created = $this->runTool('mcp_create_content', [
+    $created = $this->runForOutputs('mcp_create_content', [
       'type' => 'article',
       'title' => 'EN title',
       'fields' => [
@@ -283,18 +285,14 @@ class TranslationToolFlowKernelTest extends KernelTestBase {
   /**
    * Executes a tool plugin and returns its validated outputs.
    */
-  private function runTool(string $id, array $input, bool $expectSuccess = TRUE): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($id);
-    foreach ($input as $name => $value) {
-      $tool->setInputValue($name, $value);
-    }
-    $tool->execute();
+  private function runForOutputs(string $id, array $input, bool $expectSuccess = TRUE): array {
+    $tool = $this->runTool($id, $input);
     $result = $tool->getResult();
     $this->assertSame($expectSuccess, $result->isSuccess(), $id . ': ' . $result->getMessage());
     if ($expectSuccess) {
       $this->assertOutputsHaveDeclaredTypes($tool, $id);
     }
-    return $expectSuccess ? $tool->getOutputValues() : [];
+    return $expectSuccess ? $this->outputsOf($tool) : [];
   }
 
 }

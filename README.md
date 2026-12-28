@@ -97,7 +97,10 @@ drush mcp-tools:setup
 ```
 
 (Drush offers a module's commands once it is enabled, hence the second
-line.) `mcp-tools:setup` enables the server (STDIO) and the site-building tool
+line. On Drush 15, type `vendor/bin/dr` wherever these docs say `drush`:
+Drush 15 has no `drush` command and adds its own to core's `dr`. Without
+Drush, `dr` runs our commands too, but not `config:set` and others of
+Drush's.) `mcp-tools:setup` enables the server (STDIO) and the site-building tool
 submodules, turns the safety on (a yes before anything destructive, the
 audit log), turns write limits on with room when they are off (120 writes
 a minute; a new site has them on already), and writes `.mcp.json` for Claude Code in the project root,

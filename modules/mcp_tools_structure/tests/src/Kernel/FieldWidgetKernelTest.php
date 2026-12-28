@@ -13,6 +13,7 @@ use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * How a field is edited: widget, its settings, order, hidden.
@@ -26,6 +27,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class FieldWidgetKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -62,11 +64,7 @@ final class FieldWidgetKernelTest extends KernelTestBase {
    *   Success, and the message.
    */
   private function widget(array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_structure_set_field_widget');
-    foreach ($input + ['bundle' => 'page'] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_structure_set_field_widget', $input + ['bundle' => 'page']);
     return [$tool->getResult()->isSuccess(), McpToolsToolBase::plainMessage($tool->getResult()->getMessage())];
   }
 

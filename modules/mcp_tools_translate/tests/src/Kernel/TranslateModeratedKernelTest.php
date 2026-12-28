@@ -12,6 +12,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A new translation of moderated content waits as a draft.
@@ -26,6 +27,7 @@ final class TranslateModeratedKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -110,11 +112,7 @@ final class TranslateModeratedKernelTest extends KernelTestBase {
     $this->assertSame('draft', $latest->getTranslation('fr')->get('moderation_state')->value);
 
     // The way on the answer names reaches the translation: language.
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_moderation_set_state');
-    foreach (['entity_type' => 'node', 'entity_id' => $nid, 'state' => 'published', 'language' => 'fr'] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_moderation_set_state', ['entity_type' => 'node', 'entity_id' => $nid, 'state' => 'published', 'language' => 'fr']);
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
     $storage->resetCache();
     $live = $storage->load($nid);

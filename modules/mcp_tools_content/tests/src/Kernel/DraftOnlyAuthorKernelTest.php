@@ -13,6 +13,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 use Drupal\user\Entity\User;
 
 /**
@@ -32,6 +33,7 @@ final class DraftOnlyAuthorKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -95,10 +97,10 @@ final class DraftOnlyAuthorKernelTest extends KernelTestBase {
    * The edit tool makes the author's change a draft, as Drupal's form does.
    */
   public function testTheEditIsADraft(): void {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_update_content');
-    $tool->setInputValue('nid', $this->nid);
-    $tool->setInputValue('updates', ['title' => 'Opening hours, new']);
-    $tool->execute();
+    $tool = $this->runTool('mcp_update_content', [
+      'nid' => $this->nid,
+      'updates' => ['title' => 'Opening hours, new'],
+    ]);
     $result = $tool->getResult();
     $said = McpToolsToolBase::plainMessage($result->getMessage());
     $this->assertSame('Opening hours', $this->live()->getTitle(), 'The author published past the workflow: ' . $said);
@@ -137,10 +139,10 @@ final class DraftOnlyAuthorKernelTest extends KernelTestBase {
     $node->setNewRevision(TRUE);
     $node->save();
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_update_content');
-    $tool->setInputValue('nid', $this->nid);
-    $tool->setInputValue('updates', ['title' => 'Opening hours, old']);
-    $tool->execute();
+    $tool = $this->runTool('mcp_update_content', [
+      'nid' => $this->nid,
+      'updates' => ['title' => 'Opening hours, old'],
+    ]);
     $this->assertTrue($tool->getResult()->isSuccess(), 'An edit of archived content failed: ' . McpToolsToolBase::plainMessage($tool->getResult()->getMessage()));
     $this->assertSame('Opening hours, old', $this->newest()->getTitle());
 

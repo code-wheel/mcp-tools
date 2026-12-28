@@ -17,6 +17,7 @@ use Drupal\mcp_tools\Mcp\ToolInputValidator;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 use Mcp\Schema\JsonRpc\Response;
 use Mcp\Schema\Request\CallToolRequest;
 use Mcp\Server\Session\SessionInterface;
@@ -36,6 +37,7 @@ use Psr\Log\NullLogger;
 final class ContentListingKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -70,13 +72,9 @@ final class ContentListingKernelTest extends KernelTestBase {
    * Runs a tool the way the server does, and gives back its outputs.
    */
   private function callTool(string $tool, array $values): array {
-    $instance = $this->container->get('plugin.manager.tool')->createInstance($tool);
-    foreach ($values as $name => $value) {
-      $instance->setInputValue($name, $value);
-    }
-    $instance->execute();
+    $instance = $this->runTool($tool, $values);
     $this->assertTrue($instance->getResult()->isSuccess(), (string) $instance->getResult()->getMessage());
-    return $instance->getOutputValues();
+    return $this->outputsOf($instance);
   }
 
   /**
@@ -137,9 +135,7 @@ final class ContentListingKernelTest extends KernelTestBase {
    */
   public function testAChoiceThatIsNoneIsRefused(): void {
     foreach ([['mcp_tools_analyze_watchdog', 'mode', 'error', 'mode is summary, errors or recent'], ['mcp_tools_get_recent_content', 'sort', 'title', 'sort is created or changed']] as [$tool, $input, $given, $said]) {
-      $instance = $this->container->get('plugin.manager.tool')->createInstance($tool);
-      $instance->setInputValue($input, $given);
-      $instance->execute();
+      $instance = $this->runTool($tool, [$input => $given]);
       $this->assertFalse($instance->getResult()->isSuccess(), "$tool took $input '$given' as its default.");
       $this->assertStringContainsString($said, (string) $instance->getResult()->getMessage());
     }

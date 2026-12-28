@@ -26,6 +26,10 @@ for your site.
 }
 ```
 
+On Drush 15, or without Drush, the command is the site's own
+`/path/to/drupal/vendor/bin/dr`, without `--root` (in DDEV: `ddev exec
+dr`). `mcp-tools:client-config` and `mcp-tools:setup` write the right one.
+
 Use `--scope=read` for a connection that cannot change anything. A
 server profile (`--server=staging`) can set the scopes and gateway mode
 for you. No connection gets more scopes than the site allows: see

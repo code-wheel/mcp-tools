@@ -14,6 +14,7 @@ use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A part of a text is changed without sending the whole text back.
@@ -28,6 +29,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class EditTextKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -71,11 +73,7 @@ final class EditTextKernelTest extends KernelTestBase {
    *   Success, the message and the data.
    */
   private function edit(array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_content_edit_text');
-    foreach ($input + ['nid' => $this->nid, 'field' => 'text'] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_content_edit_text', $input + ['nid' => $this->nid, 'field' => 'text']);
     $result = $tool->getResult();
     return [$result->isSuccess(), McpToolsToolBase::plainMessage($result->getMessage()), $result->getContextValues()];
   }
@@ -139,9 +137,10 @@ final class EditTextKernelTest extends KernelTestBase {
    * The save goes the way of mcp_update_content: Drupal's access decides.
    */
   public function testAccessDecides(): void {
-    $this->setUpCurrentUser([], ['access content']);
+    $this->setUpCurrentUser([], ['mcp_tools use content', 'access content']);
     [$ok, $message] = $this->edit(['append' => 'x']);
     $this->assertFalse($ok, 'A user who may not edit the content changed it.');
+    $this->assertStringNotContainsString("'mcp_tools use", $message, 'The tool itself has to refuse, not its permission.');
     $this->assertSame('<p>We open at 9. We close at 5. Call us at 5.</p>', $this->stored()[0]);
   }
 

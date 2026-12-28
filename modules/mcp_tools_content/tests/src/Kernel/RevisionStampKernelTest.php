@@ -10,6 +10,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A change made by a tool says who made it and when, as a form's does.
@@ -26,6 +27,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class RevisionStampKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -74,12 +76,8 @@ final class RevisionStampKernelTest extends KernelTestBase {
    * Runs a tool through Tool API, as a call does.
    */
   private function call(string $id, array $input): void {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($id);
-    foreach ($input as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
     $this->anHourIntoTheSession();
-    $tool->execute();
+    $tool = $this->runTool($id, $input);
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
   }
 

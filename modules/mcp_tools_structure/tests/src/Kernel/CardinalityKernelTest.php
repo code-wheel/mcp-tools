@@ -11,6 +11,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A field that takes no values is refused, with what to give instead.
@@ -25,6 +26,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class CardinalityKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -54,11 +56,7 @@ final class CardinalityKernelTest extends KernelTestBase {
    *   Success, and the message.
    */
   private function call(string $id, array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($id);
-    foreach ($input as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool($id, $input);
     return [$tool->getResult()->isSuccess(), McpToolsToolBase::plainMessage($tool->getResult()->getMessage())];
   }
 

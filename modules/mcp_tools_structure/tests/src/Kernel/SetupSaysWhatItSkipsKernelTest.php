@@ -11,6 +11,7 @@ use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\NodeType;
 use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * The two setup tools do what they are given, or say what they cannot.
@@ -24,6 +25,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class SetupSaysWhatItSkipsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -54,11 +56,7 @@ final class SetupSaysWhatItSkipsKernelTest extends KernelTestBase {
    *   Success, and the message.
    */
   private function call(string $id, array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($id);
-    foreach ($input as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool($id, $input);
     return [$tool->getResult()->isSuccess(), McpToolsToolBase::plainMessage($tool->getResult()->getMessage())];
   }
 

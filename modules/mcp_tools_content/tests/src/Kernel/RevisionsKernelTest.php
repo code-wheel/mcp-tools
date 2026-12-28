@@ -12,6 +12,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * The revisions of content: listed, compared, and one restored.
@@ -27,6 +28,7 @@ final class RevisionsKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -61,11 +63,7 @@ final class RevisionsKernelTest extends KernelTestBase {
    *   Success, the message and the data.
    */
   private function call(string $id, array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($id);
-    foreach ($input as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool($id, $input);
     $result = $tool->getResult();
     return [$result->isSuccess(), McpToolsToolBase::plainMessage($result->getMessage()), $result->getContextValues()];
   }
@@ -147,11 +145,13 @@ final class RevisionsKernelTest extends KernelTestBase {
    */
   public function testRevisionAccessDecides(): void {
     [$nid, $ids] = $this->pageWithHistory();
-    $this->setUpCurrentUser([], ['access content', 'edit any page content']);
-    [$ok] = $this->call('mcp_content_list_revisions', ['nid' => $nid]);
+    $this->setUpCurrentUser([], ['mcp_tools use content', 'access content', 'edit any page content']);
+    [$ok, $said] = $this->call('mcp_content_list_revisions', ['nid' => $nid]);
     $this->assertFalse($ok, 'Revisions were listed without the permission to view them.');
-    [$ok] = $this->call('mcp_content_restore_revision', ['nid' => $nid, 'revision_id' => $ids[0]]);
+    $this->assertStringNotContainsString("'mcp_tools use", $said, 'The tool itself has to refuse, not its permission.');
+    [$ok, $said] = $this->call('mcp_content_restore_revision', ['nid' => $nid, 'revision_id' => $ids[0]]);
     $this->assertFalse($ok, 'A revision was restored without the permission to revert.');
+    $this->assertStringNotContainsString("'mcp_tools use", $said, 'The tool itself has to refuse, not its permission.');
   }
 
 }

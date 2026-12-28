@@ -15,6 +15,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 use Drupal\tool\Tool\ToolDefinition;
 
 /**
@@ -25,6 +26,7 @@ use Drupal\tool\Tool\ToolDefinition;
 class ContentTranslationServiceKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -85,7 +87,7 @@ class ContentTranslationServiceKernelTest extends KernelTestBase {
     ])->save();
 
     // A translator as Drupal's forms want one (tools follow entity access).
-    $this->setUpCurrentUser([], ['access content', 'translate article node', 'create content translations', 'update content translations']);
+    $this->setUpCurrentUser([], ['mcp_tools use content', 'mcp_tools use translation', 'access content', 'translate article node', 'create content translations', 'update content translations']);
     $this->config('mcp_tools.settings')
       ->set('access.allowed_scopes', ['read', 'write'])
       ->set('access.read_only_mode', FALSE)
@@ -227,16 +229,16 @@ class ContentTranslationServiceKernelTest extends KernelTestBase {
       'field_body' => 'FR corps',
     ]);
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_update_content');
-    $tool->setInputValue('nid', $nid);
-    $tool->setInputValue('language', 'fr');
-    $tool->setInputValue('updates', ['title' => 'FR via plugin']);
-    $tool->execute();
+    $tool = $this->runTool('mcp_update_content', [
+      'nid' => $nid,
+      'language' => 'fr',
+      'updates' => ['title' => 'FR via plugin'],
+    ]);
 
     $result = $tool->getResult();
     $this->assertTrue($result->isSuccess(), (string) $result->getMessage());
 
-    $values = $tool->getOutputValues();
+    $values = $this->outputsOf($tool);
     $this->assertSame('fr', $values['language']);
     $this->assertSame('FR via plugin', $this->reload($nid)->getTranslation('fr')->getTitle());
     $this->assertSame('EN title', $this->reload($nid)->getTitle());
@@ -258,13 +260,11 @@ class ContentTranslationServiceKernelTest extends KernelTestBase {
     ]);
 
     $manager = $this->container->get('plugin.manager.tool');
-    $tool = $manager->createInstance('mcp_get_translatable_content');
-    $tool->setInputValue('nid', $nid);
-    $tool->execute();
+    $tool = $this->runTool('mcp_get_translatable_content', ['nid' => $nid]);
 
     $result = $tool->getResult();
     $this->assertTrue($result->isSuccess(), (string) $result->getMessage());
-    $existing = $tool->getOutputValues()['existing_translations'];
+    $existing = $this->outputsOf($tool)['existing_translations'];
     $this->assertTrue(array_is_list($existing));
     $this->assertEqualsCanonicalizing(['en', 'fr'], $existing);
 

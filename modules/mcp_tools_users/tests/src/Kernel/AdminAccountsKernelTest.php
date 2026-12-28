@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 
@@ -27,6 +28,7 @@ use Drupal\user\Entity\User;
 final class AdminAccountsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -71,17 +73,13 @@ final class AdminAccountsKernelTest extends KernelTestBase {
    * Runs a tool and gives back whether it said yes, and the user as stored.
    */
   private function callTool(string $tool, array $input, ?int $uid = NULL): array {
-    $plugin = $this->container->get('plugin.manager.tool')->createInstance($tool);
-    foreach ($input as $name => $value) {
-      $plugin->setInputValue($name, $value);
-    }
-    $plugin->execute();
+    $plugin = $this->runTool($tool, $input);
     $storage = $this->container->get('entity_type.manager')->getStorage('user');
     $storage->resetCache();
     // What a caller reads: the tool's own message when it gave one.
     $message = (string) $plugin->getResult()->getMessage();
     if ($plugin->getResult()->isSuccess()) {
-      $message = (string) ($plugin->getOutputValues()['message'] ?? $message);
+      $message = (string) ($this->outputsOf($plugin)['message'] ?? $message);
     }
     return [$plugin->getResult()->isSuccess(), $uid === NULL ? NULL : $storage->load($uid), $message];
   }

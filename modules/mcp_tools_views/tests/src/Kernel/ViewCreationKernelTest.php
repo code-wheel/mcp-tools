@@ -15,6 +15,7 @@ use Drupal\Tests\mcp_tools\Traits\ActsAsSiteAdminTrait;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 use Drupal\views\Entity\View;
 use Drupal\views\Plugin\views\field\Broken;
 
@@ -33,6 +34,7 @@ final class ViewCreationKernelTest extends KernelTestBase {
   use ActsAsSiteAdminTrait;
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -253,11 +255,7 @@ final class ViewCreationKernelTest extends KernelTestBase {
     if ($this->container->get('current_user')->isAnonymous()) {
       $this->actAsSiteAdmin();
     }
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($name);
-    foreach ($input as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool($name, $input);
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
   }
 
@@ -385,11 +383,7 @@ final class ViewCreationKernelTest extends KernelTestBase {
     NodeType::create(['type' => 'event', 'name' => 'Event'])->save();
     Node::create(['type' => 'event', 'title' => 'Event 1', 'status' => 1])->save();
     $answer = function (string $tool, array $input): array {
-      $instance = $this->container->get('plugin.manager.tool')->createInstance($tool);
-      foreach ($input as $key => $value) {
-        $instance->setInputValue($key, $value);
-      }
-      $instance->execute();
+      $instance = $this->runTool($tool, $input);
       $this->assertTrue($instance->getResult()->isSuccess(), (string) $instance->getResult()->getMessage());
       return $instance->getResult()->getContextValues() + ['message' => (string) $instance->getResult()->getMessage()];
     };

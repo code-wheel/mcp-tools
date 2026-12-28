@@ -114,7 +114,7 @@ final class SchedulerServiceTest extends UnitTestCase {
     $types = $this->createMock(EntityStorageInterface::class);
     $types->method('load')->with('article')->willReturn($type);
 
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')->willReturnMap([['node', $nodes], ['node_type', $types]]);
     return $entityTypeManager;
   }

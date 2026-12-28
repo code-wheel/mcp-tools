@@ -11,6 +11,7 @@ use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\taxonomy\Entity\Term;
 use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A term that is there can be renamed and moved.
@@ -24,6 +25,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class TermUpdateKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -54,11 +56,7 @@ final class TermUpdateKernelTest extends KernelTestBase {
    *   Success, and the message.
    */
   private function update(array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_structure_update_term');
-    foreach ($input as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_structure_update_term', $input);
     // The text a client gets, not the escaped one a web page shows.
     return [$tool->getResult()->isSuccess(), McpToolsToolBase::plainMessage($tool->getResult()->getMessage())];
   }
@@ -127,10 +125,11 @@ final class TermUpdateKernelTest extends KernelTestBase {
   public function testWhoMayNotEditTheTermIsRefused(): void {
     $term = Term::create(['vid' => 'tags', 'name' => 'Kept']);
     $term->save();
-    $this->setUpCurrentUser([], ['access content']);
+    $this->setUpCurrentUser([], ['mcp_tools use structure', 'access content']);
 
     [$ok, $said] = $this->update(['tid' => (int) $term->id(), 'name' => 'Changed']);
     $this->assertFalse($ok, $said);
+    $this->assertStringNotContainsString("'mcp_tools use", $said, 'The tool itself has to refuse, not its permission.');
     $this->assertSame('Kept', $this->stored((int) $term->id())[0]);
   }
 

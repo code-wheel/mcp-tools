@@ -12,6 +12,7 @@ use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\mcp_tools\Traits\ForeignToolTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 
@@ -32,6 +33,7 @@ final class RoleRulesKernelTest extends KernelTestBase {
 
   use ForeignToolTestTrait;
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -65,15 +67,11 @@ final class RoleRulesKernelTest extends KernelTestBase {
    * Runs a tool: whether it said yes, and what it said.
    */
   private function callTool(string $tool, array $input): array {
-    $plugin = $this->container->get('plugin.manager.tool')->createInstance($tool);
-    foreach ($input as $name => $value) {
-      $plugin->setInputValue($name, $value);
-    }
-    $plugin->execute();
+    $plugin = $this->runTool($tool, $input);
     $this->container->get('entity_type.manager')->getStorage('user_role')->resetCache();
     // A tool that worked says what it did in its "message" output.
     $result = $plugin->getResult();
-    $message = $result->isSuccess() ? ($plugin->getOutputValues()['message'] ?? '') : $result->getMessage();
+    $message = $result->isSuccess() ? ($this->outputsOf($plugin)['message'] ?? '') : $result->getMessage();
     return [$result->isSuccess(), (string) $message];
   }
 

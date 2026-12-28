@@ -11,6 +11,7 @@ use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * On a site with more than one language, recent content says each item's.
@@ -24,6 +25,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class RecentContentLanguageKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -37,11 +39,10 @@ final class RecentContentLanguageKernelTest extends KernelTestBase {
    * The recent content items, as the tool gives them.
    */
   private function items(): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_tools_get_recent_content');
-    $tool->execute();
+    $tool = $this->runTool('mcp_tools_get_recent_content');
     $this->assertTrue($tool->getResult()->isSuccess());
     $items = [];
-    foreach ($tool->getOutputValues()['content'] as $item) {
+    foreach ($this->outputsOf($tool)['content'] as $item) {
       $items[$item['title']] = $item;
     }
     return $items;

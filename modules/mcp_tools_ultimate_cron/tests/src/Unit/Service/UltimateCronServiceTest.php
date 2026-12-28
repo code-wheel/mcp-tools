@@ -23,8 +23,7 @@ final class UltimateCronServiceTest extends UnitTestCase {
 
     $entityTypeManager = $overrides['entity_type_manager'] ?? $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getStorage')
-      ->with('ultimate_cron_job')
-      ->willReturn($jobStorage);
+      ->willReturnMap([['ultimate_cron_job', $jobStorage]]);
 
     return new UltimateCronService(
       $entityTypeManager,
@@ -36,10 +35,10 @@ final class UltimateCronServiceTest extends UnitTestCase {
     $jobA = $this->createJobMock('b_job', 'Job B', 'system', TRUE, FALSE);
     $jobB = $this->createJobMock('a_job', 'Job A', 'node', TRUE, FALSE);
 
-    $jobStorage = $this->createMock(EntityStorageInterface::class);
+    $jobStorage = $this->createStub(EntityStorageInterface::class);
     $jobStorage->method('loadMultiple')->willReturn(['b_job' => $jobA, 'a_job' => $jobB]);
 
-    $database = $this->createMock(Connection::class);
+    $database = $this->createStub(Connection::class);
     $database->method('select')->willReturn($this->createEmptySelectMock());
 
     $service = $this->createService([
@@ -206,7 +205,7 @@ final class UltimateCronServiceTest extends UnitTestCase {
     $statement = $this->createStub(StatementInterface::class);
     $statement->method('fetchObject')->willReturn(FALSE);
 
-    $select = $this->createMock(SelectInterface::class);
+    $select = $this->createStub(SelectInterface::class);
     $select->method('fields')->willReturnSelf();
     $select->method('condition')->willReturnSelf();
     $select->method('orderBy')->willReturnSelf();
@@ -250,7 +249,7 @@ final class UltimateCronServiceTest extends UnitTestCase {
       }
 
     };
-    $jobStorage = $this->createMock(EntityStorageInterface::class);
+    $jobStorage = $this->createStub(EntityStorageInterface::class);
     $jobStorage->method('load')->willReturn($job);
     $result = $this->createService(['job_storage' => $jobStorage])->runJob('broken');
     $this->assertFalse($result['success'], 'A job that failed was "executed successfully".');

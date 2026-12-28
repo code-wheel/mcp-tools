@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Drupal\file\Entity\File;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * What the security audit of 1.0.0-beta43 found in the base module's reads.
@@ -22,6 +23,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class AuditReadsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -80,10 +82,9 @@ final class AuditReadsKernelTest extends KernelTestBase {
    * The discovery lists what the session may call, as the tool list does.
    */
   public function testTheDiscoveryListsOnlyWhatMayBeCalled(): void {
-    $this->setCurrentUser($this->createUser(['mcp_tools use structure', 'mcp_tools use site_health']));
+    $this->setCurrentUser($this->createUser(['mcp_tools use discovery', 'mcp_tools use structure', 'mcp_tools use site_health']));
     $this->container->get('mcp_tools.access_manager')->setScopes(['read']);
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_tools_list_available');
-    $tool->execute();
+    $tool = $this->runTool('mcp_tools_list_available');
     $listed = json_encode($tool->getResult()->getContextValues());
     $this->assertStringNotContainsString('mcp_structure_delete_role', $listed, 'A read-scope session was shown an admin tool.');
     $this->assertStringContainsString('mcp_structure_list_roles', $listed);

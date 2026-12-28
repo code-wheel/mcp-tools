@@ -15,6 +15,7 @@ use Drupal\node\Entity\NodeType;
 use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\paragraphs\Entity\ParagraphsType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A paragraph type in use is not deleted, with force or without.
@@ -29,6 +30,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class DeleteParagraphTypeKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -64,10 +66,7 @@ final class DeleteParagraphTypeKernelTest extends KernelTestBase {
    *   Success, and the message.
    */
   private function delete(string $id): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_paragraphs_delete_type');
-    $tool->setInputValue('id', $id);
-    $tool->setInputValue('force', TRUE);
-    $tool->execute();
+    $tool = $this->runTool('mcp_paragraphs_delete_type', ['id' => $id, 'force' => TRUE]);
     return [$tool->getResult()->isSuccess(), McpToolsToolBase::plainMessage($tool->getResult()->getMessage())];
   }
 

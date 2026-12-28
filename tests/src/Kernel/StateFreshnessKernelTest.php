@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\State\State;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * Tests that tools see State changed by another process.
@@ -22,6 +23,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class StateFreshnessKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -125,10 +127,9 @@ final class StateFreshnessKernelTest extends KernelTestBase {
    * Runs mcp_tools_check_cron_status and returns the last run timestamp.
    */
   private function lastCronRun(): mixed {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_tools_check_cron_status');
-    $tool->execute();
+    $tool = $this->runTool('mcp_tools_check_cron_status');
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
-    return $tool->getOutputValues()['last_run_timestamp'];
+    return $this->outputsOf($tool)['last_run_timestamp'];
   }
 
 }

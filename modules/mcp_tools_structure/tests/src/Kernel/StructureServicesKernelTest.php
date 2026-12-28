@@ -13,6 +13,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools_structure\Service\ContentTypeService;
 use Drupal\mcp_tools_structure\Service\FieldService;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 use Drupal\taxonomy\Entity\Vocabulary;
 
 #[RunTestsInSeparateProcesses]
@@ -41,6 +42,7 @@ final class StructureServicesKernelTest extends KernelTestBase {
   ];
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   private ContentTypeService $contentTypeService;
 
@@ -109,19 +111,19 @@ final class StructureServicesKernelTest extends KernelTestBase {
   public function testScaffoldContentTypeTool(): void {
     $this->setUpCurrentUser([], [], TRUE);
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_structure_scaffold_content_type');
-    $tool->setInputValue('id', 'event');
-    $tool->setInputValue('label', 'Event');
-    $tool->setInputValue('description', 'Things that happen.');
-    $tool->setInputValue('fields', [
-      ['name' => 'venue', 'type' => 'string', 'required' => TRUE],
+    $tool = $this->runTool('mcp_structure_scaffold_content_type', [
+      'id' => 'event',
+      'label' => 'Event',
+      'description' => 'Things that happen.',
+      'fields' => [
+        ['name' => 'venue', 'type' => 'string', 'required' => TRUE],
+      ],
     ]);
-    $tool->execute();
 
     $result = $tool->getResult();
     $this->assertTrue($result->isSuccess(), (string) $result->getMessage());
-    $this->assertOutputsHaveDeclaredTypes($tool, (string) $tool->getPluginId());
-    $this->assertSame([], $tool->getOutputValues()['fields_failed']);
+    $this->assertOutputsHaveDeclaredTypes($tool, 'mcp_structure_scaffold_content_type');
+    $this->assertSame([], $this->outputsOf($tool)['fields_failed']);
 
     $entityTypeManager = $this->container->get('entity_type.manager');
     $this->assertSame('Things that happen.', $entityTypeManager->getStorage('node_type')->load('event')->getDescription());
@@ -156,15 +158,15 @@ final class StructureServicesKernelTest extends KernelTestBase {
     Vocabulary::create(['vid' => 'topics', 'name' => 'Topics'])->save();
     Vocabulary::create(['vid' => 'places', 'name' => 'Places'])->save();
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_structure_scaffold_content_type');
-    $tool->setInputValue('id', 'story');
-    $tool->setInputValue('label', 'Story');
-    $tool->setInputValue('fields', [
-      ['name' => 'topic', 'type' => 'entity_reference', 'target_type' => 'taxonomy_term', 'target_bundles' => ['topics']],
+    $tool = $this->runTool('mcp_structure_scaffold_content_type', [
+      'id' => 'story',
+      'label' => 'Story',
+      'fields' => [
+        ['name' => 'topic', 'type' => 'entity_reference', 'target_type' => 'taxonomy_term', 'target_bundles' => ['topics']],
+      ],
     ]);
-    $tool->execute();
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
-    $this->assertSame([], $tool->getOutputValues()['fields_failed']);
+    $this->assertSame([], $this->outputsOf($tool)['fields_failed']);
 
     $field = $this->container->get('entity_type.manager')->getStorage('field_config')->load('node.story.field_topic');
     $this->assertNotNull($field);
@@ -182,18 +184,18 @@ final class StructureServicesKernelTest extends KernelTestBase {
   public function testSetupTaxonomyMakesChildTerms(): void {
     $this->withTaxonomy();
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_structure_setup_taxonomy');
-    $tool->setInputValue('id', 'regions');
-    $tool->setInputValue('label', 'Regions');
-    $tool->setInputValue('terms', [
-      ['name' => 'North'],
-      ['name' => 'Harbour', 'parent' => 'North'],
-      'South',
+    $tool = $this->runTool('mcp_structure_setup_taxonomy', [
+      'id' => 'regions',
+      'label' => 'Regions',
+      'terms' => [
+        ['name' => 'North'],
+        ['name' => 'Harbour', 'parent' => 'North'],
+        'South',
+      ],
     ]);
-    $tool->execute();
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
-    $this->assertOutputsHaveDeclaredTypes($tool, (string) $tool->getPluginId());
-    $this->assertSame(3, $tool->getOutputValues()['term_count']);
+    $this->assertOutputsHaveDeclaredTypes($tool, 'mcp_structure_setup_taxonomy');
+    $this->assertSame(3, $this->outputsOf($tool)['term_count']);
 
     $byName = [];
     foreach ($this->container->get('entity_type.manager')->getStorage('taxonomy_term')->loadByProperties(['vid' => 'regions']) as $term) {

@@ -12,6 +12,7 @@ use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * The revisions of one language: listed, compared and restored.
@@ -27,6 +28,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class RevisionsPerLanguageKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -92,11 +94,7 @@ final class RevisionsPerLanguageKernelTest extends KernelTestBase {
    *   Success, the message and the data.
    */
   private function call(string $id, array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($id);
-    foreach ($input + ['nid' => $this->nid] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool($id, $input + ['nid' => $this->nid]);
     $result = $tool->getResult();
     return [$result->isSuccess(), McpToolsToolBase::plainMessage($result->getMessage()), $result->getContextValues()];
   }

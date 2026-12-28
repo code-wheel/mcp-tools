@@ -63,12 +63,6 @@ final class ToolRegistrationKernelTest extends KernelTestBase {
     $readTool = $toolManager->createInstance('mcp_tools_get_site_status');
     $writeTool = $toolManager->createInstance('mcp_structure_create_content_type');
 
-    // Provide required inputs so Tool API can validate access().
-    $writeTool->setInputValue('id', 'mcp_test_type');
-    $writeTool->setInputValue('label', 'MCP Test Type');
-    $writeTool->setInputValue('description', '');
-    $writeTool->setInputValue('create_body', FALSE);
-
     $noPerms = $this->createAccountMock([]);
     $siteHealthPerm = $this->createAccountMock(['mcp_tools use site_health']);
     $structurePerm = $this->createAccountMock(['mcp_tools use structure']);
@@ -99,21 +93,13 @@ final class ToolRegistrationKernelTest extends KernelTestBase {
     $toolManager = $this->container->get('plugin.manager.tool');
 
     $configWriteTool = $toolManager->createInstance('mcp_structure_create_content_type');
-    $configWriteTool->setInputValue('id', 'mcp_test_type');
-    $configWriteTool->setInputValue('label', 'MCP Test Type');
-    $configWriteTool->setInputValue('description', '');
-    $configWriteTool->setInputValue('create_body', FALSE);
 
     $contentWriteTool = $toolManager->createInstance('mcp_create_content');
-    $contentWriteTool->setInputValue('type', 'page');
-    $contentWriteTool->setInputValue('title', 'MCP Test');
 
     $opsWriteTool = $toolManager->createInstance('mcp_cache_clear_all');
 
     // This tool lives in the 'structure' category but is content write kind.
     $termWriteTool = $toolManager->createInstance('mcp_structure_create_term');
-    $termWriteTool->setInputValue('vocabulary', 'tags');
-    $termWriteTool->setInputValue('name', 'MCP Test');
 
     $structurePerm = $this->createAccountMock(['mcp_tools use structure']);
     $contentPerm = $this->createAccountMock(['mcp_tools use content']);

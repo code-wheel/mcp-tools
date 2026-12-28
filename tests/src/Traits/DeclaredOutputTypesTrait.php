@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Traits;
 
-use Drupal\tool\Tool\ToolInterface;
+use Drupal\tool\Tool\ToolInvocation;
 
 /**
  * Checks a tool's output values against the types its definitions declare.
@@ -19,7 +19,7 @@ trait DeclaredOutputTypesTrait {
   /**
    * Asserts that every output that is set has its declared type.
    */
-  protected function assertOutputsHaveDeclaredTypes(ToolInterface $tool, string $toolId): void {
+  protected function assertOutputsHaveDeclaredTypes(ToolInvocation $call, string $toolId): void {
     $checks = [
       'integer' => 'is_int',
       'string' => 'is_string',
@@ -31,8 +31,8 @@ trait DeclaredOutputTypesTrait {
       // server sends an empty map as {}.
       'map' => static fn(mixed $value): bool => is_array($value) && ($value === [] || !array_is_list($value)),
     ];
-    $values = $tool->getOutputValues();
-    foreach ($tool->getOutputDefinitions() as $name => $definition) {
+    $values = $call->getResult()->getContextValues();
+    foreach ($this->container->get('plugin.manager.tool')->getDefinition($toolId)->getOutputDefinitions() as $name => $definition) {
       $type = (string) $definition->getDataType();
       $value = $values[$name] ?? NULL;
       if ($value === NULL || !isset($checks[$type])) {

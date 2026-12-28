@@ -12,6 +12,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A date from Scheduler is refused on moderated content.
@@ -28,6 +29,7 @@ final class SchedulerModeratedKernelTest extends KernelTestBase {
 
   use ContentModerationTestTrait;
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -70,11 +72,7 @@ final class SchedulerModeratedKernelTest extends KernelTestBase {
    *   Success, and the message.
    */
   private function call(string $id, int $nid): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($id);
-    foreach (['entity_type' => 'node', 'entity_id' => $nid, 'timestamp' => time() + 86400] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool($id, ['entity_type' => 'node', 'entity_id' => $nid, 'timestamp' => time() + 86400]);
     return [$tool->getResult()->isSuccess(), McpToolsToolBase::plainMessage($tool->getResult()->getMessage())];
   }
 

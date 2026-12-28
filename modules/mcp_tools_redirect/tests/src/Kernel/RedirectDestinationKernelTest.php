@@ -12,6 +12,7 @@ use Drupal\node\Entity\NodeType;
 use Drupal\path_alias\Entity\PathAlias;
 use Drupal\redirect\Entity\Redirect;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * A redirect to a path where nothing is says so.
@@ -27,6 +28,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class RedirectDestinationKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -163,12 +165,9 @@ final class RedirectDestinationKernelTest extends KernelTestBase {
     foreach (['mcp_redirect_create', 'mcp_redirect_update'] as $id) {
       $this->assertArrayHasKey('warning', $tools->getDefinition($id)->getOutputDefinitions(), $id);
     }
-    $tool = $tools->createInstance('mcp_redirect_create');
-    $tool->setInputValue('source', 'old-news');
-    $tool->setInputValue('destination', '/news/hello-world');
-    $tool->execute();
+    $tool = $this->runTool('mcp_redirect_create', ['source' => 'old-news', 'destination' => '/news/hello-world']);
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
-    $this->assertStringContainsString('Nothing answers', (string) $tool->getOutputValues()['warning']);
+    $this->assertStringContainsString('Nothing answers', (string) $this->outputsOf($tool)['warning']);
   }
 
   /**

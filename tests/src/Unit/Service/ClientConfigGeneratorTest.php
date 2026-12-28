@@ -213,4 +213,65 @@ class ClientConfigGeneratorTest extends UnitTestCase {
     $this->assertSame($config, $decoded);
   }
 
+  /**
+   * From Drush 15, drush itself runs nothing: core's dr does.
+   */
+  public function testConsoleForADrushVersion(): void {
+    $this->assertSame('drush', ClientConfigGenerator::consoleFor('13.8.1.0', TRUE));
+    $this->assertSame('drush', ClientConfigGenerator::consoleFor('14.9999999.9999999.9999999-dev', TRUE));
+    $this->assertSame('dr', ClientConfigGenerator::consoleFor('15.0.1.0', TRUE));
+    $this->assertSame('dr', ClientConfigGenerator::consoleFor(NULL, TRUE), 'A site without Drush has core\'s dr.');
+    $this->assertSame('drush', ClientConfigGenerator::consoleFor(NULL, FALSE));
+  }
+
+  /**
+   * With dr, each environment starts dr and not drush.
+   */
+  public function testConfigStartsDr(): void {
+    $of = fn(bool $ddev, bool $lando): array => $this->generator->buildConfig('/p/web', $ddev, $lando, 'read', '1', '/p/vendor', 'dr')['mcpServers']['drupal'];
+    $rest = ['mcp-tools:serve', '--quiet', '--uid=1', '--scope=read'];
+
+    $this->assertSame('/p/vendor/bin/dr', $of(FALSE, FALSE)['command']);
+    $this->assertSame($rest, $of(FALSE, FALSE)['args']);
+    $this->assertSame(['exec', 'dr', ...$rest], $of(TRUE, FALSE)['args']);
+    $this->assertSame(['php', 'vendor/bin/dr', ...$rest], $of(FALSE, TRUE)['args']);
+  }
+
+  /**
+   * An entry setup wrote is moved to dr with its options; others are not.
+   */
+  public function testMoveToDr(): void {
+    $own = (object) ['command' => '/p/vendor/bin/drush', 'args' => ['mcp-tools:serve', '--uid=7'], 'env' => (object) ['A' => 'b']];
+    $this->assertTrue(ClientConfigGenerator::moveToDr($own, '/p/vendor'));
+    $this->assertEquals((object) ['command' => '/p/vendor/bin/dr', 'args' => ['mcp-tools:serve', '--uid=7'], 'env' => (object) ['A' => 'b']], $own);
+
+    $ddev = (object) ['command' => 'ddev', 'args' => ['drush', 'mcp-tools:serve']];
+    $this->assertTrue(ClientConfigGenerator::moveToDr($ddev, '/p/vendor'));
+    $this->assertSame(['exec', 'dr', 'mcp-tools:serve'], $ddev->args);
+
+    $site = (object) ['command' => '/p/vendor/bin/drush', 'args' => ['--uri=https://two', 'mcp-tools:serve', '--gateway']];
+    $this->assertTrue(ClientConfigGenerator::moveToDr($site, '/p/vendor'));
+    $this->assertSame(['--url=https://two', 'mcp-tools:serve', '--gateway'], $site->args);
+
+    $env = (object) ['command' => '/p/vendor/bin/drush', 'args' => ['mcp-tools:serve'], 'env' => (object) ['DRUSH_OPTIONS_URI' => 'https://two']];
+    $this->assertNull(ClientConfigGenerator::moveToDr($env, '/p/vendor'), 'Dr would serve the default site.');
+
+    foreach ([
+      ['drush', ['mcp-tools:serve']],
+      ['/p/vendor/bin/drush', ['--root=/p', 'mcp-tools:serve']],
+      ['ssh', ['host', '/srv/vendor/bin/drush', 'mcp-tools:serve']],
+      ['bash', ['-c', 'cd /p && vendor/bin/drush mcp-tools:serve']],
+      ['C:\\p\\vendor\\bin\\drush.bat', ['mcp-tools:serve']],
+      ['/p/vendor/bin/drush', ['-l', 'site2', 'mcp-tools:serve']],
+      ['ddev', ['drush', '-y', 'mcp-tools:serve']],
+    ] as [$command, $args]) {
+      $entry = (object) ['command' => $command, 'args' => $args];
+      $this->assertNull(ClientConfigGenerator::moveToDr($entry, '/p/vendor'));
+      $this->assertEquals((object) ['command' => $command, 'args' => $args], $entry, 'A hand-written entry is left alone.');
+    }
+
+    $done = (object) ['command' => '/p/vendor/bin/dr', 'args' => ['mcp-tools:serve']];
+    $this->assertFalse(ClientConfigGenerator::moveToDr($done, '/p/vendor'));
+  }
+
 }

@@ -17,6 +17,7 @@ use Mcp\Schema\Request\CallToolRequest;
 use Drupal\block\Entity\Block;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * Visibility and settings of a block, as the two block tools take them.
@@ -31,6 +32,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 final class BlockInputsKernelTest extends KernelTestBase {
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -183,11 +185,7 @@ final class BlockInputsKernelTest extends KernelTestBase {
    */
   public function testTheBlockListIsSearchedAndGivesRegions(): void {
     $list = function (array $input): array {
-      $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_list_available_blocks');
-      foreach ($input as $key => $value) {
-        $tool->setInputValue($key, $value);
-      }
-      $tool->execute();
+      $tool = $this->runTool('mcp_list_available_blocks', $input);
       $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
       return $tool->getResult()->getContextValues();
     };
@@ -200,9 +198,7 @@ final class BlockInputsKernelTest extends KernelTestBase {
     $withRegions = $list(['theme' => 'stark', 'query' => 'powered']);
     $this->assertContains('content', array_column($withRegions['regions'] ?? [], 'id'), 'The theme\'s regions were not given.');
 
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_list_available_blocks');
-    $tool->setInputValue('theme', 'nope');
-    $tool->execute();
+    $tool = $this->runTool('mcp_list_available_blocks', ['theme' => 'nope']);
     $this->assertFalse($tool->getResult()->isSuccess(), 'A theme that is not there was taken.');
   }
 
@@ -214,11 +210,7 @@ final class BlockInputsKernelTest extends KernelTestBase {
    */
   public function testANearBlockIdIsNamed(): void {
     $this->installConfig(['system']);
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_place_block');
-    foreach (['plugin_id' => 'menu_block:main', 'region' => 'content'] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_place_block', ['plugin_id' => 'menu_block:main', 'region' => 'content']);
     $this->assertFalse($tool->getResult()->isSuccess());
     $this->assertStringContainsString('system_menu_block:main', (string) $tool->getResult()->getMessage(), 'The block meant was not named.');
   }
@@ -227,11 +219,7 @@ final class BlockInputsKernelTest extends KernelTestBase {
    * The block of a menu not made yet says to make the menu first.
    */
   public function testTheBlockOfAMenuNotMadeYet(): void {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_place_block');
-    foreach (['plugin_id' => 'system_menu_block:help', 'region' => 'content'] as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool('mcp_place_block', ['plugin_id' => 'system_menu_block:help', 'region' => 'content']);
     $this->assertFalse($tool->getResult()->isSuccess());
     $this->assertStringContainsString('mcp_menus_create_menu', (string) $tool->getResult()->getMessage(), 'It did not say the menu is not made yet.');
   }

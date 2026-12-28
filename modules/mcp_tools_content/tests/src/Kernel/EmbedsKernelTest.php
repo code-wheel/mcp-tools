@@ -17,6 +17,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 
 /**
  * Media and links in text, as the editor puts them (editor lead 4).
@@ -33,6 +34,7 @@ final class EmbedsKernelTest extends KernelTestBase {
 
   use MediaTypeCreationTrait;
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -77,11 +79,7 @@ final class EmbedsKernelTest extends KernelTestBase {
    *   Success, the message and the data.
    */
   private function call(string $id, array $input): array {
-    $tool = $this->container->get('plugin.manager.tool')->createInstance($id);
-    foreach ($input as $key => $value) {
-      $tool->setInputValue($key, $value);
-    }
-    $tool->execute();
+    $tool = $this->runTool($id, $input);
     $result = $tool->getResult();
     return [$result->isSuccess(), McpToolsToolBase::plainMessage($result->getMessage()), $result->getContextValues()];
   }
@@ -117,9 +115,10 @@ final class EmbedsKernelTest extends KernelTestBase {
     $this->assertFalse($ok);
     $hidden = Node::create(['type' => 'page', 'title' => 'Hidden', 'status' => 0]);
     $hidden->save();
-    $this->setUpCurrentUser([], ['access content']);
-    [$ok] = $this->call('mcp_content_embed_markup', ['entity_type' => 'node', 'id' => (int) $hidden->id()]);
+    $this->setUpCurrentUser([], ['mcp_tools use content', 'access content']);
+    [$ok, $said] = $this->call('mcp_content_embed_markup', ['entity_type' => 'node', 'id' => (int) $hidden->id()]);
     $this->assertFalse($ok, 'The markup of content the user may not see was given.');
+    $this->assertStringNotContainsString("'mcp_tools use", $said, 'The tool itself has to refuse, not its permission.');
   }
 
   /**

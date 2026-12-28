@@ -12,6 +12,7 @@ use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
 use Drupal\mcp_tools\Mcp\ToolApiSchemaConverter;
 use Drupal\mcp_tools\Mcp\ToolInputValidator;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
 use Drupal\tool\Tool\ToolDefinition;
 use Mcp\Schema\Request\CallToolRequest;
 use Mcp\Server\Session\SessionInterface;
@@ -33,6 +34,7 @@ final class ToolOutputContractKernelTest extends KernelTestBase {
   use DeclaredOutputTypesTrait;
 
   use UserCreationTrait;
+  use RunsToolsTrait;
 
   /**
    * {@inheritdoc}
@@ -120,21 +122,17 @@ final class ToolOutputContractKernelTest extends KernelTestBase {
    * a site where cron never ran has no seconds_since_last_run.
    */
   public function testResultsWithUnsetOutputsSucceed(): void {
-    $manager = $this->container->get('plugin.manager.tool');
-
-    $tool = $manager->createInstance('mcp_tools_check_cron_status');
-    $tool->execute();
+    $tool = $this->runTool('mcp_tools_check_cron_status');
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
-    $this->assertOutputsHaveDeclaredTypes($tool, (string) $tool->getPluginId());
+    $this->assertOutputsHaveDeclaredTypes($tool, 'mcp_tools_check_cron_status');
 
     // Runs last: clearing all caches rebuilds the container.
-    $tool = $manager->createInstance('mcp_cache_clear_all');
-    $tool->execute();
+    $tool = $this->runTool('mcp_cache_clear_all');
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
-    $this->assertOutputsHaveDeclaredTypes($tool, (string) $tool->getPluginId());
+    $this->assertOutputsHaveDeclaredTypes($tool, 'mcp_cache_clear_all');
     // Declared outputs the result returns at its top level are filled from
     // there, not backfilled with NULL.
-    $outputs = $tool->getOutputValues();
+    $outputs = $this->outputsOf($tool);
     $this->assertTrue($outputs['success']);
     $this->assertSame('All caches have been cleared.', $outputs['message']);
   }
