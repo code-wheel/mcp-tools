@@ -35,6 +35,7 @@ use Drupal\mcp_tools_undo\McpToolCallListBuilder;
  *   },
  *   base_table = "mcp_tool_call",
  *   admin_permission = "undo mcp tool calls",
+ *   internal = TRUE,
  *   entity_keys = {
  *     "id" = "id",
  *     "uuid" = "uuid",
@@ -75,6 +76,9 @@ use Drupal\mcp_tools_undo\McpToolCallListBuilder;
     'undo-form' => '/admin/reports/mcp-tool-calls/{mcp_tool_call}/undo',
   ],
   admin_permission: 'undo mcp tool calls',
+  // Its record holds the values from before, a password hash of a changed
+  // account among them: not for JSON:API, core's or ours.
+  internal: TRUE,
   base_table: 'mcp_tool_call',
 )]
 class McpToolCall extends ContentEntityBase {

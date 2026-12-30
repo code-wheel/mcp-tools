@@ -257,4 +257,15 @@ final class AdminAccountsKernelTest extends KernelTestBase {
     $this->assertFalse($users->updateUser((int) $me->id(), ['roles' => array_merge($me->getRoles(TRUE), ['strong'])])['success']);
   }
 
+  /**
+   * Uid 1 and administrators get no role either, as no other change.
+   */
+  public function testRolesAreNotGivenToAdministrators(): void {
+    foreach ([1, (int) $this->users['administrator']->id(), (int) $this->users['site_owner']->id()] as $uid) {
+      [$success, $user, $message] = $this->callTool('mcp_assign_user_roles', ['uid' => $uid, 'roles' => ['editor']], $uid);
+      $this->assertFalse($user->hasRole('editor'), "User $uid: $message");
+      $this->assertFalse($success, $message);
+    }
+  }
+
 }

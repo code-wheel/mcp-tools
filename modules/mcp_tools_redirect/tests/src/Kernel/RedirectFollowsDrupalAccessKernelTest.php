@@ -137,4 +137,36 @@ final class RedirectFollowsDrupalAccessKernelTest extends KernelTestBase {
     $this->assertTrue($old['success'] ?? FALSE, 'A redirect from an old file address was refused: ' . json_encode($old));
   }
 
+  /**
+   * An import takes the status codes one redirect takes, and queries work.
+   */
+  public function testAnImportChecksTheCodeAndASourceKeepsItsQuery(): void {
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('path_alias');
+    $this->installEntitySchema('redirect');
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'redirect', 'mcp_tools']);
+    $this->createUser();
+    $this->setCurrentUser($this->createUser(['access content', 'administer redirects']));
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $service = $this->container->get('mcp_tools_redirect.redirect');
+    $result = $service->importRedirects([
+      ['source' => '/a', 'destination' => '/', 'status_code' => 200],
+      ['source' => '/b', 'destination' => '/', 'status_code' => 302],
+    ]);
+    $this->assertSame(['b'], array_values(array_map(static fn($r) => $r->getSourcePathWithQuery() === '/b' ? 'b' : $r->getSourcePathWithQuery(), Redirect::loadMultiple())), json_encode($result));
+    $this->assertStringContainsString('Invalid status code', json_encode($result));
+
+    // Redirect looks a request up by its path and its query apart.
+    $result = $service->createRedirect('/shop?id=7', '/');
+    $this->assertTrue($result['success'], json_encode($result));
+    $found = $this->container->get('redirect.repository')->findMatchingRedirect('shop', ['id' => '7'], 'en');
+    $this->assertNotNull($found, 'A redirect from an address with a query never matched.');
+    $this->assertTrue($service->findBySource('/shop?id=7')['data']['found']);
+    $this->assertFalse($service->findBySource('/shop?id=8')['data']['found']);
+    // The same path with another query is another redirect.
+    $this->assertTrue($service->createRedirect('/shop?id=8', '/')['success']);
+    $this->assertFalse($service->createRedirect('/shop?id=8', '/')['success']);
+  }
+
 }

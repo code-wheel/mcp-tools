@@ -49,6 +49,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class McpToolsRemoteController implements ContainerInjectionInterface {
 
+  /**
+   * The white space JSON may start with.
+   */
+  private const JSON_SPACE = " \t\n\r";
+
   public function __construct(
     private readonly ConfigFactoryInterface $configFactory,
     private readonly ApiKeyManager $apiKeyManager,
@@ -134,6 +139,19 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
       return $response;
     }
 
+    // One message a request, as MCP has it since 2025-06-18 and SDK 0.10
+    // holds to. An older SDK ran several one after the other, and after a
+    // call that rebuilt the container (a cache clear) the next ran with the
+    // site's default scopes, and without what a login token leaves out of
+    // its user's permissions (audit before 1.0.0).
+    if (self::holdsSeveralMessages($request->getContent())) {
+      return new JsonResponse([
+        'jsonrpc' => '2.0',
+        'id' => NULL,
+        'error' => ['code' => -32600, 'message' => 'JSON-RPC batching is not supported; send one message per request.'],
+      ], 400);
+    }
+
     // Server profile validation.
     $serverConfig = $this->loadServerConfig($remoteConfig);
     if ($serverConfig instanceof Response) {
@@ -208,6 +226,20 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
     }
 
     return $response;
+  }
+
+  /**
+   * Whether an SDK before 0.10 takes a body for more than one message.
+   *
+   * It decodes an object into a PHP array and asks whether that is a list:
+   * {"0": ..., "1": ...} is one as much as [..., ...].
+   */
+  private static function holdsSeveralMessages(string $body): bool {
+    if (str_starts_with(ltrim($body, self::JSON_SPACE), '[')) {
+      return TRUE;
+    }
+    $decoded = json_decode($body, TRUE);
+    return is_array($decoded) && $decoded !== [] && array_is_list($decoded);
   }
 
   /**
@@ -401,6 +433,12 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
     $httpFactory = new HttpFactory();
     $psrHttpFactory = new PsrHttpFactory($httpFactory, $httpFactory, $httpFactory, $httpFactory);
     $psrRequest = $psrHttpFactory->createRequest($request);
+    // SDK 0.6 knows an object by the first byte of the body. After a space it
+    // took each value of the object for a message.
+    $body = $request->getContent();
+    if ($body !== ltrim($body, self::JSON_SPACE)) {
+      $psrRequest = $psrRequest->withBody($httpFactory->createStream(ltrim($body, self::JSON_SPACE)));
+    }
 
     $refused = $this->refusedHost($psrRequest, $remoteConfig);
     if ($refused !== NULL) {

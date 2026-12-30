@@ -246,6 +246,9 @@ class ComponentFactory {
         $storage = $fieldStorageStorage->create($storageConfig);
         $storage->save();
       }
+      elseif (($other = self::otherKind($storage, $fieldConfig)) !== NULL) {
+        throw new \RuntimeException("The site has a field $fieldName on $entityType already, $other: the template's field cannot use it.");
+      }
 
       // Create field config for this bundle.
       $fieldId = $entityType . '.' . $bundle . '.' . $fieldName;
@@ -290,6 +293,29 @@ class ComponentFactory {
         $this->configureFieldDisplay($entityType, $bundle, $fieldName, $fieldConfig);
       }
     }
+  }
+
+  /**
+   * How a field that is there differs from the template's, or NULL.
+   *
+   * It was taken whatever it was, and the answer said the template's field
+   * was made: a text field stood where a reference was meant.
+   *
+   * @param object $storage
+   *   The storage that is there.
+   * @param array $fieldConfig
+   *   The template's field.
+   */
+  private static function otherKind(object $storage, array $fieldConfig): ?string {
+    $type = (string) $storage->getType();
+    // The two long texts stand in for each other: Drupal 12 has the one.
+    $long = ['text_long', 'text_with_summary'];
+    if ($type !== $fieldConfig['type'] && !(in_array($type, $long, TRUE) && in_array($fieldConfig['type'], $long, TRUE))) {
+      return "of the type $type and not {$fieldConfig['type']}";
+    }
+    $target = explode(':', (string) ($fieldConfig['target'] ?? ''))[0];
+    $has = (string) $storage->getSetting('target_type');
+    return $type === 'entity_reference' && $target !== '' && $has !== $target ? "which refers to $has and not $target" : NULL;
   }
 
   /**

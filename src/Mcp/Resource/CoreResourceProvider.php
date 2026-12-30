@@ -9,6 +9,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\mcp_tools\Mcp\FiberIsolation;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ConfigAnalysisService;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\SiteBlueprintService;
 use Drupal\mcp_tools\Service\SiteHealthService;
 use Drupal\mcp_tools\Service\McpToolCallContext;
@@ -144,6 +145,9 @@ class CoreResourceProvider implements ResourceProviderInterface {
         continue;
       }
       if (!in_array($definition->getType(), $textTypes, TRUE) || $node->get($name)->isEmpty()) {
+        continue;
+      }
+      if (!EntityAccess::showsField($node, $name)) {
         continue;
       }
       $fields[$name] = $node->get($name)->value;

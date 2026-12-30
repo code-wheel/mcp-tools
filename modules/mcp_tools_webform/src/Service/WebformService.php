@@ -161,7 +161,10 @@ class WebformService {
       ->execute();
 
     $elements = $webform->getElementsDecoded();
-    $processedElements = $this->processElements($elements);
+    // Who may not edit the form gets the elements it would show them, not
+    // the private ones or those kept for some roles.
+    $shown = EntityAccess::denied($webform, 'update') === NULL ? NULL : array_map('strval', array_keys($webform->getElementsInitializedAndFlattened('create')));
+    $processedElements = $this->processElements($elements, $shown);
 
     return [
       'success' => TRUE,
@@ -597,19 +600,22 @@ class WebformService {
   }
 
   /**
-   * Process elements for output.
+   * Process elements for output, those inside a container under "elements".
    *
    * @param array $elements
    *   Raw elements array.
+   * @param string[]|null $shown
+   *   The keys of the elements to give; NULL for all.
    *
    * @return array
    *   Processed elements.
    */
-  protected function processElements(array $elements): array {
+  protected function processElements(array $elements, ?array $shown = NULL): array {
     $processed = [];
 
     foreach ($elements as $key => $element) {
-      if (str_starts_with($key, '#')) {
+      $key = (string) $key;
+      if (str_starts_with($key, '#') || !is_array($element) || ($shown !== NULL && !in_array($key, $shown, TRUE))) {
         continue;
       }
 
@@ -629,6 +635,12 @@ class WebformService {
       }
       if (isset($element['#placeholder'])) {
         $processed[$key]['placeholder'] = $element['#placeholder'];
+      }
+      // A fieldset, a wizard page: only the top level was given, and the
+      // form looked as if it had no fields (audit before 1.0.0).
+      $inside = $this->processElements($element, $shown);
+      if ($inside !== []) {
+        $processed[$key]['elements'] = $inside;
       }
     }
 

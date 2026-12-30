@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_undo\Kernel;
 
+use Drupal\Core\Config\ConfigEvents;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldStorageConfig;
@@ -283,6 +284,56 @@ final class UndoFollowsDrupalAccessKernelTest extends KernelTestBase {
     $this->assertTrue($done['success'], 'A person was refused the undo of a revoke: ' . json_encode($done));
     $this->container->get('entity_type.manager')->getStorage('user_role')->resetCache();
     $this->assertTrue(Role::load('editor')->hasPermission('administer menu'));
+  }
+
+  /**
+   * An administrator role does not come back by an undo.
+   *
+   * It lists no permission of its own, so it looked like one that adds
+   * nothing; the user tools never give one (audit before 1.0.0).
+   */
+  public function testAnAdministratorRoleDoesNotComeBack(): void {
+    Role::create(['id' => 'chief', 'label' => 'Chief', 'is_admin' => TRUE])->save();
+    $me = $this->createUser(['access content', 'administer users']);
+    $other = $this->createUser(['access content']);
+    foreach ([$me, $other] as $account) {
+      $account->addRole('chief');
+      $account->save();
+      $callId = $this->call(function () use ($account): void {
+        $account->removeRole('chief');
+        $account->save();
+      });
+      $actor = $account === $me ? User::load($me->id()) : $this->createUser(['access content', 'administer users', 'administer permissions']);
+      $this->setCurrentUser($actor);
+      $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+      $refused = $this->container->get('mcp_tools_undo.undo')->undo($callId);
+      $this->container->get('entity_type.manager')->getStorage('user')->resetCache();
+      $this->assertNotContains('chief', User::load($account->id())->getRoles(), 'An undo gave an administrator role back: ' . json_encode($refused));
+      $this->assertSame('ACCESS_DENIED', $refused['code'] ?? NULL);
+    }
+  }
+
+  /**
+   * An undo that breaks halfway says what it put back, and is logged.
+   */
+  public function testAnUndoThatBreaksHalfwaySaysSo(): void {
+    $node = Node::create(['type' => 'page', 'title' => 'Before']);
+    $node->save();
+    $callId = $this->call(function () use ($node): void {
+      $this->config('system.site')->set('name', 'Changed by the call')->save();
+      $node->setTitle('Changed by the call')->save();
+    });
+    $this->setCurrentUser($this->createUser(['access content', 'bypass node access', 'administer site configuration']));
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    $this->container->get('event_dispatcher')->addListener(ConfigEvents::SAVE, static function (): void {
+      throw new \RuntimeException('The disk is full.');
+    });
+    $result = $this->container->get('mcp_tools_undo.undo')->undo($callId);
+    $this->assertFalse($result['success']);
+    $this->assertStringContainsString('The disk is full.', $result['error']);
+    $this->assertSame(1, $result['undone_count'] ?? NULL, json_encode($result));
+    $lines = $this->container->get('database')->select('watchdog', 'w')->fields('w', ['variables'])->condition('type', 'mcp_tools')->execute()->fetchCol();
+    $this->assertStringContainsString('undo_call', implode("\n", $lines), 'An undo that broke left no line in the audit log.');
   }
 
 }

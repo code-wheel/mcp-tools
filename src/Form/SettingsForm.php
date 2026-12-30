@@ -366,7 +366,7 @@ class SettingsForm extends ConfigFormBase {
     $form['output']['include_sensitive'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Include sensitive information'),
-      '#description' => $this->t('<strong>Warning:</strong> When enabled, some tools may expose sensitive configuration values. Only enable for trusted environments.'),
+      '#description' => $this->t('<strong>Warning:</strong> When enabled, every connection that may use the configuration tools gets passwords and keys stored in configuration. Only enable for trusted environments.'),
       '#default_value' => $config->get('output.include_sensitive') ?? FALSE,
     ];
   }
@@ -423,24 +423,10 @@ class SettingsForm extends ConfigFormBase {
   ): void {
     $config = $this->config('mcp_tools.settings');
 
-    // Handle mode changes - apply preset values.
     $mode = $form_state->getValue('mode') ?? 'custom';
     $previousMode = $config->get('mode') ?? 'custom';
     $config->set('mode', $mode);
 
-    // If switching to a preset mode (not custom), apply preset values.
-    $presets = $this->getPresets();
-    if ($mode !== 'custom' && $mode !== $previousMode
-      && isset($presets[$mode])) {
-      foreach ($presets[$mode] as $key => $value) {
-        $config->set($key, $value);
-      }
-      $this->messenger()->addStatus($this->t('Applied @mode mode preset settings.', ['@mode' => $mode]));
-    }
-
-    // Always save individual settings
-    // (user can customize after applying preset).
-    // If they changed individual settings, switch mode to 'custom'.
     $config->set('access.read_only_mode', (bool) $form_state->getValue('read_only_mode'));
     $config->set('access.config_only_mode', (bool) $form_state->getValue('config_only_mode'));
     $kinds = array_filter($form_state->getValue('config_only_allowed_write_kinds') ?? []);
@@ -496,8 +482,21 @@ class SettingsForm extends ConfigFormBase {
     $config->set('output.include_sensitive', (bool) $form_state->getValue('include_sensitive'));
 
     // SSRF settings.
-    $hosts = array_filter(array_map('trim', explode("\n", $form_state->getValue('allowed_hosts'))));
+    $hosts = array_values(array_filter(array_map('trim', explode("\n", $form_state->getValue('allowed_hosts')))));
     $config->set('allowed_hosts', $hosts);
+
+    // A preset chosen now, after the fields of the form: those still hold
+    // the values from before, and applied last they undid the preset while
+    // the form said it was applied (audit before 1.0.0). Saved again with
+    // the same mode, a setting changed by hand holds.
+    $presets = $this->getPresets();
+    if ($mode !== 'custom' && $mode !== $previousMode
+      && isset($presets[$mode])) {
+      foreach ($presets[$mode] as $key => $value) {
+        $config->set($key, $value);
+      }
+      $this->messenger()->addStatus($this->t('Applied @mode mode preset settings.', ['@mode' => $mode]));
+    }
 
     // OtherModulesSubscriber clears the cached tool lists when the choice
     // of other modules changed.

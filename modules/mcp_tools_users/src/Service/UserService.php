@@ -508,6 +508,11 @@ class UserService {
       return $this->accessManager->getWriteAccessDenied();
     }
 
+    // As an update of the account: uid 1 and administrators are left alone.
+    if ($uid === 1) {
+      return ['success' => FALSE, 'error' => 'Cannot modify the super admin user (uid 1).'];
+    }
+
     $user = $this->entityTypeManager->getStorage('user')->load($uid);
     if ($user && ($denied = EntityAccess::denied($user, 'update')) !== NULL) {
       return $denied;
@@ -523,6 +528,10 @@ class UserService {
         'error' => "User with ID $uid not found."
           . " Use mcp_tools_get_users to find users.",
       ];
+    }
+
+    if ($this->userHasAdminRole($user)) {
+      return ['success' => FALSE, 'error' => 'Cannot modify users with administrator privileges via MCP.'];
     }
 
     // Filter out 'administrator' role.

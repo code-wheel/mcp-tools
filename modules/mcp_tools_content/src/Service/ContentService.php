@@ -18,6 +18,7 @@ use Drupal\mcp_tools\Service\ActiveWorkspace;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\WhereUsed;
 use Drupal\mcp_tools\Service\EntityReferences;
+use Drupal\mcp_tools\Service\TextFormatUse;
 use Drupal\mcp_tools\Service\TextLoss;
 use Drupal\node\NodeInterface;
 
@@ -91,6 +92,13 @@ class ContentService {
           if (isset($fieldDefinitions[$checkName])) {
             $fieldName = $checkName;
           }
+        }
+        // Create access was asked for this type, not for one among the fields.
+        if ($fieldName === 'type') {
+          return [
+            'success' => FALSE,
+            'error' => "The content type goes in 'type', not among the fields. Nothing was created.",
+          ];
         }
         $asGiven[$fieldName] = $value;
         $nodeData[$fieldName] = $this->normalizeFieldValue($fieldName, $value, $fieldDefinitions);
@@ -406,6 +414,10 @@ class ContentService {
         'error' => "'$fieldName' is not a text field of this content. Its text fields: " . implode(', ', $textFields) . '.',
       ];
     }
+    // "Is not in the field" and "is there twice" tell what the field holds.
+    if (($denied = EntityAccess::fieldHidden($node, $name)) !== NULL) {
+      return $denied;
+    }
     $kinds = array_values(array_filter(['find', 'append', 'prepend'], static fn($k) => isset($edit[$k]) && $edit[$k] !== ''));
     if (count($kinds) !== 1) {
       return [
@@ -418,6 +430,16 @@ class ContentService {
       return [
         'success' => FALSE,
         'error' => "$name has " . count($items) . " value(s); there is no value $delta. Nothing was saved.",
+      ];
+    }
+    // Drupal's form locks a text in a format the user may not use. Edited
+    // here, all of it went over to another format with the few words.
+    $format = (string) ($items[$delta]->getValue()['format'] ?? '');
+    if ($format !== '' && TextFormatUse::refused($format)) {
+      return [
+        'success' => FALSE,
+        'error' => "$name is written in the text format '$format', which this user may not use. Nothing was saved.",
+        'code' => 'ACCESS_DENIED',
       ];
     }
     $current = (string) $items[$delta]->value;

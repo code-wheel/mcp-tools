@@ -80,7 +80,7 @@ class ContentTranslationService {
     $nodeFields = $this->extractTranslatableFields($node, 'node', $node->bundle());
 
     $paragraphs = [];
-    $this->collectNodeParagraphs($node, $paragraphs);
+    $hidden = $this->collectNodeParagraphs($node, $paragraphs);
 
     $readingOrder = $this->buildReadingOrder($node, $nodeFields, $paragraphs);
 
@@ -98,10 +98,22 @@ class ContentTranslationService {
     // translation made now is of text about to be replaced: say so.
     $newest = LatestRevision::load($this->entityTypeManager, 'node', $nid, $sourceLang);
     if ($newest instanceof NodeInterface && (int) $newest->getRevisionId() !== (int) $node->getRevisionId() && !$newest->isDefaultRevision()) {
-      $data['source_draft'] = ['revision_id' => (int) $newest->getRevisionId(), 'title' => (string) $newest->getTitle()];
-      $data['message'] = sprintf("This is the text that is live. A draft of the '%s' text waits (revision %d, title '%s'): a translation made now is of the live text, and the draft may replace it. mcp_content_compare_revisions shows what the draft changes.", $sourceLang, $newest->getRevisionId(), $newest->getTitle());
+      // Its title only to who may see the draft.
+      $mayRead = EntityAccess::denied($newest, 'view revision') === NULL || EntityAccess::denied($newest, 'update') === NULL;
+      $data['source_draft'] = ['revision_id' => (int) $newest->getRevisionId()] + ($mayRead ? ['title' => (string) $newest->getTitle()] : []);
+      $data['message'] = sprintf("This is the text that is live. A draft of the '%s' text waits (revision %d%s): a translation made now is of the live text, and the draft may replace it.%s", $sourceLang, $newest->getRevisionId(), $mayRead ? ", title '" . $newest->getTitle() . "'" : '', $mayRead ? ' mcp_content_compare_revisions shows what the draft changes.' : '');
+    }
+    if ($hidden > 0) {
+      $data['message'] = trim(($data['message'] ?? '') . $this->hiddenNote($hidden));
     }
     return ['success' => TRUE, 'data' => $data];
+  }
+
+  /**
+   * What to say of paragraphs left out because the user may not view them.
+   */
+  private function hiddenNote(int $hidden): string {
+    return $hidden === 0 ? '' : sprintf(' %d %s of this content %s not shown and not asked for: this user may not view %s (unpublished, or kept for others).', $hidden, $hidden === 1 ? 'paragraph' : 'paragraphs', $hidden === 1 ? 'is' : 'are', $hidden === 1 ? 'it' : 'them');
   }
 
   /**
@@ -114,16 +126,17 @@ class ContentTranslationService {
    * @param \Drupal\node\NodeInterface $node
    *   The source node.
    *
-   * @return array{fields: list<string>, paragraphs: array<string, list<string>>}
+   * @return array{fields: list<string>, paragraphs: array<string, list<string>>, hidden: int}
    *   'fields'     => non-empty translatable node field names.
    *   'paragraphs' => paragraph id => non-empty translatable field names
    *                   (recursive, including nested child paragraphs).
+   *   'hidden'     => how many paragraphs the user may not view.
    */
   public function collectTranslatableKeys(NodeInterface $node): array {
     $nodeFields = $this->extractTranslatableFields($node, 'node', $node->bundle());
 
     $paragraphs = [];
-    $this->collectNodeParagraphs($node, $paragraphs);
+    $hidden = $this->collectNodeParagraphs($node, $paragraphs);
 
     $paragraphKeys = [];
     foreach ($paragraphs as $pid => $info) {
@@ -133,6 +146,7 @@ class ContentTranslationService {
     return [
       'fields' => array_keys($nodeFields),
       'paragraphs' => $paragraphKeys,
+      'hidden' => $hidden,
     ];
   }
 
@@ -221,6 +235,15 @@ class ContentTranslationService {
         'error' => "Node $nid already has a '$langcode' translation. Use mcp_update_content to modify it.",
       ];
     }
+    // One that waits as a draft is no less there: a second was saved on top
+    // of it and the first was lost to view (audit before 1.0.0).
+    $waits = LatestRevision::load($this->entityTypeManager, 'node', $nid, $langcode);
+    if ($waits instanceof NodeInterface && $waits->language()->getId() === $langcode) {
+      return [
+        'success' => FALSE,
+        'error' => "Node $nid already has a '$langcode' translation that is not live yet: a draft waits. Use mcp_update_content with language '$langcode' to change it, and mcp_moderation_set_state to publish it.",
+      ];
+    }
 
     $required = $this->collectTranslatableKeys($node);
     $missing = self::diffCoverage($required, $translations);
@@ -244,6 +267,14 @@ class ContentTranslationService {
         'hint' => 'Re-translate the COMPLETE article as one coherent document (all fields '
           . 'together) and resubmit. Do not translate only the missing fields in isolation.',
       ];
+    }
+
+    // The access to set each field the call gives, as for an update: status
+    // and uid among the texts published the translation in another name
+    // (audit before 1.0.0).
+    $given = array_map('strval', array_keys(array_diff_key($translations, ['paragraphs' => TRUE])));
+    if (($denied = EntityAccess::fieldsDenied($node, $given) ?? $this->paragraphsDenied($translations['paragraphs'] ?? [])) !== NULL) {
+      return $denied;
     }
 
     $tooLong = $this->overlong($node, $translations);
@@ -307,7 +338,7 @@ class ContentTranslationService {
           'url' => $nodeTranslation->toUrl()->toString(),
           'fields_translated' => count($required['fields']),
           'paragraphs_translated' => $paragraphCount,
-          'message' => "Translation to {$language->getName()} created for '{$node->getTitle()}'." . $summaryNote . $this->takeTextNotices()
+          'message' => "Translation to {$language->getName()} created for '{$node->getTitle()}'." . $summaryNote . $this->hiddenNote($required['hidden']) . $this->takeTextNotices()
             . ($waiting !== NULL ? " It waits in the state '$waiting' and is not live: publish it with mcp_moderation_set_state." : ''),
         ],
       ];
@@ -466,6 +497,9 @@ class ContentTranslationService {
             implode(', ', array_keys($pidMap)) ?: '(none)',
           ),
         ];
+      }
+      if (($denied = $this->paragraphsDenied($paragraphUpdates, $pidMap)) !== NULL) {
+        return $denied;
       }
     }
 
@@ -764,15 +798,47 @@ class ContentTranslationService {
    *   The node to collect paragraphs from.
    * @param array<string, array<string, mixed>> &$collected
    *   Accumulated paragraph data, keyed by paragraph ID.
+   *
+   * @return int
+   *   How many paragraphs were left out: the user may not view them.
    */
-  protected function collectNodeParagraphs(NodeInterface $node, array &$collected): void {
+  protected function collectNodeParagraphs(NodeInterface $node, array &$collected): int {
+    $hidden = 0;
     foreach ($this->paragraphReferenceFields($node) as $refField) {
       foreach ($node->get($refField)->referencedEntities() as $entity) {
         if ($entity instanceof ParagraphInterface) {
-          $this->collectParagraphFields($entity, $collected);
+          $hidden += $this->collectParagraphFields($entity, $collected);
         }
       }
     }
+    return $hidden;
+  }
+
+  /**
+   * The refusal when the user may not set these paragraph fields, or NULL.
+   *
+   * The node's fields were asked, and not those of its paragraphs (audit
+   * before 1.0.0).
+   *
+   * @param mixed $given
+   *   Field values by source paragraph ID.
+   * @param array<string, \Drupal\paragraphs\ParagraphInterface> $targets
+   *   The paragraphs written to, by the same ID; loaded where not given.
+   */
+  private function paragraphsDenied(mixed $given, array $targets = []): ?array {
+    if (!is_array($given) || $given === [] || !$this->entityTypeManager->hasDefinition('paragraph')) {
+      return NULL;
+    }
+    foreach ($given as $pid => $values) {
+      $paragraph = $targets[(string) $pid] ?? $this->entityTypeManager->getStorage('paragraph')->load($pid);
+      if ($paragraph === NULL || !is_array($values)) {
+        continue;
+      }
+      if (($denied = EntityAccess::denied($paragraph, 'view') ?? EntityAccess::fieldsDenied($paragraph, array_map('strval', array_keys($values)))) !== NULL) {
+        return $denied;
+      }
+    }
+    return NULL;
   }
 
   /**
@@ -1113,7 +1179,9 @@ class ContentTranslationService {
         continue;
       }
 
-      if ($entity->get($name)->isEmpty()) {
+      // Neither shown nor asked for: a new translation keeps the source's
+      // value, as Drupal's own form does with a field it does not show.
+      if ($entity->get($name)->isEmpty() || !EntityAccess::showsField($entity, $name)) {
         continue;
       }
       $value = $entity->get($name)->first()->getValue();
@@ -1199,11 +1267,20 @@ class ContentTranslationService {
    *   The paragraph entity.
    * @param array<string, array<string, mixed>> &$collected
    *   Accumulated paragraph data, keyed by paragraph ID.
+   *
+   * @return int
+   *   How many paragraphs were left out: the user may not view them.
    */
   protected function collectParagraphFields(
     ParagraphInterface $paragraph,
     array &$collected,
-  ): void {
+  ): int {
+    // An unpublished one is for who may view it on the site: left out with
+    // what it holds, and counted.
+    if (EntityAccess::denied($paragraph, 'view') !== NULL) {
+      return 1;
+    }
+    $hidden = 0;
     $pid = (string) $paragraph->id();
     $bundle = $paragraph->bundle();
     $fields = $this->extractTranslatableFields($paragraph, 'paragraph', $bundle);
@@ -1216,8 +1293,9 @@ class ContentTranslationService {
     }
 
     foreach ($this->getChildParagraphs($paragraph) as $child) {
-      $this->collectParagraphFields($child, $collected);
+      $hidden += $this->collectParagraphFields($child, $collected);
     }
+    return $hidden;
   }
 
   /**

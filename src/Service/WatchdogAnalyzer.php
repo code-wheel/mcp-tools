@@ -176,6 +176,15 @@ class WatchdogAnalyzer {
    *   Formatted message.
    */
   protected function formatMessage(string $message, ?string $variables): string {
+    // Whatever way the text came together: a password sits in the message
+    // itself, or in a placeholder with a plain name (audit before 1.0.0).
+    return SecretRedactor::redactText($this->filledIn($message, $variables));
+  }
+
+  /**
+   * The message with its variables filled in, secrets by name left out.
+   */
+  private function filledIn(string $message, ?string $variables): string {
     if (empty($variables)) {
       return $message;
     }

@@ -47,6 +47,12 @@ class RemoteKeyCreateCommand extends McpToolsCommandBase {
       $scopes = ['read'];
     }
 
+    // A scope with a typo gave a key that only reads, and nothing said so.
+    if (($unknown = array_diff($scopes, ['read', 'write', 'admin'])) !== []) {
+      $io->error('No such scope: ' . implode(', ', $unknown) . '. The scopes are read, write and admin. No key was made.');
+      return self::FAILURE;
+    }
+
     $ttl = (int) ($options['ttl'] ?? 0);
     $ttl = $ttl > 0 ? $ttl : NULL;
 

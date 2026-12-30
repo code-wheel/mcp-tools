@@ -388,6 +388,15 @@ class MenuManagementService {
         if ($parent === $menuLink->getPluginId()) {
           return ['success' => FALSE, 'error' => 'A link cannot be its own parent. Nothing was changed.'];
         }
+        // Nor a link that is under it: core keeps such a ring, and the
+        // whole branch drops out of the menu and its form. Drupal's own
+        // form does not offer those as a parent.
+        if ($parent !== '' && in_array($menuLink->getPluginId(), $this->menuLinkManager->getParentIds($parent) ?: [], TRUE)) {
+          return [
+            'success' => FALSE,
+            'error' => "'$parent' is under this link, so it cannot be its parent. Move that one out first. Nothing was changed.",
+          ];
+        }
         $menuLink->set('parent', $parent);
       }
       if (isset($updates['uri'])) {

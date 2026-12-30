@@ -204,4 +204,28 @@ final class TemplatesOnARealSiteKernelTest extends KernelTestBase {
     $this->assertSame([], Vocabulary::loadMultiple());
   }
 
+  /**
+   * A field that is there and is of another kind is not taken for ours.
+   *
+   * It was used whatever it was, and the answer said the template's own
+   * field was made (audit before 1.0.0).
+   */
+  public function testAFieldOfAnotherKindIsNotTaken(): void {
+    FieldStorageConfig::create(['field_name' => 'field_topic', 'entity_type' => 'node', 'type' => 'string'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_who', 'entity_type' => 'node', 'type' => 'entity_reference', 'settings' => ['target_type' => 'user']])->save();
+    FieldStorageConfig::create(['field_name' => 'field_text', 'entity_type' => 'node', 'type' => 'string'])->save();
+    $factory = $this->container->get('mcp_tools_templates.component_factory');
+    $topic = ['type' => 'entity_reference', 'label' => 'Topic', 'target' => 'taxonomy_term:tags'];
+    foreach (['field_topic' => $topic, 'field_who' => $topic] as $name => $field) {
+      $result = $factory->createContentTypes(['story' => ['label' => 'Story', 'fields' => [$name => $field]]], TRUE);
+      $this->assertSame([], $result['created'], "$name was taken as it was.");
+      $this->assertStringContainsString($name, $result['errors'][0]['error'] ?? '');
+      $this->assertNull(NodeType::load('story'));
+    }
+    // One of the same kind is shared, as before.
+    $result = $factory->createContentTypes(['story' => ['label' => 'Story', 'fields' => ['field_text' => ['type' => 'string', 'label' => 'Text']]]], TRUE);
+    $this->assertSame([], $result['errors']);
+    $this->assertCount(1, $result['created']);
+  }
+
 }

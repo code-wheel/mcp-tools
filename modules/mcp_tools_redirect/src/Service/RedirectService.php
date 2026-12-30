@@ -163,8 +163,8 @@ class RedirectService {
 
       $redirectData = [
         'redirect_source' => [
-          'path' => $source,
-          'query' => [],
+          'path' => self::sourceParts($source)[0],
+          'query' => self::sourceParts($source)[1],
         ],
         'redirect_redirect' => [
           'uri' => $this->normalizeDestination($destination),
@@ -231,7 +231,7 @@ class RedirectService {
         if (($refusal = RoutesAtPath::refusal($source, 'redirect from')) !== NULL) {
           return $refusal;
         }
-        $redirect->setSource($source);
+        $redirect->setSource(...self::sourceParts($source));
         $updatedFields[] = 'source';
       }
 
@@ -433,6 +433,16 @@ class RedirectService {
         continue;
       }
 
+      // As one redirect is checked: any number was stored.
+      if (!in_array((int) $statusCode, [301, 302, 303, 307], TRUE)) {
+        $errors[] = [
+          'index' => $index,
+          'error' => "Invalid status code '" . (is_scalar($statusCode) ? $statusCode : gettype($statusCode)) . "'. Must be one of: 301, 302, 303, 307",
+          'data' => $redirectData,
+        ];
+        continue;
+      }
+
       // Normalize source.
       $source = ltrim($source, '/');
       if (($refusal = RoutesAtPath::refusal($source, 'redirect from')) !== NULL) {
@@ -458,8 +468,8 @@ class RedirectService {
 
         $newRedirect = $storage->create([
           'redirect_source' => [
-            'path' => $source,
-            'query' => [],
+            'path' => self::sourceParts($source)[0],
+            'query' => self::sourceParts($source)[1],
           ],
           'redirect_redirect' => [
             'uri' => $this->normalizeDestination($destination),
@@ -532,22 +542,42 @@ class RedirectService {
    */
   protected function findBySourceInternal(string $source, ?string $language = NULL): ?object {
     $storage = $this->entityTypeManager->getStorage('redirect');
+    [$path, $sourceQuery] = self::sourceParts($source);
 
     $query = $storage->getQuery()
       ->accessCheck(TRUE)
-      ->condition('redirect_source__path', $source);
+      ->condition('redirect_source__path', $path);
 
     if ($language) {
       $query->condition('language', $language);
     }
 
     $ids = $query->execute();
-
     if (empty($ids)) {
       return NULL;
     }
+    // The same path with another query is another redirect.
+    foreach ($storage->loadMultiple($ids) as $redirect) {
+      if (($redirect->getSource()['query'] ?? []) == $sourceQuery) {
+        return $redirect;
+      }
+    }
+    return NULL;
+  }
 
-    return $storage->load(reset($ids));
+  /**
+   * The path of a source, and its query apart, as Redirect keeps them.
+   *
+   * Kept together ("shop?id=7" as the path) the redirect was made, said
+   * success, and never matched a request (audit before 1.0.0).
+   *
+   * @return array{0: string, 1: array}
+   *   The path and the query.
+   */
+  private static function sourceParts(string $source): array {
+    [$path, $given] = explode('?', $source, 2) + [1 => ''];
+    parse_str($given, $query);
+    return [$path, $query];
   }
 
   /**

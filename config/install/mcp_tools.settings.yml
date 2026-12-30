@@ -110,5 +110,6 @@ allowed_hosts:
 output:
   # Maximum items to return in list operations.
   max_items: 100
-  # Include sensitive information (requires administer permission).
+  # Give passwords and keys in configuration to every connection that may use
+  # the configuration tools. Off: they are redacted.
   include_sensitive: false

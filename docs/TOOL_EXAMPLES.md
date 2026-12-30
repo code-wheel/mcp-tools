@@ -91,12 +91,12 @@ This page is generated. Do not edit it by hand.
 ## Theme
 
 - `mcp_theme_get_settings` `{"theme":"olivero"}`
-- `mcp_theme_enable` `{"theme":"claro"}`
-- `mcp_theme_set_admin` `{"theme":"claro"}`
-- `mcp_theme_update_settings` `{"theme":"claro","settings":{"features":{"favicon":false}}}`
+- `mcp_theme_enable` `{"theme":"default_admin"}`
+- `mcp_theme_set_admin` `{"theme":"default_admin"}`
+- `mcp_theme_update_settings` `{"theme":"default_admin","settings":{"features":{"favicon":false}}}`
 - `mcp_theme_set_default` `{"theme":"olivero"}`
 - `mcp_theme_set_admin` `{"theme":"olivero"}`
-- `mcp_theme_disable` `{"theme":"claro"}`
+- `mcp_theme_disable` `{"theme":"default_admin"}`
 
 ## Image styles
 

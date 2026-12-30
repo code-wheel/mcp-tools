@@ -95,7 +95,6 @@ class ConfigManagementService {
       // every collection (translations too), and what is gone removed. The
       // raw active storage was copied, default collection only.
       $source = $this->exportStorage ?? $this->activeStorage;
-      $errors = [];
       $exported = 0;
       $deleted = 0;
       foreach (array_merge([StorageInterface::DEFAULT_COLLECTION], $source->getAllCollectionNames()) as $collection) {
@@ -104,12 +103,10 @@ class ConfigManagementService {
       foreach (array_merge([StorageInterface::DEFAULT_COLLECTION], $this->syncStorage->getAllCollectionNames()) as $collection) {
         $deleted += count(array_diff($this->syncStorage->createCollection($collection)->listAll(), $source->createCollection($collection)->listAll()));
       }
-      try {
-        self::replaceStorageContents($source, $this->syncStorage);
-      }
-      catch (\Exception $e) {
-        $errors[] = $e->getMessage();
-      }
+      // One that breaks is no export: the changes that wait for one stay
+      // noted, and the answer says so (it said success until the audit
+      // before 1.0.0).
+      self::replaceStorageContents($source, $this->syncStorage);
 
       $this->auditLogger->logSuccess('export_config', 'config', 'all', [
         'exported' => $exported,
@@ -120,7 +117,7 @@ class ConfigManagementService {
       // Clear MCP tracked changes since we've exported.
       $this->mcpChangeTracker->clearMcpChanges();
 
-      $result = [
+      return [
         'success' => TRUE,
         'data' => [
           'exported' => $exported,
@@ -133,19 +130,12 @@ class ConfigManagementService {
           ),
         ],
       ];
-
-      if (!empty($errors)) {
-        $result['data']['errors'] = $errors;
-        $result['data']['warning'] = 'Some configs could not be exported.';
-      }
-
-      return $result;
     }
     catch (\Exception $e) {
       $this->auditLogger->logFailure('export_config', 'config', 'all', ['error' => $e->getMessage()]);
       return [
         'success' => FALSE,
-        'error' => 'Failed to export configuration: ' . $e->getMessage(),
+        'error' => 'Failed to export configuration: ' . $e->getMessage() . ' The sync directory may be written in part: look at it (git diff) before it is imported anywhere, and export again.',
       ];
     }
   }

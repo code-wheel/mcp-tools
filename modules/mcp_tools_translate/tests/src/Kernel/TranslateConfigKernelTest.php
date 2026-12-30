@@ -6,11 +6,13 @@ namespace Drupal\Tests\mcp_tools_translate\Kernel;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Group;
+use Drupal\filter\Entity\FilterFormat;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\Tests\mcp_tools\Traits\RunsToolsTrait;
+use Drupal\views\Entity\View;
 
 /**
  * The text in configuration gets a language version.
@@ -157,6 +159,64 @@ final class TranslateConfigKernelTest extends KernelTestBase {
     $this->assertFalse($ok, 'A user without "translate configuration" read the texts.');
     $this->assertStringContainsString('translate configuration', $said);
     $this->assertArrayNotHasKey('strings', $data);
+  }
+
+  /**
+   * A text in a format the user may not use is not theirs to translate.
+   *
+   * Drupal's form locks it. The tool kept the words alone, and Drupal gave
+   * them out in the format of the original: a script in a view's header
+   * (audit before 1.0.0).
+   */
+  public function testATextInAFormatIsHeldToTheFormat(): void {
+    $this->enableModules(['views']);
+    FilterFormat::create(['format' => 'full_html', 'name' => 'Full HTML'])->save();
+    View::create([
+      'id' => 'list',
+      'label' => 'List',
+      'base_table' => 'node_field_data',
+      'display' => [
+        'default' => [
+          'id' => 'default',
+          'display_title' => 'Default',
+          'display_plugin' => 'default',
+          'position' => 0,
+          'display_options' => [
+            'header' => [
+              'area' => [
+                'id' => 'area',
+                'table' => 'views',
+                'field' => 'area',
+                'plugin_id' => 'text',
+                'content' => ['value' => '<p>Ours</p>', 'format' => 'full_html'],
+              ],
+            ],
+          ],
+        ],
+      ],
+    ])->save();
+    $text = 'display.default.display_options.header.area.content';
+    $this->asTranslator();
+    [$ok, $said] = $this->call('mcp_translate_config', ['name' => 'views.view.list', 'language' => 'fr', 'values' => ["$text.value" => '<script>alert(1)</script>']]);
+    $this->assertNull($this->french('views.view.list', "$text.value"), 'A text was written for a format its user may not use: ' . $said);
+    $this->assertFalse($ok);
+    $this->assertStringContainsString('full_html', $said);
+
+    // The view's name has no format.
+    [$ok, $said] = $this->call('mcp_translate_config', ['name' => 'views.view.list', 'language' => 'fr', 'values' => ['label' => 'Liste']]);
+    $this->assertTrue($ok, $said);
+
+    // With the format, the words are kept with it, as Drupal keeps them: a
+    // later change of the original's format does not take them along.
+    $this->setUpCurrentUser([], ['mcp_tools use translation', 'translate configuration', 'use text format full_html']);
+    [$ok, $said] = $this->call('mcp_translate_config', ['name' => 'views.view.list', 'language' => 'fr', 'values' => ["$text.value" => '<p>À nous</p>']]);
+    $this->assertTrue($ok, $said);
+    $this->assertSame(['value' => '<p>À nous</p>', 'format' => 'full_html'], $this->french('views.view.list', $text));
+
+    // Taken back, nothing of it stays.
+    [$ok, $said] = $this->call('mcp_translate_config', ['name' => 'views.view.list', 'language' => 'fr', 'values' => ["$text.value" => '', 'label' => '']]);
+    $this->assertTrue($ok, $said);
+    $this->assertTrue($this->container->get('language_manager')->getLanguageConfigOverride('fr', 'views.view.list')->isNew());
   }
 
 }

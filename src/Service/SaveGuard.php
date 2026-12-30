@@ -10,6 +10,7 @@ use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\Core\Entity\Plugin\Validation\Constraint\EntityChangedConstraint;
+use Drupal\Core\TypedData\TranslatableInterface;
 use Drupal\content_moderation\Plugin\Validation\Constraint\ModerationStateConstraint;
 use Drupal\workspaces\Plugin\Validation\Constraint\EntityWorkspaceConflictConstraint;
 
@@ -54,13 +55,24 @@ final class SaveGuard {
     if ($entity instanceof FieldableEntityInterface && ($names = EntityReferences::nameForId($entity)) !== NULL) {
       throw new SaveRefusedException($names);
     }
+    if ($entity instanceof FieldableEntityInterface) {
+      $before = $entity->isNew() ? NULL : $entity->getOriginal();
+      $before = $before instanceof FieldableEntityInterface ? $before : NULL;
+      if (($problem = FileReferences::problem($entity, $before) ?? TextFormatUse::problem($entity, $before)) !== NULL) {
+        throw new SaveRefusedException('Nothing was saved: ' . $problem);
+      }
+    }
     $always = [];
     try {
       $now = self::violations($entity, $always);
     }
     catch (\Throwable $e) {
-      // Where Drupal cannot validate (a config entity half built), the save
-      // goes on as it would without this.
+      // Content that Drupal cannot validate has not been checked: neither
+      // its values nor whether this user may publish it.
+      if ($entity instanceof FieldableEntityInterface) {
+        throw new SaveRefusedException(sprintf('Nothing was saved: Drupal could not validate the %s. %s', $entity->getEntityTypeId(), $e->getMessage()), 0, $e);
+      }
+      // A config entity half built: the save goes on as without this.
       return;
     }
     if ($now === []) {
@@ -69,6 +81,11 @@ final class SaveGuard {
     $original = NULL;
     if (!$entity->isNew()) {
       $original = $entity->getOriginal();
+      // In the same language: against the source language, what was wrong in
+      // a translation before stopped every edit of it.
+      if ($original instanceof TranslatableInterface && $original->hasTranslation($entity->language()->getId())) {
+        $original = $original->getTranslation($entity->language()->getId());
+      }
     }
     try {
       $new = $original === NULL ? $now : array_diff($now, self::violations($original));
@@ -125,6 +142,10 @@ final class SaveGuard {
         continue;
       }
       $path = (string) $violation->getPropertyPath();
+      // check() asked TextFormatUse: this text is not the caller's.
+      if ($entity instanceof FieldableEntityInterface && TextFormatUse::decides($entity, $path)) {
+        continue;
+      }
       $line = ($path !== '' ? $path . ': ' : '') . strip_tags((string) $violation->getMessage());
       $lines[] = $line;
       if ($violation->getConstraint() instanceof ModerationStateConstraint || $violation->getConstraint() instanceof EntityWorkspaceConflictConstraint) {

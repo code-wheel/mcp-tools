@@ -241,7 +241,15 @@ class ContentTypeService {
 
       // Create body field if requested (default TRUE).
       if ($options['create_body'] ?? TRUE) {
-        $this->createBodyField($id);
+        try {
+          $this->createBodyField($id);
+        }
+        catch (\Throwable $e) {
+          // All of it or none: the answer said it was not made, and a second
+          // try was told that it was there.
+          $nodeType->delete();
+          throw new \RuntimeException('its body field could not be made, so the type was not kept. ' . $e->getMessage(), 0, $e);
+        }
       }
 
       $this->auditLogger->logSuccess('create_content_type', 'node_type', $id, [

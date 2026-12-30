@@ -200,7 +200,7 @@ final class SitemapServiceTest extends UnitTestCase {
     $entityManager->method('setSitemaps')->willReturnSelf();
     $entityManager->method('getAllBundleSettings')->willReturn($allSettings);
 
-    $generator = $this->createMock(Generator::class);
+    $generator = $this->createStub(Generator::class);
     $generator->method('entityManager')->willReturn($entityManager);
     return $generator;
   }

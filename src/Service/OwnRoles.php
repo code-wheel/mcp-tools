@@ -53,6 +53,11 @@ final class OwnRoles {
       if (!$role instanceof RoleInterface) {
         continue;
       }
+      // An administrator role has every permission and lists none.
+      if ($role->isAdmin() && !in_array($roleId, $actor->getRoles(), TRUE)) {
+        $raising[] = $roleId;
+        continue;
+      }
       foreach ($role->getPermissions() as $permission) {
         if (!$actor->hasPermission($permission)) {
           $raising[] = $roleId;

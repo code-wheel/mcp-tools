@@ -12,6 +12,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\LatestRevision;
+use Drupal\mcp_tools\Service\StoredValues;
 use Drupal\mcp_tools\Service\WaitingState;
 use Drupal\node\NodeInterface;
 
@@ -299,6 +300,7 @@ class RevisionService {
     }
     $storage = $this->entityTypeManager->getStorage('node');
     $new = $storage->createRevision($old);
+    StoredValues::keep($new);
     $now = $this->time->getCurrentTime();
     $new->setChangedTime($now);
     $new->setRevisionCreationTime($now);

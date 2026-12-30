@@ -18,6 +18,8 @@ use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolOperation;
+use Drupal\mcp_tools\Mcp\Error\FailureText;
+use Drupal\mcp_tools\Service\SecretRedactor;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -163,7 +165,7 @@ final class ToolApiFunctionCall extends FunctionCallBase implements ExecutableFu
       $this->output = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '';
     }
     catch (\Throwable $e) {
-      $this->output = 'Tool execution failed: ' . $e->getMessage();
+      $this->output = 'Tool execution failed: ' . FailureText::short(SecretRedactor::redactText($e->getMessage()));
     }
   }
 

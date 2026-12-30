@@ -11,6 +11,7 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * An API key sent as "Authorization: Bearer" reaches the endpoint.
@@ -149,6 +150,64 @@ final class BearerKeyKernelTest extends KernelTestBase {
    */
   public static function notTheRunner(): AccessResult {
     return AccessResult::allowedIf((int) \Drupal::currentUser()->id() !== (int) \Drupal::state()->get('mcp_tools_remote_test.runner'));
+  }
+
+  /**
+   * Several messages in one request are refused, on every SDK.
+   *
+   * SDK 0.10 refuses them; an older one ran them one after the other, and
+   * after a call that rebuilt the container the next ran with the site's
+   * default scopes and without a login token's limits (audit before 1.0.0).
+   */
+  public function testSeveralMessagesInOneRequestAreRefused(): void {
+    $this->container->get('router.builder')->rebuild();
+    $message = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'];
+    $bodies = [
+      json_encode([$message, $message]),
+      " \n" . json_encode([$message]),
+      // To an SDK before 0.10 an object with these keys is a list as well.
+      json_encode(['0' => $message, '1' => $message], JSON_FORCE_OBJECT),
+      ' ' . json_encode(['0' => $message], JSON_FORCE_OBJECT),
+    ];
+    foreach ($bodies as $body) {
+      $response = $this->post($body);
+      $this->assertSame(400, $response->getStatusCode(), (string) $response->getContent());
+      $said = json_decode((string) $response->getContent(), TRUE);
+      $this->assertSame(-32600, $said['error']['code'] ?? NULL);
+      $this->assertStringContainsString('one message', $said['error']['message']);
+    }
+  }
+
+  /**
+   * An object after a space is one message, on every SDK.
+   *
+   * SDK 0.6 took each value of it for a message of its own.
+   */
+  public function testAnObjectAfterASpaceIsOneMessage(): void {
+    $this->container->get('router.builder')->rebuild();
+    $message = [
+      'jsonrpc' => '2.0',
+      'id' => 1,
+      'method' => 'initialize',
+      'params' => ['protocolVersion' => '2025-06-18', 'capabilities' => new \stdClass(), 'clientInfo' => ['name' => 'test', 'version' => '1']],
+    ];
+    $response = $this->post(" \n" . json_encode($message));
+    $this->assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+    $this->assertStringContainsString('"result"', (string) $response->getContent());
+
+    $response = $this->post(' ' . json_encode(['a' => $message, 'b' => $message]));
+    $this->assertStringNotContainsString('"result"', (string) $response->getContent(), 'Two messages in one object were run.');
+  }
+
+  /**
+   * Posts a body to the endpoint, with the key.
+   */
+  private function post(string $body): Response {
+    $request = Request::create('/_mcp_tools', 'POST', [], [], [], [], $body);
+    $request->headers->set('Content-Type', 'application/json');
+    $request->headers->set('Accept', 'application/json, text/event-stream');
+    $request->headers->set('Authorization', 'Bearer ' . $this->key);
+    return $this->container->get('http_kernel')->handle($request);
   }
 
 }

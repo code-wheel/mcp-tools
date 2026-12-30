@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools_analysis\Service;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 use GuzzleHttp\ClientInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -90,7 +91,7 @@ class LinkAnalyzer {
         // Extract links from all text fields.
         foreach ($node->getFields() as $fieldName => $field) {
           $fieldType = $field->getFieldDefinition()->getType();
-          if (in_array($fieldType, ['text', 'text_long', 'text_with_summary'])) {
+          if (in_array($fieldType, ['text', 'text_long', 'text_with_summary']) && EntityAccess::showsField($node, (string) $fieldName)) {
             foreach ($field as $item) {
               $value = $item->value ?? '';
               // Extract href attributes.

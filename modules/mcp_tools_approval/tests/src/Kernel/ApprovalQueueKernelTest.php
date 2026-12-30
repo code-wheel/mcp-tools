@@ -444,6 +444,21 @@ final class ApprovalQueueKernelTest extends KernelTestBase {
   }
 
   /**
+   * One API key does not fill the list for the others.
+   */
+  public function testThePendingCapIsEachKeysOwn(): void {
+    $request = $this->container->get('request_stack')->getCurrentRequest();
+    $gate = $this->container->get('mcp_tools_approval.gate');
+    $request->attributes->set('mcp_tools.client_id', 'remote_key:a');
+    for ($i = 1; $i <= ApprovalQueue::PENDING_PER_USER; $i++) {
+      $gate->admit('mcp_structure_delete_role', ['id' => "r$i"], 'Why.');
+    }
+    $this->assertNull($gate->admit('mcp_structure_delete_role', ['id' => 'one_more'], 'Why.')->requestId);
+    $request->attributes->set('mcp_tools.client_id', 'remote_key:b');
+    $this->assertNotNull($gate->admit('mcp_structure_delete_role', ['id' => 'one_more'], 'Why.')->requestId, 'Another key had no room left.');
+  }
+
+  /**
    * Over HTTP the client's key binds the approval.
    */
   public function testTheClientBindsTheApproval(): void {

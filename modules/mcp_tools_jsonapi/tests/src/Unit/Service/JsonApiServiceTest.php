@@ -186,7 +186,8 @@ final class JsonApiServiceTest extends UnitTestCase {
    *
    * Most types have no bundle of their own and support neither revisions
    * nor translations: on the full site those were a good part of 8,598
-   * characters, saying null and false.
+   * characters, saying null and false. A configuration type is not one of
+   * them: these tools are for content (audit before 1.0.0).
    */
   public function testDiscoverTypesGivesOnlyWhatATypeHas(): void {
     $action = $this->createStub(ResourceType::class);
@@ -194,30 +195,41 @@ final class JsonApiServiceTest extends UnitTestCase {
     $action->method('getBundle')->willReturn('action');
     $action->method('getTypeName')->willReturn('action--action');
     $action->method('isInternal')->willReturn(FALSE);
+    $file = $this->createStub(ResourceType::class);
+    $file->method('getEntityTypeId')->willReturn('file');
+    $file->method('getBundle')->willReturn('file');
+    $file->method('getTypeName')->willReturn('file--file');
+    $file->method('isInternal')->willReturn(FALSE);
     $node = $this->createStub(ResourceType::class);
     $node->method('getEntityTypeId')->willReturn('node');
     $node->method('getBundle')->willReturn('node');
     $node->method('getTypeName')->willReturn('node--node');
     $node->method('isInternal')->willReturn(FALSE);
-    $this->resourceTypeRepository->method('all')->willReturn([$action, $node]);
+    $this->resourceTypeRepository->method('all')->willReturn([$action, $file, $node]);
 
-    $definitions = ['action' => $this->entityType('Action', FALSE, FALSE), 'node' => $this->entityType('Content', TRUE, FALSE)];
+    $definitions = [
+      'action' => $this->entityType('Action', FALSE, FALSE, FALSE),
+      'file' => $this->entityType('File', FALSE, FALSE),
+      'node' => $this->entityType('Content', TRUE, FALSE),
+    ];
     $this->entityTypeManager->method('getDefinition')->willReturnCallback(fn(string $id) => $definitions[$id]);
 
     $types = $this->service->discoverTypes()['data']['types'];
 
-    $this->assertSame(['entity_type' => 'action', 'bundle' => 'action', 'resource_type' => 'action--action', 'label' => 'Action'], $types[0]);
+    $this->assertCount(2, $types);
+    $this->assertSame(['entity_type' => 'file', 'bundle' => 'file', 'resource_type' => 'file--file', 'label' => 'File'], $types[0]);
     $this->assertSame(['entity_type' => 'node', 'bundle' => 'node', 'resource_type' => 'node--node', 'label' => 'Content', 'supports_revisions' => TRUE], $types[1]);
   }
 
   /**
    * An entity type with a label and what it supports.
    */
-  private function entityType(string $label, bool $revisions, bool $translations): EntityTypeInterface {
+  private function entityType(string $label, bool $revisions, bool $translations, bool $content = TRUE): EntityTypeInterface {
     $type = $this->createStub(EntityTypeInterface::class);
     $type->method('getLabel')->willReturn($label);
     $type->method('isRevisionable')->willReturn($revisions);
     $type->method('isTranslatable')->willReturn($translations);
+    $type->method('entityClassImplements')->willReturn($content);
     return $type;
   }
 

@@ -13,11 +13,13 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\RevisionLogInterface;
 use Drupal\mcp_tools\Service\OwnRoles;
+use Drupal\mcp_tools\Service\StoredValues;
 use Drupal\mcp_tools_structure\Service\RoleService;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ContentAtStake;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\mcp_tools\Service\AdminRoles;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\McpToolCallContext;
 
@@ -58,7 +60,7 @@ class UndoService {
         'time' => date('c', (int) $record['time']),
         'uid' => $record['uid'],
         'undone' => isset($record['undone_by']),
-        'changes' => array_map([$this, 'describe'], $record['changes']),
+        'changes' => array_map(fn(array $change): array => $this->describe($change, $this->mayName($change, $record)), $record['changes']),
       ];
     }
     return [
@@ -154,7 +156,24 @@ class UndoService {
 
     $done = [];
     foreach ($changes as $change) {
-      $change['kind'] === 'entity' ? $this->undoEntity($change, $callId) : $this->undoConfig($change);
+      try {
+        $change['kind'] === 'entity' ? $this->undoEntity($change, $callId) : $this->undoConfig($change);
+      }
+      catch (\Throwable $e) {
+        // What was put back before it stays put back: say which.
+        $this->auditLogger->logFailure('undo_call', 'mcp_call', $callId, [
+          'changes' => count($changes),
+          'undone' => array_map(static fn(array $one): string => implode(' ', array_filter(array_map('strval', array_filter($one, 'is_scalar')))), $done),
+          'error' => $e->getMessage(),
+        ]);
+        return [
+          'success' => FALSE,
+          'error' => sprintf('The undo stopped halfway: %d of the %d changes were put back, and the next one failed: %s A person looks at what is left; asked again, the undo finds the first ones changed and does nothing.', count($done), count($changes), rtrim($e->getMessage(), '.') . '.'),
+          'code' => 'EXECUTION_FAILED',
+          'undone_count' => count($done),
+          'undone' => $done,
+        ];
+      }
       $done[] = $this->describe($change);
     }
     $this->journal->markUndone($callId, $byPerson ? 'a person' : (string) ($this->toolCallContext->getCorrelationId() ?? 'direct'));
@@ -308,12 +327,14 @@ class UndoService {
     $now = $entity === NULL ? [] : $entity->getRoles(TRUE);
     $before = array_column((array) $change['values_before']['roles'], 'target_id');
     $coming = array_values(array_diff(array_map('strval', $before), array_map('strval', $now)));
-    if ($coming === [] || OwnRoles::raising($this->entityTypeManager, $this->currentUser, (int) $change['id'], $coming) === []) {
+    // An administrator role is never given, to whomever (AdminRoles).
+    $admin = array_filter($coming, fn(string $role): bool => AdminRoles::isAdmin($this->entityTypeManager, $role));
+    if ($admin === [] && ($coming === [] || OwnRoles::raising($this->entityTypeManager, $this->currentUser, (int) $change['id'], $coming) === [])) {
       return NULL;
     }
     return [
       'success' => FALSE,
-      'error' => 'Nothing was undone. It would give back roles that raise the account of this connection: ' . implode(', ', $coming) . '. A person does that on the site.',
+      'error' => 'Nothing was undone. It would give back ' . ($admin !== [] ? 'an administrator role' : 'roles that raise the account of this connection') . ': ' . implode(', ', $admin ?: $coming) . '. A person does that on the site.',
       'code' => 'ACCESS_DENIED',
     ];
   }
@@ -465,6 +486,7 @@ class UndoService {
             $made->addTranslation($langcode, array_diff_key($values, array_flip(['langcode', 'default_langcode'])));
           }
         }
+        StoredValues::keep($made);
         $made->save();
         return;
     }
@@ -490,6 +512,7 @@ class UndoService {
         if ($back instanceof RevisionLogInterface) {
           $back->setRevisionLogMessage("Undo of the MCP Tools call $callId");
         }
+        StoredValues::keep($back);
         $back->save();
         $storage->resetCache([$entity->id()]);
       }
@@ -497,6 +520,7 @@ class UndoService {
       if ($revert instanceof RevisionLogInterface) {
         $revert->setRevisionLogMessage("Undo of the MCP Tools call $callId");
       }
+      StoredValues::keep($revert);
       $revert->save();
       return;
     }
@@ -533,6 +557,7 @@ class UndoService {
         $entity->removeTranslation($langcode);
       }
     }
+    StoredValues::keep($entity);
     $entity->save();
   }
 
@@ -561,16 +586,31 @@ class UndoService {
   }
 
   /**
+   * Whether the list may name the content of a change to this user.
+   *
+   * One's own call, whoever may see the list under Reports, or who may view
+   * the content: the list gave the titles of others' unpublished content
+   * (audit before 1.0.0).
+   */
+  private function mayName(array $change, array $record): bool {
+    if ($change['kind'] === 'config' || !EntityAccess::applies() || (int) $record['uid'] === (int) $this->currentUser->id() || $this->currentUser->hasPermission('view mcp tool calls')) {
+      return TRUE;
+    }
+    $entity = $this->entityTypeManager->hasDefinition($change['entity_type']) ? $this->entityTypeManager->getStorage($change['entity_type'])->load($change['id']) : NULL;
+    return $entity !== NULL && $entity->access('view', $this->currentUser);
+  }
+
+  /**
    * A change in a few words.
    */
-  protected function describe(array $change): array {
+  protected function describe(array $change, bool $named = TRUE): array {
     return $change['kind'] === 'config'
       ? ['op' => $change['op'], 'config' => $change['name']]
       : [
         'op' => $change['op'],
         'entity_type' => $change['entity_type'],
         'id' => $change['id'],
-        'label' => $change['label'] ?? '',
+        'label' => $named ? ($change['label'] ?? '') : '(not shown: this user may not view it)',
       ];
   }
 

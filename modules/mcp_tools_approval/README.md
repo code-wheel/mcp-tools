@@ -33,7 +33,7 @@ bridge, the command line), the user alone binds the approval; for an
 anonymous caller, also the address it calls from.
 
 An approval or a denial stands for 24 hours; a request waits 7 days, and
-one user can have at most 20 waiting. The status report says when calls
+one user, or one API key, can have at most 20 waiting. The status report says when calls
 wait. The audit log names who approved, denied and took each approval,
 and the tool's own audit line says it ran on approval request #N. Cron
 removes requests 30 days after they were made.

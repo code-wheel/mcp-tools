@@ -559,8 +559,9 @@ class RemoteSettingsForm extends ConfigFormBase {
       ]);
       $role->grantPermission('access content');
 
-      // Grant read-oriented MCP permissions by default (safe).
-      // Write-heavy categories must be added manually for security.
+      // The categories most connections start with. Some of their tools
+      // write (content, users, cache, cron, moderation): what a key may do
+      // of that is its scopes'. The others are added by a person.
       $safeCategories = [
         'site_health',
         'content',
@@ -590,7 +591,7 @@ class RemoteSettingsForm extends ConfigFormBase {
         }
       }
       $role->save();
-      $this->messenger()->addStatus($this->t('Created <em>MCP Executor</em> role with @count read-oriented permissions. Add write permissions (structure, batch, migration, etc.) manually if needed.', [
+      $this->messenger()->addStatus($this->t('Created <em>MCP Executor</em> role with @count permissions. Some of their tools write too (content and users, for example): give a key the scope "read" only, and it cannot use those. Add other permissions (structure, batch, migration, etc.) manually if needed.', [
         '@count' => $grantedCount,
       ]));
     }

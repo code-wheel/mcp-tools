@@ -178,8 +178,11 @@ class ApprovalQueue implements ApprovalGateInterface {
       ->condition('requester_uid', $uid)
       ->condition('status', 'pending')
       ->condition('expires', $now, '>=');
-    // Anonymous callers are many: each address has its own.
-    if ($uid === 0) {
+    // Anonymous callers are many: each address has its own. So does each of
+    // our server's keys, as they all run as one user: one key filled the
+    // list for the others (audit before 1.0.0). Not a login's client: a
+    // user can bring as many of those as they like.
+    if ($uid === 0 || str_starts_with($client, 'remote_key:')) {
       $count->condition('client', $client);
     }
     $waiting = (int) $count->countQuery()->execute()->fetchField();

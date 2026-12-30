@@ -11,3 +11,4 @@ services:
       - '@current_user'
       - '@datetime.time'
       - '@mcp_tools.where_used'
+      - '@entity_field.manager'

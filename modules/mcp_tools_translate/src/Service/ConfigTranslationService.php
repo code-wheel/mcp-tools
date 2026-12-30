@@ -14,6 +14,7 @@ use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\language\ConfigurableLanguageManagerInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\TextFormatUse;
 
 /**
  * The text in configuration, in another language.
@@ -120,16 +121,35 @@ class ConfigTranslationService {
       }
     }
 
+    // A text in a format this user may not use is locked on Drupal's form,
+    // to clear as well as to change (audit before 1.0.0).
+    foreach (array_intersect_key($source['formats'], $values) as $key => $format) {
+      if (TextFormatUse::refused($format)) {
+        return [
+          'success' => FALSE,
+          'error' => "$key is a text in the text format '$format', which this user may not use. Nothing was saved.",
+          'code' => 'ACCESS_DENIED',
+        ];
+      }
+    }
+
     $override = $this->languageManager->getLanguageConfigOverride($langcode, $name);
     $set = $cleared = [];
     foreach ($values as $key => $value) {
+      $key = (string) $key;
+      // The words with their format, as Drupal keeps them: alone they were
+      // shown in whatever format the original has later.
+      $format = $source['formats'][$key] ?? NULL;
+      $formatKey = $format === NULL ? NULL : substr($key, 0, (int) strrpos($key, '.')) . '.format';
       if ((string) $value === '') {
-        $override->clear((string) $key);
-        $cleared[] = (string) $key;
+        $override->clear($key);
+        $formatKey === NULL || $override->clear($formatKey);
+        $cleared[] = $key;
       }
       else {
-        $override->set((string) $key, (string) $value);
-        $set[] = (string) $key;
+        $override->set($key, (string) $value);
+        $formatKey === NULL || $override->set($formatKey, $format);
+        $set[] = $key;
       }
     }
     try {
@@ -194,7 +214,8 @@ class ConfigTranslationService {
    * The configuration's own text by key, and the language it is written in.
    *
    * @return array
-   *   ['langcode' => ..., 'strings' => [key => text]], or a refusal.
+   *   ['langcode' => ..., 'strings' => [key => text], 'formats' => [key =>
+   *   text format]], or a refusal. Formats has the keys that have one.
    */
   private function source(string $name): array {
     $config = $this->configFactory->getEditable($name);
@@ -209,10 +230,12 @@ class ConfigTranslationService {
     }
     // The stored data: without what settings.php or a language lays over it.
     $data = $config->getRawData();
-    $strings = self::strings($this->typedConfig->createFromNameAndData($name, $data));
+    $formats = [];
+    $strings = self::strings($this->typedConfig->createFromNameAndData($name, $data), $formats);
     return [
       'langcode' => (string) ($data['langcode'] ?? $this->languageManager->getDefaultLanguage()->getId()),
       'strings' => $strings,
+      'formats' => $formats,
     ];
   }
 
@@ -238,14 +261,27 @@ class ConfigTranslationService {
   /**
    * The elements the schema calls translatable, by dotted key.
    *
+   * @param \Drupal\Core\TypedData\TypedDataInterface $element
+   *   The configuration, or a part of it.
+   * @param array<string, string> $formats
+   *   Gets the text format of each text that has one, by the text's key.
+   * @param string $prefix
+   *   The key of the part.
+   *
    * @return array<string, string>
    *   Text by key.
    */
-  private static function strings(TypedDataInterface $element, string $prefix = ''): array {
+  private static function strings(TypedDataInterface $element, array &$formats, string $prefix = ''): array {
     $found = [];
     if ($element instanceof TraversableTypedDataInterface) {
       foreach ($element as $key => $property) {
-        $found += self::strings($property, $prefix === '' ? (string) $key : "$prefix.$key");
+        $found += self::strings($property, $formats, $prefix === '' ? (string) $key : "$prefix.$key");
+      }
+      // A text with its text format: the schema calls the two translatable
+      // together.
+      $values = $element->getValue();
+      if (!empty($element->getDataDefinition()['translatable']) && is_array($values) && is_string($values['format'] ?? NULL) && isset($found["$prefix.value"])) {
+        $formats["$prefix.value"] = $values['format'];
       }
       return $found;
     }

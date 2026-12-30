@@ -134,4 +134,14 @@ final class RemoteCommandsKernelTest extends KernelTestBase {
     $this->assertSame((int) $user->id(), $this->config('mcp_tools_remote.settings')->get('uid'));
   }
 
+  /**
+   * A scope that is none is said, and no key is made.
+   */
+  public function testAScopeThatIsNone(): void {
+    [$code, $out] = $this->runCommand('mcp-tools:remote-key-create', ['--scopes' => 'read,wrtie']);
+    $this->assertSame([], $this->container->get('mcp_tools_remote.api_key_manager')->listKeys(), $out);
+    $this->assertSame(1, $code);
+    $this->assertStringContainsString('wrtie', $out);
+  }
+
 }

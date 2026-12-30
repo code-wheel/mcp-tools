@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_jsonapi\Service;
 
 use Drupal\Component\Datetime\TimeInterface;
+use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\RevisionableInterface;
 use Drupal\Core\Entity\RevisionableStorageInterface;
@@ -49,6 +50,7 @@ class JsonApiService {
     protected AccountProxyInterface $currentUser,
     protected ?TimeInterface $time = NULL,
     protected ?WhereUsed $whereUsed = NULL,
+    protected ?EntityFieldManagerInterface $entityFieldManager = NULL,
   ) {}
 
   /**
@@ -229,6 +231,12 @@ class JsonApiService {
             'error' => "Filter '$field' is not a field name. Give a field of $entityType, like {\"status\": 1}.",
           ];
         }
+        if ($this->isHiddenField($entityType, $bundle, (string) $field)) {
+          return [
+            'success' => FALSE,
+            'error' => "This user may not view $field of $entityType, so the list cannot be filtered by it.",
+          ];
+        }
         $query->condition($field, $value);
       }
 
@@ -288,6 +296,24 @@ class JsonApiService {
         'error' => 'Failed to list entities: ' . $e->getMessage(),
       ];
     }
+  }
+
+  /**
+   * Whether the user may not view a field, on the bundle or on any with it.
+   *
+   * A list filtered by a field that is not shown tells which items hold the
+   * value. Core's JSON:API refuses such a filter too.
+   */
+  private function isHiddenField(string $entityType, ?string $bundle, string $field): bool {
+    $handler = $this->entityTypeManager->getAccessControlHandler($entityType);
+    $bundles = $this->entityFieldManager?->getFieldMap()[$entityType][$field]['bundles'] ?? [];
+    foreach ($bundle !== NULL && isset($bundles[$bundle]) ? [$bundle] : $bundles as $name) {
+      $definition = $this->entityFieldManager->getFieldDefinitions($entityType, $name)[$field] ?? NULL;
+      if ($definition !== NULL && !$handler->fieldAccess('view', $definition, $this->currentUser)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**
@@ -712,7 +738,14 @@ class JsonApiService {
     }
     // A type Drupal keeps internal (a moderation state), as core's
     // JSON:API does: it was listed here.
-    if ($this->entityTypeManager->getDefinition($entityType, FALSE)?->isInternal()) {
+    $definition = $this->entityTypeManager->getDefinition($entityType, FALSE);
+    if ($definition?->isInternal()) {
+      return TRUE;
+    }
+    // Content only. A delete took a content type, a view or a role away as
+    // if it were content, past the structure tools and what they ask first;
+    // core's JSON:API changes no configuration either (audit before 1.0.0).
+    if ($definition !== NULL && !$definition->entityClassImplements(ContentEntityInterface::class)) {
       return TRUE;
     }
 

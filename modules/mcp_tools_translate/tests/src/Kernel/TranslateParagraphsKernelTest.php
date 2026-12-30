@@ -301,4 +301,50 @@ class TranslateParagraphsKernelTest extends KernelTestBase {
     $this->assertStringNotContainsString('text format', $said);
   }
 
+  /**
+   * An unpublished paragraph is not shown to who may not view it.
+   *
+   * Nor asked for: the answer says that one is there (audit before 1.0.0).
+   */
+  public function testAnUnpublishedParagraphIsNotShown(): void {
+    [$node, $paragraph] = $this->createNodeWithParagraph();
+    $paragraph->setUnpublished()->save();
+    $this->container->get('entity_type.manager')->getStorage('node')->resetCache();
+    $result = $this->translationService->getTranslatableContent((int) $node->id());
+    $this->assertStringNotContainsString('EN text', json_encode($result));
+    $this->assertStringContainsString('1 paragraph', $result['data']['message'] ?? '');
+    $result = $this->translationService->translateContent((int) $node->id(), 'fr', ['title' => 'FR']);
+    $this->assertTrue($result['success'], json_encode($result));
+    $this->assertStringContainsString('1 paragraph', $result['data']['message']);
+  }
+
+  /**
+   * A paragraph's field asks its own access, new translation or update.
+   */
+  public function testAParagraphFieldAsksItsAccess(): void {
+    $this->enableModules(['field_lock_test']);
+    $this->translationService = $this->container->get('mcp_tools_translate.translation');
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    [$node, $paragraph] = $this->createNodeWithParagraph();
+    $nid = (int) $node->id();
+    $pid = (string) $paragraph->id();
+    $this->container->get('state')->set('field_lock_test.locked', ['field_text']);
+    $new = $this->translationService->translateContent($nid, 'fr', ['title' => 'FR', 'paragraphs' => [$pid => ['field_text' => 'Écrit']]]);
+    $this->assertFalse($new['success'], json_encode($new));
+    $this->assertStringContainsString('field_text', $new['error']);
+    $this->container->get('entity_type.manager')->getStorage('node')->resetCache();
+    $this->assertFalse(Node::load($nid)->hasTranslation('fr'), 'The node was saved all the same.');
+
+    $this->container->get('state')->set('field_lock_test.locked', []);
+    $this->container->get('entity_type.manager')->getAccessControlHandler('paragraph')->resetCache();
+    $new = $this->translationService->translateContent($nid, 'fr', ['title' => 'FR', 'paragraphs' => [$pid => ['field_text' => 'Écrit']]]);
+    $this->assertTrue($new['success'], json_encode($new));
+    $this->container->get('state')->set('field_lock_test.locked', ['field_text']);
+    $this->container->get('entity_type.manager')->getAccessControlHandler('paragraph')->resetCache();
+    $update = $this->translationService->updateTranslation($nid, 'fr', ['paragraphs' => [$pid => ['field_text' => 'Changé']]]);
+    $this->assertFalse($update['success'], json_encode($update));
+    $this->container->get('entity_type.manager')->getStorage('paragraph')->resetCache();
+    $this->assertSame('Écrit', Paragraph::load($pid)->getTranslation('fr')->get('field_text')->value);
+  }
+
 }

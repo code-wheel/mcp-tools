@@ -130,6 +130,7 @@ class RunQueue extends McpToolsToolBase {
     if ($result['success']) {
       $this->auditLogger->log('run', 'queue', $queueName, [
         'processed' => $result['processed'] ?? 0,
+        'failed' => $result['failed'] ?? 0,
       ]);
     }
 

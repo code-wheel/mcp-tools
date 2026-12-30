@@ -91,8 +91,8 @@ final class EntityCloneServiceTest extends UnitTestCase {
       ? $this->createMock(FieldableEntityInterface::class)
       : $this->createStub(FieldableEntityInterface::class);
 
-    $entityType = $this->createMock(EntityTypeInterface::class);
-    $entityType->method('getKey')->with('label')->willReturn('title');
+    $entityType = $this->createStub(EntityTypeInterface::class);
+    $entityType->method('getKey')->willReturnMap([['label', 'title'], ['published', 'status']]);
 
     $entity->method('id')->willReturn($id);
     $entity->method('uuid')->willReturn('uuid-' . $id);

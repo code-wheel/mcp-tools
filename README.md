@@ -169,7 +169,9 @@ with the official JavaScript and Python clients. On rc1 also the tests
 of `mcp_tools_ai` with Drupal AI 1.6.0-beta1 (on a new site with
 `field_validation` 3.0.2 and no lenient entry for it, 2026-12-08), and of the submodules for
 Pathauto, Migrate Plus, Search API, Trash and Metatag (2.2.8) with their
-Drupal 12 releases. Not yet: every tool on Drupal 12.
+Drupal 12 releases. On 12.0.1 (2026-12-29), with Tool API's unreleased
+1.0.x branch, we called every tool whose module runs there: 223 tools,
+Paragraphs and Entity Clone among them.
 
 Some submodules are third-party integrations with a module that does
 not allow Drupal 12 yet (checked 2026-12-21). They can be enabled there
@@ -181,6 +183,12 @@ Sitemap), `mcp_tools_ultimate_cron` (Ultimate Cron),
 `mcp_tools_entity_clone` (Entity Clone), `mcp_tools_oauth` (Simple
 OAuth) and `mcp_tools_mcp_server` (MCP Server 1.x). The base module and
 the other submodules work without them.
+
+Do not force Webform, Scheduler, Simple XML Sitemap, Ultimate Cron or
+Consumers (which Simple OAuth needs) onto Drupal 12 with the lenient
+plugin. Their releases of 2026-12-29 use code Drupal 12 removed. With
+Webform, Scheduler or Consumers turned on, our test site stopped with a
+fatal error.
 
 To run the tools on Drupal 12, use MCP Tools' own server: STDIO
 (`drush mcp-tools:serve`) or the HTTP endpoint (`mcp_tools_remote`). It

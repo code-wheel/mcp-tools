@@ -318,6 +318,7 @@ final class FieldGroupService {
       $display->save();
     }
     catch (\Exception $e) {
+      $this->auditLogger->logFailure('set_field_group', $display->getEntityTypeId(), (string) $display->id(), ['error' => $e->getMessage()]);
       return ['success' => FALSE, 'error' => 'Failed to save the display: ' . $e->getMessage()];
     }
     $this->auditLogger->logSuccess('set_field_group', $display->getEntityTypeId(), (string) $display->id(), [

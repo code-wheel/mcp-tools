@@ -107,12 +107,21 @@ final class SecretRedactor {
   }
 
   /**
-   * A text with the password of an address in it redacted.
+   * A text with the secrets of an address or a header in it redacted.
    *
    * Scheme://user:password@host, the user may be empty, and the password
-   * may hold an @ or a / (DSNs often do): up to the last @ of the word.
+   * may hold an @ or a / (DSNs often do): up to the last @ of the word. A
+   * secret in the query of an address (?api_key=...), by the name it has.
+   * What follows "Authorization: Bearer" or "Basic".
    */
   public static function redactText(string $text): string {
+    if (str_contains($text, '=')) {
+      $text = preg_replace_callback('#([?&;])([\w.\[\]-]{1,64})=([^&\s"\'<>\#;]+)#',
+        static fn(array $m): string => self::isSensitiveKey($m[2]) ? $m[1] . $m[2] . '=' . self::REDACTED : $m[0], $text) ?? $text;
+    }
+    if (stripos($text, 'authorization') !== FALSE) {
+      $text = preg_replace('#(authorization["\']?\s*[:=]\s*["\']?(?:bearer|basic|token)\s+)[^\s"\',;]+#i', '$1' . self::REDACTED, $text) ?? $text;
+    }
     if (!str_contains($text, '@') || !str_contains($text, '://')) {
       return $text;
     }

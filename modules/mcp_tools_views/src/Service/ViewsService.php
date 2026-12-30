@@ -478,6 +478,7 @@ class ViewsService {
       $view->save();
     }
     catch (\Exception $e) {
+      $this->auditLogger->logFailure('update_view', 'view', $id, ['error' => $e->getMessage()]);
       return ['success' => FALSE, 'error' => 'Failed to save the view: ' . $e->getMessage()];
     }
     $this->auditLogger->logSuccess('update_view', 'view', $id, ['changed' => array_keys($changes)]);
@@ -661,6 +662,7 @@ class ViewsService {
       ];
     }
     catch (\Exception $e) {
+      $this->auditLogger->logFailure('add_view_display', 'view', $viewId, ['error' => $e->getMessage()]);
       return [
         'success' => FALSE,
         'error' => 'Failed to add display: ' . $e->getMessage(),
@@ -714,6 +716,7 @@ class ViewsService {
       ];
     }
     catch (\Exception $e) {
+      $this->auditLogger->logFailure($enable ? 'enable_view' : 'disable_view', 'view', $id, ['error' => $e->getMessage()]);
       return [
         'success' => FALSE,
         'error' => 'Failed to change view status: ' . $e->getMessage(),
@@ -832,7 +835,7 @@ class ViewsService {
     ];
 
     // Only what is published, for the tables that have a status.
-    $statusTables = ['users_field_data', 'media_field_data', 'comment_field_data'];
+    $statusTables = ['users_field_data', 'media_field_data', 'comment_field_data', 'taxonomy_term_field_data'];
     if (in_array($baseTable, $statusTables, TRUE)) {
       $display['display_options']['filters']['status'] = [
         'id' => 'status',

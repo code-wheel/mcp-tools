@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_config\Unit\Service;
 
+use Drupal\Core\Config\StorageException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Config\MemoryStorage;
@@ -31,6 +32,7 @@ final class ConfigManagementServiceTest extends UnitTestCase {
   private const TESTS_WITH_EXPECTATIONS = [
     'auditLogger' => [
       'testExportConfigWritesAndDeletesAndClearsTrackedChanges',
+      'testAnExportThatBreaksSaysSo',
     ],
   ];
 
@@ -387,6 +389,33 @@ final class ConfigManagementServiceTest extends UnitTestCase {
     $service->getMcpChanges();
     $service->trackChange('test.config', 'update');
     $service->previewOperation('create_role', ['id' => 'test']);
+  }
+
+  /**
+   * An export that breaks is no success, and what it was for is kept.
+   */
+  public function testAnExportThatBreaksSaysSo(): void {
+    $this->accessManager->method('canAdmin')->willReturn(TRUE);
+    $this->active->write('system.site', ['name' => 'active']);
+    $this->sync = new class() extends MemoryStorage {
+
+      /**
+       * {@inheritdoc}
+       */
+      public function write($name, array $data): bool {
+        throw new StorageException('The sync directory is not writable.');
+      }
+
+    };
+    $service = $this->createService();
+    $service->trackChange('system.site', 'update');
+    $this->auditLogger->expects($this->never())->method('logSuccess');
+    $this->auditLogger->expects($this->once())->method('logFailure');
+
+    $result = $service->exportConfig();
+    $this->assertFalse($result['success'], json_encode($result));
+    $this->assertStringContainsString('not writable', $result['error']);
+    $this->assertNotEmpty($this->stateStorage['mcp_tools.config_changes'] ?? [], 'The changes that wait for an export were forgotten.');
   }
 
 }

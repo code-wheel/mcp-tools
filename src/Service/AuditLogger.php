@@ -33,6 +33,11 @@ class AuditLogger implements AuditLoggerInterface {
    */
   protected LoggerInterface $logger;
 
+  /**
+   * The entries this process gave the log, for entries().
+   */
+  private int $entries = 0;
+
   public function __construct(
     protected ConfigFactoryInterface $configFactory,
     protected AccountProxyInterface $currentUser,
@@ -65,6 +70,7 @@ class AuditLogger implements AuditLoggerInterface {
    *   of after Tool API's runner switched back from the account it ran as.
    */
   public function log(string $operation, string $entityType, string $entityId, array $details = [], bool $success = TRUE, bool $sensitive = FALSE, ?AccountInterface $account = NULL): void {
+    $this->entries++;
     $config = $this->configFactory->get('mcp_tools.settings');
 
     // Check if audit logging is enabled (default TRUE for write operations).
@@ -200,6 +206,7 @@ class AuditLogger implements AuditLoggerInterface {
    *   Whose call it was, when that is not the current user.
    */
   public function logRefusal(ToolDefinition $definition, array $arguments, string $reason, ?string $invoker = NULL, ?AccountInterface $account = NULL): void {
+    $this->entries++;
     // A refused call costs a client nothing: its lines are capped, so they
     // are no way to fill the log or to push the lines of real writes out
     // of it. One line says that the rest of the minute is left out.
@@ -255,6 +262,17 @@ class AuditLogger implements AuditLoggerInterface {
    */
   public function logSuccess(string $operation, string $entityType, string $entityId, array $details = []): void {
     $this->log($operation, $entityType, $entityId, $details, TRUE);
+  }
+
+  /**
+   * How many entries this process gave the log, written or not.
+   *
+   * A tool compares it before and after its call: one that was refused, or
+   * broke, with nothing said to the log leaves its line then. Entries that
+   * the settings or the cap leave out count too.
+   */
+  public function entries(): int {
+    return $this->entries;
   }
 
   /**

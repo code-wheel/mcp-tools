@@ -128,11 +128,11 @@ class JsonApiSettingsForm extends ConfigFormBase {
    * {@inheritdoc}
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
-    // Filter out unchecked values from checkboxes.
-    $allowedTypes = array_values(array_filter($form_state->getValue('allowed_entity_types') ?? []));
-    $blockedTypes = array_values(array_filter($form_state->getValue('blocked_entity_types') ?? []));
+    $config = $this->config('mcp_tools_jsonapi.settings');
+    $allowedTypes = $this->chosenTypes($form_state->getValue('allowed_entity_types') ?? [], $config->get('allowed_entity_types') ?? []);
+    $blockedTypes = $this->chosenTypes($form_state->getValue('blocked_entity_types') ?? [], $config->get('blocked_entity_types') ?? []);
 
-    $this->config('mcp_tools_jsonapi.settings')
+    $config
       ->set('allowed_entity_types', $allowedTypes)
       ->set('blocked_entity_types', $blockedTypes)
       ->set('allow_write_operations', (bool) $form_state->getValue('allow_write_operations'))
@@ -141,6 +141,26 @@ class JsonApiSettingsForm extends ConfigFormBase {
       ->save();
 
     parent::submitForm($form, $form_state);
+  }
+
+  /**
+   * The types ticked, and those set before that the form does not offer now.
+   *
+   * It offers the types of the modules that are enabled. The module ships
+   * with redirect and webform_submission blocked: a save on a site without
+   * them took them off, and Webform enabled later gave its submissions out.
+   * An allow list that lost its last type this way allowed every type.
+   *
+   * @param array<string, string|int> $values
+   *   The checkboxes: each type offered, 0 where it is not ticked.
+   * @param string[] $before
+   *   The types as they were set.
+   *
+   * @return string[]
+   *   The types to save.
+   */
+  private function chosenTypes(array $values, array $before): array {
+    return array_values(array_merge(array_filter($values), array_diff($before, array_map('strval', array_keys($values)))));
   }
 
   /**

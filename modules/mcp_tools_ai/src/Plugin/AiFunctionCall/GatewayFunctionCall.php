@@ -12,6 +12,8 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\mcp_tools\Mcp\GatewayRunner;
 use Drupal\mcp_tools\Mcp\ToolApiGateway;
 use Drupal\tool\Tool\Invoker;
+use Drupal\mcp_tools\Mcp\Error\FailureText;
+use Drupal\mcp_tools\Service\SecretRedactor;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -98,7 +100,7 @@ final class GatewayFunctionCall extends FunctionCallBase implements ExecutableFu
       };
     }
     catch (\Throwable $e) {
-      $this->output = 'Tool execution failed: ' . $e->getMessage();
+      $this->output = 'Tool execution failed: ' . FailureText::short(SecretRedactor::redactText($e->getMessage()));
     }
   }
 

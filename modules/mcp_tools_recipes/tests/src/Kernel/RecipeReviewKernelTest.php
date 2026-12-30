@@ -401,4 +401,56 @@ final class RecipeReviewKernelTest extends KernelTestBase {
     $this->assertFalse(\Drupal::moduleHandler()->moduleExists('mcp_tools_cache'));
   }
 
+  /**
+   * A recipe written as another recipe's config file is no reviewed recipe.
+   *
+   * "a/config" had no note, so nobody was asked (audit before 1.0.0).
+   */
+  public function testARecipeInAConfigFolderIsNotTakenAsReviewed(): void {
+    $service = $this->service();
+    $inner = Yaml::encode(['name' => 'Inner', 'type' => 'Site', 'install' => ['devel']]);
+    $made = $service->createRecipe('a', 'Outer', ['config_files' => ['recipe.yml' => $inner]]);
+    $this->assertFalse($made['success'], 'A config file named recipe.yml was written.');
+    // One that is there from before is not found by its path either, or it
+    // carries the note of the recipe it is in.
+    mkdir($this->recipeRoot . '/recipes/b/config', 0755, TRUE);
+    file_put_contents($this->recipeRoot . '/recipes/b/recipe.yml', Yaml::encode(['name' => 'B', 'type' => 'Site']));
+    file_put_contents($this->recipeRoot . '/recipes/b/UNREVIEWED.txt', 'x');
+    file_put_contents($this->recipeRoot . '/recipes/b/config/recipe.yml', $inner);
+    $unreviewed = new \ReflectionMethod($service, 'unreviewedRecipes');
+    $find = new \ReflectionMethod($service, 'findRecipe');
+    $path = $find->invoke($service, 'b/config');
+    $this->assertTrue($path === NULL || $unreviewed->invoke($service, $path) !== [], 'b/config passes as read by a person.');
+  }
+
+  /**
+   * An include by its path from the root is followed, as Drupal follows it.
+   */
+  public function testAnIncludeByPathIsFollowedForItsInstallList(): void {
+    foreach (['deep/inner' => ['install' => ['devel']], 'mid' => ['recipes' => ['recipes/deep/inner']], 'top' => ['recipes' => ['mid']]] as $name => $data) {
+      mkdir($this->recipeRoot . '/recipes/' . $name, 0755, TRUE);
+      file_put_contents($this->recipeRoot . "/recipes/$name/recipe.yml", Yaml::encode(['name' => $name, 'type' => 'Site'] + $data));
+    }
+    $this->assertSame(['devel'], $this->service()->installsIn('top'));
+  }
+
+  /**
+   * An include by its path counts when a recipe is written, and is found.
+   */
+  public function testAnIncludeByPathIsSeenByEveryCheck(): void {
+    foreach (['widens' => ['install' => ['mcp_tools_cache']], 'plain' => []] as $name => $data) {
+      mkdir($this->recipeRoot . "/modules/x/recipes/$name", 0755, TRUE);
+      file_put_contents($this->recipeRoot . "/modules/x/recipes/$name/recipe.yml", Yaml::encode(['name' => $name, 'type' => 'Site'] + $data));
+    }
+    $service = $this->service();
+    $created = $service->createRecipe('through', 'By a path.', ['recipes' => ['modules/x/recipes/widens']]);
+    $this->assertFalse($created['success'], 'A recipe that brings a module never enabled through MCP was written.');
+    $this->assertStringContainsString('not enabled through MCP', $created['error']);
+
+    $created = $service->createRecipe('fine', 'By a path.', ['recipes' => ['modules/x/recipes/plain']]);
+    $this->assertTrue($created['success'], json_encode($created));
+    $validated = $service->validateRecipe('fine');
+    $this->assertTrue($validated['data']['valid'] ?? FALSE, json_encode($validated));
+  }
+
 }

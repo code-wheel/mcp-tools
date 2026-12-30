@@ -139,6 +139,10 @@ class BatchService {
           }
           foreach ($item['fields'] as $fieldName => $value) {
             $fieldName = (string) FieldValue::fieldName($fieldDefinitions, (string) $fieldName);
+            // Create access was asked for the type of the call.
+            if ($fieldName === 'type') {
+              throw new \InvalidArgumentException("The content type goes in 'content_type', not among the fields.");
+            }
             $nodeData[$fieldName] = $this->normalizeFieldValue($fieldName, $value, $fieldDefinitions);
             $asGiven[$fieldName] = $value;
           }

@@ -102,7 +102,7 @@ class SchedulePublish extends McpToolsToolBase implements AsksFirstInterface {
     catch (\Throwable) {
       return NULL;
     }
-    if (!$node instanceof NodeInterface || !$node->access('update') || !$this->schedulerService->wouldUnpublishNow($node, (int) ($arguments['timestamp'] ?? 0))) {
+    if (!$node instanceof NodeInterface || !$node->access('update') || !$this->schedulerService->wouldUnpublishNow($node, self::time($arguments['timestamp'] ?? 0) ?? 0)) {
       return NULL;
     }
     return sprintf("'%s' (node %d) is published. Scheduler unpublishes content that has a date to be published on: this takes it off the site now, until that date.", $node->label(), $node->id());
@@ -144,18 +144,29 @@ class SchedulePublish extends McpToolsToolBase implements AsksFirstInterface {
     }
 
     // Support both integer timestamp and date string.
-    if (!is_numeric($timestamp)) {
-      $parsedTime = strtotime($timestamp);
-      if ($parsedTime === FALSE) {
-        return [
-          'success' => FALSE,
-          'error' => "Invalid timestamp format. Provide a Unix timestamp or parseable date string.",
-        ];
-      }
-      $timestamp = $parsedTime;
+    $time = self::time($timestamp);
+    if ($time === NULL) {
+      return [
+        'success' => FALSE,
+        'error' => "Invalid timestamp format. Provide a Unix timestamp or parseable date string.",
+      ];
     }
 
-    return $this->schedulerService->schedulePublish($entityType, (int) $entityId, (int) $timestamp);
+    return $this->schedulerService->schedulePublish($entityType, (int) $entityId, $time);
+  }
+
+  /**
+   * The time a call gives, as a number or as a date in words.
+   *
+   * One reading for the question and for the call: the question read
+   * "2027-06-01" as the number 2027, and nobody was asked.
+   */
+  private static function time(mixed $given): ?int {
+    if (is_numeric($given)) {
+      return (int) $given;
+    }
+    $time = is_string($given) ? strtotime($given) : FALSE;
+    return $time === FALSE ? NULL : $time;
   }
 
 }

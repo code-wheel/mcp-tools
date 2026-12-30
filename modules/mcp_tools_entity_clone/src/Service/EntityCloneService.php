@@ -13,6 +13,7 @@ use Drupal\Core\Entity\TranslatableInterface;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\StoredValues;
 
 /**
  * Service for entity clone operations.
@@ -87,6 +88,7 @@ class EntityCloneService {
     try {
       // Clone the entity.
       $clone = $entity->createDuplicate();
+      StoredValues::keep($clone);
 
       // Apply title modifications.
       $labelKey = $entity->getEntityType()->getKey('label');
@@ -126,7 +128,7 @@ class EntityCloneService {
           'clone_id' => $clone->id(),
           'clone_uuid' => $clone->uuid(),
           'label' => $clone->label(),
-          'status' => $clone->hasField('status') ? ($clone->get('status')->value ? 'published' : 'unpublished') : 'N/A',
+          'status' => ($status = self::statusField($clone)) !== NULL ? ($clone->get($status)->value ? 'published' : 'unpublished') : 'N/A',
           'message' => "Successfully cloned $entityType '$entityId' to new entity '" . $clone->id() . "'.",
         ],
       ];
@@ -213,9 +215,10 @@ class EntityCloneService {
         // for the entity itself. Neither was asked, and the copies showed
         // what the user may not see (audit of 1.0.0-beta43). A paragraph's
         // copy belongs to the clone, whose view and make were asked above,
-        // as for the paragraph fields a call leaves out.
+        // as for the paragraph fields a call leaves out. Not so in a plain
+        // reference field: that paragraph is part of another page.
         $denied = NULL;
-        if ($type === 'entity_reference') {
+        if ($referenced->getEntityTypeId() !== 'paragraph' || $entity->getFieldDefinition($fieldName)->getType() !== 'entity_reference_revisions') {
           $denied = EntityAccess::denied($referenced, 'view') ?? EntityAccess::createDenied((string) $referenced->getEntityTypeId(), (string) $referenced->bundle());
         }
         if ($denied !== NULL) {
@@ -265,18 +268,23 @@ class EntityCloneService {
 
           // Clone the referenced entity.
           $refClone = $referencedEntity->createDuplicate();
+          StoredValues::keep($refClone);
 
           // Handle nested paragraphs.
           if ($refClone instanceof FieldableEntityInterface) {
             $this->cloneChildParagraphs($refClone);
             // Unpublished, as the clone itself: a referenced page went live
-            // a second time, under the same title.
-            $this->unpublish($refClone);
+            // a second time, under the same title. A paragraph is part of
+            // the clone and stays as it was: unpublished too, it was missing
+            // once a person published the page.
+            if ($targetType !== 'paragraph' || $fieldType !== 'entity_reference_revisions') {
+              $this->unpublish($refClone);
+            }
           }
 
           $refClone->save();
 
-          $referenceMapping[$refKey] = $refClone->id();
+          $referenceMapping[$refKey] = $refClone;
           $clonedReferences[] = [
             'entity_type' => $targetType,
             'source_id' => $refId,
@@ -288,6 +296,7 @@ class EntityCloneService {
 
       // Now clone the main entity.
       $clone = $entity->createDuplicate();
+      StoredValues::keep($clone);
 
       // Update the label.
       $labelKey = $entity->getEntityType()->getKey('label');
@@ -317,11 +326,13 @@ class EntityCloneService {
           $refKey = "$targetType:$targetId";
 
           if (isset($referenceMapping[$refKey])) {
-            $newValues[] = ['target_id' => $referenceMapping[$refKey]];
+            // The entity, not its id: a paragraph field keeps the revision
+            // as well, and with the id alone the clone showed none.
+            $newValues[] = ['entity' => $referenceMapping[$refKey]];
           }
           else {
             // Keep original reference if not cloned.
-            $newValues[] = ['target_id' => $targetId];
+            $newValues[] = $item->getValue();
           }
         }
 
@@ -523,6 +534,7 @@ class EntityCloneService {
           foreach ($entity->get($fieldName) as $item) {
             if ($item->entity) {
               $paragraphClone = $item->entity->createDuplicate();
+              StoredValues::keep($paragraphClone);
 
               // Recursively clone nested paragraphs.
               if ($paragraphClone instanceof FieldableEntityInterface) {
@@ -546,15 +558,29 @@ class EntityCloneService {
    * the clone of a page with a translation was live in the other one.
    */
   protected function unpublish(object $clone): void {
-    if (!$clone instanceof FieldableEntityInterface || !$clone->hasField('status')) {
+    $status = self::statusField($clone);
+    if ($status === NULL) {
       return;
     }
-    $clone->set('status', 0);
+    $clone->set($status, 0);
     if ($clone instanceof TranslatableInterface) {
       foreach (array_keys($clone->getTranslationLanguages(FALSE)) as $langcode) {
-        $clone->getTranslation($langcode)->set('status', 0);
+        $clone->getTranslation($langcode)->set($status, 0);
       }
     }
+  }
+
+  /**
+   * The field that says whether an entity is published, where it has one.
+   *
+   * A menu link calls it "enabled": its clone was in the menu at once.
+   */
+  private static function statusField(object $entity): ?string {
+    if (!$entity instanceof FieldableEntityInterface) {
+      return NULL;
+    }
+    $field = (string) ($entity->getEntityType()->getKey('published') ?: 'status');
+    return $entity->hasField($field) ? $field : NULL;
   }
 
 }

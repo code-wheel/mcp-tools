@@ -283,8 +283,8 @@ class RecipesService {
       // Validate recipe dependencies.
       if (!empty($recipeData['recipes'])) {
         foreach ($recipeData['recipes'] as $dependency) {
-          if (!$this->findRecipe($dependency)) {
-            $errors[] = sprintf('Dependent recipe "%s" not found.', $dependency);
+          if (!is_string($dependency) || !$this->includedRecipe($recipePath, $dependency)) {
+            $errors[] = sprintf('Dependent recipe "%s" not found.', is_scalar($dependency) ? $dependency : gettype($dependency));
           }
         }
       }
@@ -607,7 +607,7 @@ class RecipesService {
       }
     }
     foreach ((array) ($config['recipes'] ?? []) as $included) {
-      if (is_string($included) && ($path = $this->findRecipe($included))) {
+      if (is_string($included) && ($path = $this->includedRecipe($this->appRoot . '/recipes/' . basename($name), $included))) {
         $never += $this->modulesNeverEnabledIn($path);
       }
     }
@@ -688,6 +688,10 @@ class RecipesService {
           // Validate filename to prevent path traversal.
           if (!preg_match('/^[a-zA-Z0-9_\-\.]+\.yml$/', $filename) || str_contains($filename, '..')) {
             throw new \InvalidArgumentException("Invalid config filename: {$filename}");
+          }
+          // A recipe of its own, in a folder without the note.
+          if (strtolower($filename) === 'recipe.yml') {
+            throw new \InvalidArgumentException('recipe.yml is the recipe itself, not one of its config files.');
           }
           $configContent = is_array($content) ? Yaml::dump($content, 4, 2) : $content;
           file_put_contents($configDir . '/' . $filename, $configContent);
@@ -831,7 +835,7 @@ class RecipesService {
       return [];
     }
     $seen[$recipePath] = TRUE;
-    $found = file_exists($recipePath . '/' . self::UNREVIEWED_FILE) ? [basename($recipePath)] : [];
+    $found = $this->hasTheNote($recipePath) ? [basename($recipePath)] : [];
     try {
       $recipeData = Yaml::parseFile($recipePath . '/recipe.yml');
     }
@@ -842,14 +846,43 @@ class RecipesService {
       if (!is_string($dependency)) {
         continue;
       }
-      // Drupal looks next to the recipe first.
-      $next = dirname($recipePath) . '/' . basename($dependency);
-      $path = is_dir($next) ? $next : $this->findRecipe($dependency);
+      $path = $this->includedRecipe($recipePath, $dependency);
       if ($path) {
         $found = array_merge($found, $this->unreviewedRecipes($path, $seen));
       }
     }
     return array_values(array_unique($found));
+  }
+
+  /**
+   * Whether a recipe, or a folder it is in, waits for a person's review.
+   *
+   * A recipe put inside another's folder had no note of its own and passed
+   * as one a person had read (audit before 1.0.0).
+   */
+  private function hasTheNote(string $recipePath): bool {
+    for ($folder = $recipePath; $folder !== $this->appRoot && $folder !== dirname($folder); $folder = dirname($folder)) {
+      if (file_exists($folder . '/' . self::UNREVIEWED_FILE)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * Where Drupal finds a recipe that another one includes.
+   *
+   * As core's RecipeConfigurator::getIncludedRecipe(): a name with a slash
+   * is a path from the Drupal root, any other is next to the recipe. A path
+   * was looked for by its last part, not found and left out, so what it
+   * installs was not seen (audit before 1.0.0).
+   *
+   * @return string|null
+   *   The folder, or NULL when there is none.
+   */
+  private function includedRecipe(string $recipePath, string $name): ?string {
+    $path = str_contains($name, '/') ? $this->appRoot . '/' . $name : dirname($recipePath) . '/' . $name;
+    return is_file($path . '/recipe.yml') ? $path : $this->findRecipe($name);
   }
 
   /**
@@ -888,8 +921,7 @@ class RecipesService {
   /**
    * The install lists of a recipe and of the recipes it includes.
    *
-   * Found the way Drupal finds an included recipe: next to the recipe
-   * first, then by name.
+   * Found the way Drupal finds an included recipe: includedRecipe().
    *
    * @param string $recipePath
    *   Path to the recipe directory.
@@ -915,8 +947,7 @@ class RecipesService {
       if (!is_string($dependency)) {
         continue;
       }
-      $next = dirname($recipePath) . '/' . basename($dependency);
-      $path = is_dir($next) ? $next : $this->findRecipe($dependency);
+      $path = $this->includedRecipe($recipePath, $dependency);
       if ($path) {
         $found = array_merge($found, $this->installLists($path, $seen));
       }

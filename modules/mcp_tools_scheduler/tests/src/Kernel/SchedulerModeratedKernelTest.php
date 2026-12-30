@@ -245,4 +245,21 @@ final class SchedulerModeratedKernelTest extends KernelTestBase {
     $this->assertTrue($cancelled['success'] ?? FALSE, 'Cancelling a type that only publishes was refused: ' . json_encode($cancelled));
   }
 
+  /**
+   * The question comes for a date given as text as for a number.
+   *
+   * "2027-06-01" was read as the number 2027 by the question alone, so the
+   * page went off the site with nobody asked (audit before 1.0.0).
+   */
+  public function testADateAsTextIsAskedAboutToo(): void {
+    $this->withScheduler();
+    $node = Node::create(['type' => 'page', 'title' => 'Live page', 'status' => 1]);
+    $node->save();
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_scheduler_publish');
+    $later = time() + 86400 * 30;
+    foreach ([(string) $later, date('Y-m-d H:i:s', $later)] as $given) {
+      $why = $tool->reasonToAsk(['entity_type' => 'node', 'entity_id' => (int) $node->id(), 'timestamp' => $given]);
+      $this->assertNotNull($why, "Nobody is asked for '$given'.");
+    }
+  }
 }

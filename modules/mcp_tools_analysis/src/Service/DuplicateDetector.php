@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_analysis\Service;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 
 /**
  * Service for detecting duplicate content.
@@ -55,14 +56,11 @@ class DuplicateDetector {
         if ($field === 'title') {
           $value = $node->getTitle();
         }
-        elseif ($node->hasField($field)) {
-          $fieldValue = $node->get($field)->getValue();
-          if (!empty($fieldValue[0]['value'])) {
-            $value = strip_tags($fieldValue[0]['value']);
-          }
-        }
-        elseif ($node->hasField('field_' . $field)) {
-          $fieldValue = $node->get('field_' . $field)->getValue();
+        else {
+          // A field the caller may not view is not compared: how alike two
+          // texts are tells what is in them (audit before 1.0.0).
+          $name = $node->hasField($field) ? $field : 'field_' . $field;
+          $fieldValue = $node->hasField($name) && EntityAccess::showsField($node, $name) ? $node->get($name)->getValue() : [];
           if (!empty($fieldValue[0]['value'])) {
             $value = strip_tags($fieldValue[0]['value']);
           }

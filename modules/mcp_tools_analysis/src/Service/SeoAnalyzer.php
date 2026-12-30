@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools_analysis\Service;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 
 /**
  * Service for SEO analysis of content.
@@ -38,7 +39,7 @@ class SeoAnalyzer {
       $description = $tags['description'] ?? NULL;
       return is_string($description) && trim($description) !== '' ? $description : NULL;
     }
-    if (!method_exists($entity, 'hasField') || !$entity->hasField('field_metatag')) {
+    if (!method_exists($entity, 'hasField') || !$entity->hasField('field_metatag') || !EntityAccess::showsField($entity, 'field_metatag')) {
       return NULL;
     }
     $raw = $entity->get('field_metatag')->value;
@@ -70,6 +71,10 @@ class SeoAnalyzer {
 
       if (!$entity) {
         return ['success' => FALSE, 'error' => "Entity {$entityType}/{$entityId} not found."];
+      }
+      // Its title and pieces of its text go into the answer.
+      if (($denied = EntityAccess::denied($entity, 'view')) !== NULL) {
+        return $denied;
       }
 
       $issues = [];
@@ -124,9 +129,9 @@ class SeoAnalyzer {
 
       // Analyze body content for headings and images.
       $bodyContent = '';
-      foreach ($entity->getFields() as $field) {
+      foreach ($entity->getFields() as $name => $field) {
         $fieldType = $field->getFieldDefinition()->getType();
-        if (in_array($fieldType, ['text', 'text_long', 'text_with_summary'])) {
+        if (in_array($fieldType, ['text', 'text_long', 'text_with_summary']) && EntityAccess::showsField($entity, (string) $name)) {
           foreach ($field as $item) {
             $bodyContent .= $item->value ?? '';
           }

@@ -88,7 +88,7 @@ class MenuService {
     return [
       'menu' => $menuName,
       'label' => $menu->label(),
-      'tree' => $this->buildTreeArray($tree),
+      'tree' => $this->buildTreeArray($tree, $manager || !EntityAccess::applies()),
     ];
   }
 
@@ -97,11 +97,14 @@ class MenuService {
    *
    * @param array $tree
    *   Menu tree.
+   * @param bool $disabledToo
+   *   Whether disabled links are in it, for who manages menus. Core takes
+   *   them out only when it builds the menu for a page.
    *
    * @return array
    *   Array representation.
    */
-  protected function buildTreeArray(array $tree): array {
+  protected function buildTreeArray(array $tree, bool $disabledToo = TRUE): array {
     $result = [];
 
     foreach ($tree as $element) {
@@ -113,6 +116,9 @@ class MenuService {
         continue;
       }
       $link = $element->link;
+      if (!$disabledToo && !$link->isEnabled()) {
+        continue;
+      }
       $item = [
         // What a link's parent is given as: a tree with no ids left a model
         // to guess the parent it was told to give.
@@ -127,7 +133,7 @@ class MenuService {
       ];
 
       if ($element->hasChildren) {
-        $item['children'] = $this->buildTreeArray($element->subtree);
+        $item['children'] = $this->buildTreeArray($element->subtree, $disabledToo);
       }
 
       $result[] = $item;

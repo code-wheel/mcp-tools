@@ -103,6 +103,9 @@ class TaxonomyManagementService {
         ->condition('vid', $id)
         ->sort('weight')
         ->sort('name');
+      // Unpublished terms are for "administer taxonomy", as the base tools
+      // for terms have it.
+      EntityAccess::onlyVisibleTerms($query);
 
       if ($limit > 0) {
         $query->range(0, $limit);
@@ -113,6 +116,9 @@ class TaxonomyManagementService {
 
       $termData = [];
       foreach ($terms as $term) {
+        if (EntityAccess::denied($term, 'view') !== NULL) {
+          continue;
+        }
         $parents = $this->entityTypeManager->getStorage('taxonomy_term')->loadParents($term->id());
         $parentIds = array_keys($parents);
 
@@ -126,12 +132,12 @@ class TaxonomyManagementService {
       }
 
       // Get total term count.
-      $totalTerms = $this->entityTypeManager->getStorage('taxonomy_term')
+      $countQuery = $this->entityTypeManager->getStorage('taxonomy_term')
         ->getQuery()
         ->accessCheck(FALSE)
-        ->condition('vid', $id)
-        ->count()
-        ->execute();
+        ->condition('vid', $id);
+      EntityAccess::onlyVisibleTerms($countQuery);
+      $totalTerms = $countQuery->count()->execute();
 
       return [
         'success' => TRUE,

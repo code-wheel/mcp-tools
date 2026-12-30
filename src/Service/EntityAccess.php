@@ -85,14 +85,52 @@ final class EntityAccess {
    */
   public static function fieldsDenied(object $entity, array $fieldNames): ?array {
     // Anything without fields (a stand-in in a unit test) has none to check.
-    if (!$entity instanceof FieldableEntityInterface || !self::applies()) {
+    if (!$entity instanceof FieldableEntityInterface) {
       return NULL;
     }
-    $denied = EntityValidation::notEditable($entity, array_values(array_unique($fieldNames)), \Drupal::currentUser());
+    $fieldNames = array_values(array_unique($fieldNames));
+    // Which entity it is, is no matter of access: refused on every site.
+    $denied = self::applies()
+      ? EntityValidation::notEditable($entity, $fieldNames, \Drupal::currentUser())
+      : array_values(array_intersect($fieldNames, EntityValidation::identity($entity)));
     if ($denied === []) {
       return NULL;
     }
     return self::refusal(sprintf('This user may not set %s on %s.', implode(', ', $denied), $entity->getEntityTypeId()));
+  }
+
+  /**
+   * Whether the current user may see what a field holds.
+   *
+   * Who may view an entity need not see every field of it (Field
+   * Permissions, or a module's own rule). Asked by every tool that gives a
+   * field's value back, or tells something of it (audit before 1.0.0).
+   */
+  public static function showsField(object $entity, string $field): bool {
+    return !self::applies() || !$entity instanceof FieldableEntityInterface || !$entity->hasField($field) || $entity->get($field)->access('view');
+  }
+
+  /**
+   * The refusal when the current user may not see a field, or NULL.
+   */
+  public static function fieldHidden(object $entity, string $field): ?array {
+    if (self::showsField($entity, $field)) {
+      return NULL;
+    }
+    return self::refusal(sprintf('This user may not view %s on this %s.', $field, $entity instanceof EntityInterface ? $entity->getEntityTypeId() : 'item'));
+  }
+
+  /**
+   * Narrows a term query to the terms the current user may see, by status.
+   *
+   * As onlyVisibleNodes(): a term query leaves unpublished terms in, and
+   * Drupal keeps those for "administer taxonomy".
+   */
+  public static function onlyVisibleTerms(QueryInterface $query): void {
+    if (!self::applies() || \Drupal::currentUser()->hasPermission('administer taxonomy')) {
+      return;
+    }
+    \Drupal::currentUser()->hasPermission('access content') ? $query->condition('status', 1) : $query->condition('tid', 0);
   }
 
   /**

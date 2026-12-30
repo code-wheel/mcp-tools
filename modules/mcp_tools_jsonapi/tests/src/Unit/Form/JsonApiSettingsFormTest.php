@@ -351,4 +351,41 @@ final class JsonApiSettingsFormTest extends UnitTestCase {
     $this->assertSame([], $options);
   }
 
+  /**
+   * A type the form does not offer now stays as it was set.
+   *
+   * The module ships with redirect and webform_submission blocked. A save on
+   * a site without those modules took them off the list, and the module
+   * enabled later gave its content out (audit before 1.0.0).
+   */
+  public function testSubmitFormKeepsTypesThatAreNotOffered(): void {
+    $setCalls = [];
+    $config = $this->createStub(Config::class);
+    $config->method('get')->willReturnMap([
+      ['allowed_entity_types', ['product', 'node']],
+      ['blocked_entity_types', ['file', 'redirect', 'webform_submission']],
+    ]);
+    $config->method('set')->willReturnCallback(function ($key, $value) use ($config, &$setCalls) {
+      $setCalls[$key] = $value;
+      return $config;
+    });
+    $config->method('save')->willReturn($config);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
+    $configFactory->method('getEditable')->willReturn($config);
+    $form = $this->createForm();
+    $form->setConfigFactory($configFactory);
+    $formState = $this->createStub(FormStateInterface::class);
+    $formState->method('getValue')->willReturnCallback(static fn($key) => match ($key) {
+      'allowed_entity_types' => ['node' => 0, 'file' => 0, 'media' => 0],
+      'blocked_entity_types' => ['node' => 0, 'file' => 0, 'media' => 'media'],
+      'max_items_per_page' => 50,
+      default => FALSE,
+    });
+    $formArray = [];
+    $form->submitForm($formArray, $formState);
+    $this->assertSame(['media', 'redirect', 'webform_submission'], $setCalls['blocked_entity_types']);
+    // Empty would allow every type.
+    $this->assertSame(['product'], $setCalls['allowed_entity_types']);
+  }
+
 }

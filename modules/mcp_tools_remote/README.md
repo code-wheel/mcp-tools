@@ -109,7 +109,9 @@ For production, create a dedicated service account:
 
 1. Click "Create MCP Executor Account" in the settings form
 2. This creates a `mcp_executor` user with the `mcp_executor` role
-3. The role is granted only read-oriented MCP permissions by default
-4. Add write permissions manually if needed
+3. The role gets the permissions most connections start with. Some of
+   their tools write (content and users, for example): a key with the scope
+   `read` only cannot use those
+4. Add other permissions manually if needed
 
 **Never use uid 1 in production.**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_analysis\Service;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 
 /**
  * Service for content accessibility analysis.
@@ -34,15 +35,19 @@ class AccessibilityAnalyzer {
       if (!$entity) {
         return ['success' => FALSE, 'error' => "Entity {$entityType}/{$entityId} not found."];
       }
+      // Its title and pieces of its text go into the answer.
+      if (($denied = EntityAccess::denied($entity, 'view')) !== NULL) {
+        return $denied;
+      }
 
       $issues = [];
       $title = method_exists($entity, 'getTitle') ? $entity->getTitle() : ($entity->label() ?? '');
 
       // Collect all text content.
       $bodyContent = '';
-      foreach ($entity->getFields() as $field) {
+      foreach ($entity->getFields() as $name => $field) {
         $fieldType = $field->getFieldDefinition()->getType();
-        if (in_array($fieldType, ['text', 'text_long', 'text_with_summary'])) {
+        if (in_array($fieldType, ['text', 'text_long', 'text_with_summary']) && EntityAccess::showsField($entity, (string) $name)) {
           foreach ($field as $item) {
             $bodyContent .= $item->value ?? '';
           }

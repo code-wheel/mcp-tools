@@ -4,6 +4,88 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta54] - 2026-12-29
+
+A security audit before 1.0.0. Every call below needed a connection that
+already had the tools; what it could do went past what its user may do on
+the site.
+
+### Security
+
+- **Files.** A tool attaches a file only for a user who may download it. A
+  private file could be put in a media item that everyone may see.
+- **Text formats.** No tool writes a text in a format the user may not use.
+  A user without `full_html` could write a script into a term description or
+  a page an administrator had written in it, and into a view's text through
+  `mcp_translate_config`. An undo, an older revision, a clone and a field's
+  default value bring such a text as it was. A translated text of
+  configuration is now kept with its format, as Drupal does.
+- **Translations.** A new translation asks the access to each field it
+  sets, in the content and in its paragraphs: it could publish itself, or
+  name another author. A translation that waits as a draft is no longer
+  replaced by a second one.
+- **Content types and IDs** among the fields of a create or an update are
+  refused: a type went past the access to create that type.
+- **Recipes.** A recipe inside another recipe's folder counts as not
+  reviewed, and an include given by its path is followed when the modules
+  it installs are checked. `mcp_recipes_validate` finds such an include.
+- **Scheduler.** `mcp_scheduler_publish` asks before a publish date takes a
+  live page offline until then, also when the date is given in words.
+- **Fields the user may not view** are left out of the node resource, the
+  text to translate and the SEO, accessibility, link and duplicate checks.
+  `mcp_content_edit_text` and the filters of `mcp_jsonapi_list_entities`
+  refuse them: their answers told what the field holds.
+- **Content the user may not view:** the SEO and accessibility checks ask
+  first; unpublished terms are left out of `mcp_structure_get_vocabulary`,
+  and unpublished paragraphs of the text to translate; `mcp_undo_recent`
+  gives no titles of it; `mcp_tools_get_menu_tree` shows disabled links to
+  who manages menus.
+- **JSON:API tools** are for content only. They could delete a content
+  type, a view or a role. The records of the undo module are internal.
+- **New views of terms** list published terms only.
+- **Logs.** A password or key in an address, in a log line or in an error
+  given to Drupal AI, is redacted.
+- **HTTP.** Several messages in one request are refused with every version
+  of the PHP SDK, as SDK 0.10 does. After a cache clear the next message of
+  the same request ran without the limits of its key or login.
+- `mcp_assign_user_roles` leaves uid 1 and administrators alone, as the
+  other user tools do.
+- Each API key has its own limit of 20 calls that wait for approval.
+- An undo does not give an administrator role back.
+- Content that Drupal cannot validate is not saved.
+- **Audit log.** A call that a tool refuses for Drupal's access or for a write
+  limit leaves a line, and so does a tool that breaks while it writes. The
+  README said so already.
+- **JSON:API settings.** Saving the form keeps blocked types whose module is
+  not enabled. If you saved it before, look at the list: `redirect` and
+  `webform_submission` may be gone from it.
+
+### Fixed
+
+- **A mode chosen on the settings page is applied.** The page said "Applied
+  production mode preset settings" and changed nothing. If you chose a mode
+  there before, look at the settings, or choose Custom, save, and choose
+  the mode again.
+- A redirect from an address with a query (`/shop?id=7`) works. It was made
+  and never matched. Ones made before need their source set again.
+- `mcp_entity_clone_with_refs` with a paragraph field gives a clone that has
+  its paragraphs. It showed none. The clone of a menu link is disabled, and
+  so is that of a page in a field that keeps revisions.
+- `mcp_config_export` says when the export failed, and keeps the list of
+  changes that wait for one. It said success.
+- An undo that breaks halfway says what it put back.
+- A translation with a value that was wrong before can be edited.
+- A content type whose body field cannot be made is not left behind, and a
+  template does not take a field of another kind for its own.
+- `drush mcp-tools:remote-key-create` refuses a scope that does not exist.
+- `mcp_redirect_import` refuses a status code that is not a redirect.
+- `mcp_get_webform` gives the fields inside a fieldset or a wizard page,
+  under `elements`, and leaves out private ones for who may not edit the
+  form.
+- `mcp_menus_update_menu_link` refuses a parent that is under the link
+  itself: the branch dropped out of the menu.
+- An empty line under "Allowed hosts" no longer leaves a gap in the list.
+
 ## [1.0.0-beta53] - 2026-12-28
 
 ### Fixed

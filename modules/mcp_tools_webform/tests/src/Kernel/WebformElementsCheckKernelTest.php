@@ -31,9 +31,10 @@ final class WebformElementsCheckKernelTest extends KernelTestBase {
   protected static $modules = ['system', 'user', 'field', 'path', 'path_alias', 'dblog', 'update', 'tool', 'mcp_tools'];
 
   /**
-   * With results no element goes; without results one can.
+   * {@inheritdoc}
    */
-  public function testAnElementWithDataIsNotRemoved(): void {
+  protected function setUp(): void {
+    parent::setUp();
     if (!$this->container->get('extension.list.module')->exists('webform')) {
       $this->markTestSkipped('Needs webform in the codebase (the test sites have it).');
     }
@@ -44,6 +45,12 @@ final class WebformElementsCheckKernelTest extends KernelTestBase {
     $this->installSchema('webform', ['webform']);
     $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'webform', 'mcp_tools']);
+  }
+
+  /**
+   * With results no element goes; without results one can.
+   */
+  public function testAnElementWithDataIsNotRemoved(): void {
     $this->setUpCurrentUser([], [], TRUE);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
 
@@ -77,16 +84,6 @@ final class WebformElementsCheckKernelTest extends KernelTestBase {
    * Config-only mode does not set submissions to be purged.
    */
   public function testPurgeIsNotSetInConfigOnlyMode(): void {
-    if (!$this->container->get('extension.list.module')->exists('webform')) {
-      $this->markTestSkipped('Needs webform in the codebase (the test sites have it).');
-    }
-    $this->enableModules(['webform', 'mcp_tools_webform']);
-    $this->installEntitySchema('user');
-    $this->installEntitySchema('path_alias');
-    $this->installEntitySchema('webform_submission');
-    $this->installSchema('webform', ['webform']);
-    $this->installSchema('dblog', ['watchdog']);
-    $this->installConfig(['system', 'webform', 'mcp_tools']);
     $this->setUpCurrentUser([], [], TRUE);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     $this->config('mcp_tools.settings')->set('access.config_only_mode', TRUE)->set('access.config_only_allowed_write_kinds', ['config'])->save();
@@ -105,6 +102,44 @@ final class WebformElementsCheckKernelTest extends KernelTestBase {
     $this->assertFalse($service->deleteWebform('answered')['success'] ?? TRUE);
     // With no submissions, nothing is at stake.
     $this->assertTrue($service->updateWebform('unanswered', $purge)['success'] ?? FALSE);
+  }
+
+  /**
+   * Fields inside a fieldset are part of the form, private ones are not.
+   *
+   * Only the top level was given, and one who may only fill the form in saw
+   * the fields kept from them (audit before 1.0.0).
+   */
+  public function testNestedElementsAreGivenAndPrivateOnesKept(): void {
+    $this->config('mcp_tools.settings')->set('access.entity_access', TRUE)->save();
+    $this->setUpCurrentUser([], [], TRUE);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read']);
+    $webform = Webform::create(['id' => 'order', 'title' => 'Order']);
+    $webform->setElements([
+      'who' => [
+        '#type' => 'fieldset',
+        '#title' => 'Who',
+        'email' => ['#type' => 'email', '#title' => 'Email', '#required' => TRUE],
+        'score' => ['#type' => 'textfield', '#title' => 'Risk score', '#private' => TRUE, '#default_value' => 'high'],
+      ],
+    ]);
+    $webform->save();
+    $service = $this->container->get('mcp_tools_webform.webform');
+    $elements = $service->getWebform('order')['data']['elements'];
+    $this->assertSame('fieldset', $elements['who']['type']);
+    $this->assertSame('Email', $elements['who']['elements']['email']['title'] ?? NULL, json_encode($elements));
+    $this->assertTrue($elements['who']['elements']['email']['required']);
+    $this->assertSame('high', $elements['who']['elements']['score']['default_value']);
+
+    // One who may fill it in: the form without the private field.
+    $this->setCurrentUser($this->createUser(['access content']));
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read']);
+    $result = $service->getWebform('order');
+    if ($result['success']) {
+      $this->assertSame('Email', $result['data']['elements']['who']['elements']['email']['title'] ?? NULL);
+      $this->assertStringNotContainsString('score', json_encode($result));
+    }
+    $this->assertTrue($result['success'], json_encode($result));
   }
 
 }

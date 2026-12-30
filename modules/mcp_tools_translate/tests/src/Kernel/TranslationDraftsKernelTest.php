@@ -198,4 +198,23 @@ final class TranslationDraftsKernelTest extends KernelTestBase {
     $this->assertSame('draft', $english->get('moderation_state')->value);
   }
 
+  /**
+   * A translation that waits as a draft is not made a second time.
+   *
+   * Only what is live was looked at: the second one was saved on top and
+   * the text of the first was lost to view (audit before 1.0.0).
+   */
+  public function testAWaitingTranslationIsNotBuriedByAnother(): void {
+    $nid = $this->published(FALSE);
+    [$ok, $said] = $this->call('mcp_translate_content', ['nid' => $nid, 'language' => 'fr', 'translations' => ['title' => 'Le premier', 'field_summary' => 'Coûts.']]);
+    $this->assertTrue($ok, $said);
+    [$ok, $said] = $this->call('mcp_translate_content', ['nid' => $nid, 'language' => 'fr', 'translations' => ['title' => 'Le second', 'field_summary' => 'Coûts.']]);
+    $this->assertSame('Le premier', $this->versions($nid, 'fr')[0]->getTitle(), $said);
+    $this->assertFalse($ok, $said);
+    $this->assertStringContainsString('mcp_update_content', $said);
+    [$ok, $said] = $this->call('mcp_update_content', ['nid' => $nid, 'language' => 'fr', 'updates' => ['title' => 'Corrigé']]);
+    $this->assertTrue($ok, $said);
+    $this->assertSame('Corrigé', $this->versions($nid, 'fr')[0]->getTitle());
+  }
+
 }

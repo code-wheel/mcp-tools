@@ -11,7 +11,9 @@ use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_tools\Approval\ApprovalGate;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Policy\ToolRefusal;
 use Drupal\mcp_tools\Service\ActiveWorkspace;
+use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -47,6 +49,38 @@ abstract class McpToolsToolBase extends ToolBase {
   protected ?object $droppedOutputs = NULL;
 
   /**
+   * The audit log, for a call no service logged. Tools have their own.
+   */
+  private ?AuditLogger $callLog = NULL;
+
+  /**
+   * Codes of an answer that says no: Drupal's access, or the site's rules.
+   */
+  private const REFUSED = [
+    'ACCESS_DENIED',
+    'ADMIN_REQUIRED',
+    'INSUFFICIENT_SCOPE',
+    'RATE_LIMIT_EXCEEDED',
+    'READ_ONLY_MODE',
+    'HOST_NOT_ALLOWED',
+    'URL_FETCH_DISABLED',
+  ];
+
+  /**
+   * Codes of an answer that says the work itself broke.
+   */
+  private const BROKE = [
+    'INTERNAL_ERROR',
+    'EXECUTION_ERROR',
+    'EXECUTION_FAILED',
+    'CRON_FAILED',
+    'INSTALL_FAILED',
+    'APPLY_ERROR',
+    'CREATE_ERROR',
+    'SERVER_UNAVAILABLE',
+  ];
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
@@ -55,6 +89,7 @@ abstract class McpToolsToolBase extends ToolBase {
     $instance->accessManager = $container->get('mcp_tools.access_manager');
     $instance->toolCallContext = $container->get('mcp_tools.tool_call_context');
     $instance->droppedOutputs = $container->has('mcp_tools.dropped_outputs') ? $container->get('mcp_tools.dropped_outputs') : NULL;
+    $instance->callLog = $container->has('mcp_tools.audit_logger') ? $container->get('mcp_tools.audit_logger') : NULL;
     return $instance;
   }
 
@@ -75,15 +110,18 @@ abstract class McpToolsToolBase extends ToolBase {
    */
   protected function doExecute(array $values): ExecutableResult {
     $this->toolCallContext?->enter();
+    $entries = $this->callLog?->entries();
     try {
       $refusal = $this->unconfirmedFor($values);
       if ($refusal !== NULL) {
+        $this->logUnlogged($values, ToolRefusal::CONFIRMATION, $refusal, $entries);
         return ExecutableResult::failure(self::resultMessage($refusal));
       }
       try {
         $legacy = $this->executeLegacy($values);
       }
       catch (\Throwable $e) {
+        $this->logUnlogged($values, 'EXECUTION_ERROR', $e->getMessage(), $entries);
         return ExecutableResult::failure(self::resultMessage('Tool execution failed: ' . $e->getMessage()));
       }
 
@@ -145,11 +183,45 @@ abstract class McpToolsToolBase extends ToolBase {
       if (!is_string($error) || $error === '') {
         $error = 'Tool execution failed.';
       }
+      $this->logUnlogged($values, is_string($legacy['code'] ?? NULL) ? $legacy['code'] : '', $error, $entries);
 
       return ExecutableResult::failure(self::resultMessage($error));
     }
     finally {
       $this->toolCallContext?->leave();
+    }
+  }
+
+  /**
+   * Leaves the audit line of a call that failed, when no service left one.
+   *
+   * The services log what they wrote, and most of what broke. What they
+   * refused for Drupal's access or for a write limit left nothing, and nor
+   * did a tool that threw (audit before 1.0.0). A mistake in the values is
+   * no refusal and leaves no line, as at the door.
+   *
+   * @param array<string, mixed> $values
+   *   The values of the call.
+   * @param string $code
+   *   Why: the answer's code, or one of ToolRefusal's reasons.
+   * @param string $error
+   *   What the caller is told.
+   * @param int|null $entries
+   *   The log's entries when the call started.
+   */
+  private function logUnlogged(array $values, string $code, string $error, ?int $entries): void {
+    $definition = $this->getPluginDefinition();
+    if ($this->callLog === NULL || $this->callLog->entries() !== $entries || !$definition instanceof ToolDefinition) {
+      return;
+    }
+    $reads = in_array($definition->getOperation(), [ToolOperation::Read, ToolOperation::Explain], TRUE);
+    if ($code === ToolRefusal::CONFIRMATION || in_array($code, self::REFUSED, TRUE)) {
+      $this->callLog->logRefusal($definition, $this->givenInputs($values), $code, $this->getInvoker()?->id);
+    }
+    elseif (!$reads && in_array($code, self::BROKE, TRUE)) {
+      $this->callLog->logFailure('failed_call', 'tool', (string) $definition->id(), [
+        'error' => $error,
+      ]);
     }
   }
 

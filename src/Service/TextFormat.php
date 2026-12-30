@@ -78,8 +78,9 @@ final class TextFormat {
       return ['value' => $value, 'format' => self::resolve($entityTypeManager)];
     }
     // Each value of a list, as one value: the list kept the formats it was
-    // given, and plain strings in it got none.
-    if ($value !== [] && array_is_list($value)) {
+    // given, and plain strings in it got none. Items keyed by number are a
+    // list too, whatever the first number is: Drupal takes them as deltas.
+    if ($value !== [] && array_filter(array_keys($value), 'is_int') === array_keys($value)) {
       return array_map(static fn(mixed $item): mixed => is_array($item) && array_is_list($item) ? $item : self::fieldValue($entityTypeManager, $item), $value);
     }
     if (isset($value['format']) && is_string($value['format'])) {
