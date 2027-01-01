@@ -65,7 +65,7 @@ final class ToolListKernelTest extends KernelTestBase {
    * Logs in a user who may use every MCP Tools category on this site.
    */
   private function loginWithAllCategories(): void {
-    $this->setUpCurrentUser([], ['mcp_tools use site_health', 'mcp_tools use cache', 'mcp_tools use content', 'mcp_tools use config', 'mcp_tools use users', 'mcp_tools use structure', 'mcp_tools use discovery']);
+    $this->setUpCurrentUser([], ['mcp_tools use site_health', 'mcp_tools use cache', 'mcp_tools use content', 'mcp_tools use config', 'mcp_tools use users', 'mcp_tools use structure', 'mcp_tools use discovery', 'administer site configuration']);
   }
 
   /**
@@ -124,7 +124,7 @@ final class ToolListKernelTest extends KernelTestBase {
    * A user without a category's permission is not shown its tools.
    */
   public function testPermissionDecidesOurTools(): void {
-    $this->setUpCurrentUser([], ['mcp_tools use site_health']);
+    $this->setUpCurrentUser([], ['mcp_tools use site_health', 'administer site configuration']);
 
     $listed = $this->listed(['read', 'write', 'admin']);
     $this->assertContains('mcp_tools_get_site_status', $listed);
@@ -165,12 +165,16 @@ final class ToolListKernelTest extends KernelTestBase {
             continue;
           }
           // What decides at the door. A tool of ours: its own access
-          // check. A tool of another provider: the permission it declares
+          // check, and for a read one of the permissions of Drupal it names
+          // (ReadToolsFollowDrupalAccessKernelTest calls each without
+          // them). A tool of another provider: the permission it declares
           // and this session's scopes and modes. What such a tool decides
           // in its own access check is not known without making it, so
           // the list does not go by it (see the test below).
           if (is_a($definition->getClass(), McpToolsToolBase::class, TRUE)) {
-            $door = $manager->createInstance($id)->access();
+            $names = $definition->getClass()::drupalPermissions();
+            $door = $manager->createInstance($id)->access()
+              && ($names === [] || array_filter($names, $this->container->get('current_user')->hasPermission(...)) !== []);
           }
           else {
             // And what the tool says it lacks on this site: the door tells
@@ -296,6 +300,25 @@ final class ToolListKernelTest extends KernelTestBase {
     $text = McpToolsServerFactory::instructions(FALSE, 12);
     $this->assertStringContainsString('12', $text);
     $this->assertStringContainsString('not listed', $text);
+  }
+
+  /**
+   * A read that needs a permission of Drupal is shown to who has it.
+   *
+   * To anyone else a call is certain to be refused. Where the tool
+   * permission alone decides, and where the site lists all, it is shown.
+   */
+  public function testAReadIsShownToWhoDrupalWouldShowIt(): void {
+    $this->setUpCurrentUser([], ['mcp_tools use site_health', 'access site reports']);
+    $listed = $this->listed(['read']);
+    $this->assertContains('mcp_tools_analyze_watchdog', $listed);
+    $this->assertNotContains('mcp_tools_get_system_status', $listed);
+
+    $settings = $this->config('mcp_tools.settings');
+    $settings->set('access.list_all_tools', TRUE)->save();
+    $this->assertContains('mcp_tools_get_system_status', $this->listed(['read']));
+    $settings->set('access.list_all_tools', FALSE)->set('access.entity_access', FALSE)->save();
+    $this->assertContains('mcp_tools_get_system_status', $this->listed(['read']));
   }
 
 }

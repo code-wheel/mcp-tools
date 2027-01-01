@@ -15,6 +15,7 @@ use Drupal\mcp_tools\Approval\ApprovalGateInterface;
 use Drupal\mcp_tools\Approval\ApprovalOutcome;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\ControlledAccounts;
+use Drupal\mcp_tools\Service\WhereUsed;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -116,6 +117,12 @@ class ApprovalQueue implements ApprovalGateInterface {
     catch (\InvalidArgumentException $e) {
       return new ApprovalOutcome(FALSE, $why . ' This call cannot wait for a person: ' . $e->getMessage() . ' Nothing was run.');
     }
+    // What the call would do was not looked up, for want of a minute. That
+    // is no news: an approval on what a person read was given up for it, and
+    // the next try gave up the new request (review before 1.0.0-beta55).
+    if (str_ends_with($why, WhereUsed::NOT_NOW)) {
+      return new ApprovalOutcome(FALSE, $why . ' Nothing was run. An approval of this call stands. Make the call again in a minute.');
+    }
     $uid = (int) $this->currentUser->id();
     $client = $this->client($uid);
     // One request per call: two calls at the same moment do not make two,
@@ -147,7 +154,15 @@ class ApprovalQueue implements ApprovalGateInterface {
       ->orderBy('id')
       ->execute();
     $by = [];
+    $reason = self::visible(mb_substr($why, 0, 4000));
     foreach (self::rows($live) as $row) {
+      // A person decides on what they read. When the reason says something
+      // else by now (an export that was "1 changed" and is 500), the call
+      // waits again, with what is true now. A denial stands.
+      if ($row['status'] !== 'denied' && (string) $row['reason'] !== $reason) {
+        $this->database->update('mcp_tools_approval')->fields(['status' => 'expired'])->condition('id', $row['id'])->condition('status', $row['status'])->execute();
+        continue;
+      }
       $by[$row['status']] ??= $row;
     }
 
@@ -200,7 +215,7 @@ class ApprovalQueue implements ApprovalGateInterface {
         'requester_uid' => $uid,
         'client' => $client,
         'arguments' => $shown,
-        'reason' => self::visible(mb_substr($why, 0, 4000)),
+        'reason' => $reason,
         'status' => 'pending',
         'created' => $now,
         'expires' => $now + self::PENDING_DAYS * 86400,

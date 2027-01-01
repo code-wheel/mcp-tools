@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools\Plugin\tool\Tool;
 
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
@@ -43,7 +44,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'roles' => new OutputDefinition(
       data_type: 'list',
       label: new TranslatableMarkup('Roles'),
-      description: new TranslatableMarkup('Roles that can use this format.'),
+      description: new TranslatableMarkup('Roles that can use this format, for who may administer text formats.'),
     ),
     'filters' => new OutputDefinition(
       data_type: 'list',
@@ -100,6 +101,12 @@ class GetTextFormat extends McpToolsToolBase {
       ];
     }
 
+    // Who may write in a format sees its rules on the form, who manages
+    // formats on its page.
+    if (!$format->access('use') && ($denied = EntityAccess::permissionDenied('administer filters', "read the text format '$id'")) !== NULL) {
+      return $denied;
+    }
+
     $filters = [];
     $allowedHtml = NULL;
     $filterCollection = $format->filters();
@@ -132,12 +139,27 @@ class GetTextFormat extends McpToolsToolBase {
     // Sort filters by weight.
     usort($filters, fn($a, $b) => ($a['weight'] ?? 0) <=> ($b['weight'] ?? 0));
 
+    // Who may use it is on the page of who manages formats, as in
+    // mcp_list_text_formats. A saved format's own "roles" is empty: the
+    // roles hold the permission.
+    $roles = [];
+    if (EntityAccess::permissionDenied('administer filters', 'read who may use a text format') === NULL) {
+      // FALSE for the fallback format, which everybody may use.
+      $permission = $format->getPermissionName();
+      foreach ($this->entityTypeManager->getStorage('user_role')->loadMultiple() as $role) {
+        if ($permission === FALSE || $role->hasPermission($permission)) {
+          $roles[] = (string) $role->id();
+        }
+      }
+      $roles = ['roles' => $roles];
+    }
+
     return [
       'success' => TRUE,
       'data' => [
         'id' => $format->id(),
         'label' => $format->label(),
-        'roles' => $format->get('roles') ?: [],
+      ] + $roles + [
         'filters' => $filters,
         'allowed_html' => $allowedHtml,
         'admin_path' => "/admin/config/content/formats/manage/$id",

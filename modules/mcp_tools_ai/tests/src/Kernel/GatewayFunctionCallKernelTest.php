@@ -61,7 +61,7 @@ final class GatewayFunctionCallKernelTest extends KernelTestBase {
       $this->assertContains('mcp_tools_gateway:' . $tool, $ids);
     }
 
-    $this->setUpCurrentUser([], ['mcp_tools use site_health']);
+    $this->setUpCurrentUser([], ['mcp_tools use site_health', 'administer site configuration']);
     $this->assertStringContainsString('mcp_tools_get_site_status', $this->call('mcp_tools_discover_tools', ['query' => 'site status']));
     $this->assertStringContainsString('mcp_tools_get_site_status', $this->call('mcp_tools_get_tool_info', ['tool_name' => 'mcp_tools_get_site_status']));
     // An agent has only these three functions. Drupal AI ends the agent's

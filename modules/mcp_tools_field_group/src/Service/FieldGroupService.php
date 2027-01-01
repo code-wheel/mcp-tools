@@ -59,6 +59,10 @@ final class FieldGroupService {
     if (is_string($display)) {
       return ['success' => FALSE, 'error' => $display];
     }
+    // As the page that shows them, and as a change of them asks.
+    if (($denied = EntityAccess::denied($display, 'update')) !== NULL) {
+      return $denied;
+    }
     $groups = $this->groups($display);
     $ungrouped = array_values(array_diff(array_keys($display->getComponents()), $this->allChildren($groups)));
     $rows = [];

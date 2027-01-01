@@ -33,6 +33,11 @@ class MenuService {
     $result = [];
     foreach ($menus as $menu) {
       $tree = $this->menuLinkTree->load($menu->id(), new MenuTreeParameters());
+      // As getMenuTree(): the links the user may reach, all of them for who
+      // manages menus. The count told of the others.
+      if (EntityAccess::applies() && !$this->currentUser?->hasPermission('administer menu')) {
+        $tree = $this->menuLinkTree->transform($tree, [['callable' => 'menu.default_tree_manipulators:checkAccess']]);
+      }
 
       $result[] = [
         'id' => $menu->id(),
@@ -154,6 +159,10 @@ class MenuService {
   protected function countLinks(array $tree): int {
     $count = 0;
     foreach ($tree as $element) {
+      // One the user may not reach (not set: nobody asked, all are counted).
+      if (isset($element->access) && !$element->access->isAllowed()) {
+        continue;
+      }
       $count++;
       if ($element->hasChildren) {
         $count += $this->countLinks($element->subtree);

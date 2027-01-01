@@ -77,6 +77,8 @@ class GetPattern extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'pathauto';
 
+  protected const DRUPAL_PERMISSIONS = ['administer pathauto'];
+
 
   /**
    * The pathauto service.

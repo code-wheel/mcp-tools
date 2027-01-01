@@ -43,6 +43,8 @@ class GetStatus extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'sitemap';
 
+  protected const DRUPAL_PERMISSIONS = ['administer sitemap settings'];
+
 
   /**
    * The sitemap service.

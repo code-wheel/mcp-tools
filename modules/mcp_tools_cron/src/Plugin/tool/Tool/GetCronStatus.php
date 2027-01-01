@@ -67,6 +67,8 @@ class GetCronStatus extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'cron';
 
+  protected const DRUPAL_PERMISSIONS = ['administer site configuration'];
+
 
   /**
    * The cron service.

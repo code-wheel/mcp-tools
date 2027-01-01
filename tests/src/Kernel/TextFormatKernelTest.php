@@ -94,7 +94,8 @@ final class TextFormatKernelTest extends KernelTestBase {
   public function testListTextFormatsSaysWhoMayUseAFormat(): void {
     $this->installEntitySchema('user');
     $this->installConfig(['filter', 'user', 'mcp_tools']);
-    $this->setUpCurrentUser([], ['mcp_tools use discovery']);
+    // Who may use a format is for who manages formats.
+    $this->setUpCurrentUser([], ['mcp_tools use discovery', 'administer filters']);
     FilterFormat::create(['format' => 'basic_html', 'name' => 'Basic HTML', 'weight' => -5])->save();
     $this->grantPermissions(Role::load('authenticated'), ['use text format basic_html']);
 

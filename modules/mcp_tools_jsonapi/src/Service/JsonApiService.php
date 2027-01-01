@@ -18,10 +18,12 @@ use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\jsonapi\ResourceType\ResourceTypeRepositoryInterface;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\WhereUsed;
 use Drupal\mcp_tools\Service\EntityValidation;
 use Drupal\mcp_tools\Service\TextLoss;
@@ -240,6 +242,8 @@ class JsonApiService {
         $query->condition($field, $value);
       }
 
+      $this->onlyVisible($query, $entityType, $filters);
+
       // Sort by ID descending (newest first).
       if ($idKey = $entityTypeDef->getKey('id')) {
         $query->sort($idKey, 'DESC');
@@ -275,6 +279,7 @@ class JsonApiService {
           $countQuery->condition($field, $value);
         }
       }
+      $this->onlyVisible($countQuery, $entityType, $filters);
       $total = $countQuery->count()->execute();
 
       return [
@@ -296,6 +301,23 @@ class JsonApiService {
         'error' => 'Failed to list entities: ' . $e->getMessage(),
       ];
     }
+  }
+
+  /**
+   * Keeps a filtered list to what the user may see, the counts with it.
+   *
+   * A plain list counts the drafts it does not show. With a filter that
+   * count answered questions about them: is there one with this title?
+   */
+  private function onlyVisible(QueryInterface $query, string $entityType, array $filters): void {
+    if ($filters === []) {
+      return;
+    }
+    match ($entityType) {
+      'node' => EntityAccess::onlyVisibleNodes($query),
+      'taxonomy_term' => EntityAccess::onlyVisibleTerms($query),
+      default => NULL,
+    };
   }
 
   /**

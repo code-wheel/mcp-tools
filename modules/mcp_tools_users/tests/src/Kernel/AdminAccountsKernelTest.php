@@ -85,6 +85,30 @@ final class AdminAccountsKernelTest extends KernelTestBase {
   }
 
   /**
+   * A role that does not exist is not saved on an account.
+   *
+   * Drupal keeps the name, and the account has the role from the day one is
+   * made with it.
+   */
+  public function testARoleThatIsNotThere(): void {
+    $uid = (int) $this->users['plain']->id();
+    [$success, $user, $message] = $this->callTool('mcp_update_user', ['uid' => $uid, 'updates' => ['roles' => ['editor', 'future_role']]], $uid);
+    $this->assertFalse($success);
+    $this->assertSame([], $user->getRoles(TRUE));
+    $this->assertStringContainsString('no such role: future_role.', $message);
+    [$success, , $message] = $this->callTool('mcp_create_user', ['username' => 'new_one', 'email' => 'new_one@example.com', 'roles' => ['editor', 'future_role']]);
+    $this->assertFalse($success);
+    $this->assertStringContainsString('no such role: future_role.', $message);
+    $this->assertSame([], $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'new_one']));
+    // One the account has from before does not stop a change of the others.
+    $user = User::load($uid);
+    $user->addRole('gone')->save();
+    [$success, $user] = $this->callTool('mcp_update_user', ['uid' => $uid, 'updates' => ['roles' => ['gone', 'editor']]], $uid);
+    $this->assertTrue($success);
+    $this->assertEqualsCanonicalizing(['gone', 'editor'], $user->getRoles(TRUE));
+  }
+
+  /**
    * An administrator role cannot be given to a user, whatever its name.
    */
   public function testAnAdministratorRoleIsNotGivenOut(): void {

@@ -352,6 +352,8 @@ class EntityCloneService {
         'reference_fields' => $referenceFields,
         'cloned_references_count' => count($clonedReferences),
       ]);
+      // Said, not left to the end of the method: Drupal 13 drops that.
+      $transaction?->commitOrRelease();
 
       return [
         'success' => TRUE,
@@ -366,7 +368,9 @@ class EntityCloneService {
         ],
       ];
     }
-    catch (\Exception $e) {
+    // An Error too (a hook with a wrong type): not caught, the transaction
+    // was committed as it went out of scope, with half a clone in it.
+    catch (\Throwable $e) {
       if ($transaction !== NULL) {
         $transaction->rollBack();
       }

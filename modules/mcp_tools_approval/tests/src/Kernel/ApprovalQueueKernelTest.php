@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_approval\Kernel;
 
+use Drupal\mcp_tools\Service\WhereUsed;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Form\FormState;
@@ -236,6 +237,29 @@ final class ApprovalQueueKernelTest extends KernelTestBase {
     $outcome = $this->container->get('mcp_tools.tool_policy')->run($definition, ['id' => 'builder'], new Invoker('mcp_tools_ai'));
     $this->assertNotInstanceOf(ToolRefusal::class, $outcome, $outcome instanceof ToolRefusal ? $outcome->message : '');
     $this->assertFalse($this->exists('builder'));
+  }
+
+  /**
+   * The same call is one request, whichever way it comes in.
+   *
+   * An approval is for the reason a person read, so each way in has to word
+   * it alike: two wordings gave up each other's request.
+   */
+  public function testOneRequestOnEveryWayIn(): void {
+    $ways = [
+      'our server' => fn(): string => $this->call('mcp_structure_delete_role', ['id' => 'builder'])[1],
+      'the policy' => fn(): string => $this->container->get('mcp_tools.tool_policy')->run($this->container->get('plugin.manager.tool')->getDefinition('mcp_structure_delete_role'), ['id' => 'builder'], new Invoker('mcp_tools_ai'))->message,
+      'the tool' => fn(): string => (string) $this->container->get('tool.runner')->run('mcp_structure_delete_role', ['id' => 'builder'], [], new Invoker('mcp_server'))->getResult()->getMessage(),
+    ];
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    foreach ([...$ways, ...array_reverse($ways)] as $way => $call) {
+      $this->assertStringContainsString('approval request #1', $call(), "By $way.");
+    }
+    foreach ($ways as $way => $call) {
+      $this->assertStringContainsString('approval request #1', $call(), "By $way, after the others.");
+    }
+    $this->assertSame('pending', $this->row(1)['status']);
+    $this->assertSame([], $this->row(2));
   }
 
   /**
@@ -675,6 +699,60 @@ final class ApprovalQueueKernelTest extends KernelTestBase {
     $this->assertFalse($gate->admit('mcp_structure_delete_role', ['id' => 'builder'], 'Why.')->approved, 'Another anonymous caller took the approval.');
     $request->server->set('REMOTE_ADDR', '192.0.2.1');
     $this->assertTrue($gate->admit('mcp_structure_delete_role', ['id' => 'builder'], 'Why.')->approved);
+  }
+
+  /**
+   * An approval is for what the person read: other facts wait again.
+   */
+  public function testAnApprovalIsForWhatWasRead(): void {
+    $gate = $this->container->get('mcp_tools_approval.gate');
+    $this->assertSame(1, $gate->admit('mcp_config_export', ['confirm' => TRUE], '1 changed.')->requestId);
+    $this->approveOnTheForm(1);
+    $outcome = $gate->admit('mcp_config_export', ['confirm' => TRUE], '500 changed.');
+    $this->assertFalse($outcome->approved, 'A person approved 1 change, and 500 were let through.');
+    $this->assertSame(2, $outcome->requestId);
+    $this->assertSame('expired', $this->row(1)['status']);
+    $this->assertStringContainsString('500 changed.', $this->row(2)['reason']);
+
+    // One that still waits shows what is true now, and a denial stands.
+    $this->assertSame(3, $gate->admit('mcp_config_export', ['confirm' => TRUE], '501 changed.')->requestId);
+    $this->assertSame('expired', $this->row(2)['status']);
+    $this->approveOnTheForm(3);
+    $this->assertTrue($gate->admit('mcp_config_export', ['confirm' => TRUE], '501 changed.')->approved);
+    $this->assertSame(4, $gate->admit('mcp_config_export', ['confirm' => TRUE], '1 changed.')->requestId);
+    $this->approveOnTheForm(4, 'deny');
+    $this->assertStringContainsString('denied this call', $gate->admit('mcp_config_export', ['confirm' => TRUE], '2 changed.')->message);
+  }
+
+  /**
+   * An approval outlasts a minute in which nothing can be looked up.
+   *
+   * The question before a delete is a search with a limit of its own. Past
+   * it the reason read otherwise, and each of many approved deletes gave up
+   * its approval and waited again.
+   */
+  public function testAnApprovalOutlastsALimitedLookup(): void {
+    $gate = $this->container->get('mcp_tools_approval.gate');
+    $facts = "This deletes 'A page' (node 5). 2 pieces of content use it.";
+    $limited = "This deletes 'A page' (node 5). " . WhereUsed::NOT_NOW;
+    $admit = static fn(string $why) => $gate->admit('mcp_delete_content', ['nid' => 5], $why);
+
+    // Nothing to read is nothing to approve: no request is made of it.
+    $outcome = $admit($limited);
+    $this->assertFalse($outcome->approved);
+    $this->assertNull($outcome->requestId);
+    $this->assertStringContainsString('again in a minute', $outcome->message);
+    $this->assertSame(1, $admit($facts)->requestId);
+    $admit($limited);
+    $this->assertSame('pending', $this->row(1)['status']);
+
+    $this->approveOnTheForm(1);
+    $this->assertFalse($admit($limited)->approved, 'It ran, and nobody knew what uses the page by now.');
+    $this->assertSame('approved', $this->row(1)['status']);
+    $this->assertTrue($admit($facts)->approved);
+
+    // The sentence in a title is a title.
+    $this->assertSame(2, $gate->admit('mcp_delete_content', ['nid' => 6], "This deletes '" . WhereUsed::NOT_NOW . "' (node 6).")->requestId);
   }
 
 }

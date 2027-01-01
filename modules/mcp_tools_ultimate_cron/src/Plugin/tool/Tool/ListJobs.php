@@ -38,6 +38,8 @@ class ListJobs extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'ultimate_cron';
 
+  protected const DRUPAL_PERMISSIONS = ['administer ultimate cron', 'view cron jobs'];
+
 
   /**
    * The Ultimate Cron service.

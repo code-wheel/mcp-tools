@@ -8,6 +8,7 @@ use Drupal\mcp_tools_users\Service\UserService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
@@ -73,7 +74,7 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class UpdateUser extends McpToolsToolBase {
+class UpdateUser extends McpToolsToolBase implements AsksFirstInterface {
 
   protected const MCP_CATEGORY = 'users';
 
@@ -109,6 +110,15 @@ class UpdateUser extends McpToolsToolBase {
     }
 
     return $this->userService->updateUser((int) $uid, $updates);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function reasonToAsk(array $arguments): ?string {
+    $uid = $arguments['uid'] ?? NULL;
+    $updates = $arguments['updates'] ?? NULL;
+    return is_numeric($uid) && is_array($updates) ? $this->userService->whyAskForRoles((int) $uid, $updates['roles'] ?? NULL) : NULL;
   }
 
 }

@@ -44,6 +44,8 @@ class GetCacheStatus extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'cache';
 
+  protected const DRUPAL_PERMISSIONS = ['administer site configuration'];
+
 
   /**
    * The cache service.

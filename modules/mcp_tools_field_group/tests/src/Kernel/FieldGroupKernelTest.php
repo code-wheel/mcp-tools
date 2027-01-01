@@ -272,4 +272,16 @@ final class FieldGroupKernelTest extends KernelTestBase {
     $this->assertStringContainsString('Hidden', $list['data']['message']);
   }
 
+  /**
+   * The groups are listed for who may manage the form, as its page asks.
+   */
+  public function testTheListAsksDrupal(): void {
+    $list = fn(): array => $this->container->get('mcp_tools_field_group.field_group')->listGroups('node', 'article', 'form', 'default');
+    $this->assertTrue($list()['success']);
+    $someone = User::create(['name' => 'someone', 'status' => 1]);
+    $someone->save();
+    $this->container->get('current_user')->setAccount($someone);
+    $this->assertSame('ACCESS_DENIED', $list()['code'] ?? NULL);
+  }
+
 }

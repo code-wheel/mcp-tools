@@ -650,7 +650,8 @@ class ModerationService {
         ],
       ];
     }
-    $roles = $this->entityTypeManager->getStorage('user_role')->loadMultiple();
+    // Which role may do what is on the permissions page.
+    $roles = EntityAccess::permissionDenied('administer permissions', 'read which roles may move content') === NULL ? $this->entityTypeManager->getStorage('user_role')->loadMultiple() : NULL;
     $queue = [];
     $total = 0;
     foreach ($workflows as $workflow) {
@@ -670,7 +671,7 @@ class ModerationService {
         foreach ($type->getTransitionsForState((string) $stateId) as $transition) {
           $permission = 'use ' . $workflow->id() . ' transition ' . $transition->id();
           $may = [];
-          foreach ($roles as $role) {
+          foreach ($roles ?? [] as $role) {
             if ($role->isAdmin() || $role->hasPermission($permission)) {
               $may[] = (string) $role->id();
             }
@@ -679,8 +680,7 @@ class ModerationService {
             'id' => $transition->id(),
             'label' => (string) $transition->label(),
             'to' => $transition->to()->id(),
-            'roles' => $may,
-          ];
+          ] + ($roles === NULL ? [] : ['roles' => $may]);
         }
         $total += (int) ($content['data']['total'] ?? count($items));
         $queue[] = [
@@ -791,6 +791,10 @@ class ModerationService {
         if ($bundleKey = $entityTypeDefinition->getKey('bundle')) {
           $query->condition($bundleKey, $bundles, 'IN');
         }
+        // Drafts the user may not see are not in the count either.
+        if ($entityTypeId === 'node') {
+          EntityAccess::onlyVisibleNodes($query);
+        }
         $totalCount += (int) (clone $query)->count()->execute();
         if (count($entityIds) < $limit) {
           $entityIds = array_merge($entityIds, array_values($query->sort($entityTypeDefinition->getKey('id'))->range(0, $limit - count($entityIds))->execute()));
@@ -820,6 +824,8 @@ class ModerationService {
           $entity = $entity->getTranslation($languages[0]);
         }
         if (!$entity || !$entity->access('view')) {
+          // Nor the draft of a live page, which the count above let in.
+          $totalCount--;
           continue;
         }
         $entityData = [

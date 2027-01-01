@@ -63,6 +63,8 @@ class SecurityAudit extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'analysis';
 
+  protected const DRUPAL_PERMISSIONS = ['administer permissions'];
+
 
   /**
    * The analysis service.

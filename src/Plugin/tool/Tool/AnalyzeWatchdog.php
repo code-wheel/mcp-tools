@@ -61,6 +61,8 @@ class AnalyzeWatchdog extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'site_health';
 
+  protected const DRUPAL_PERMISSIONS = ['access site reports'];
+
 
   /**
    * The watchdog analyzer service.

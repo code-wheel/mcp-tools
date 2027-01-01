@@ -61,6 +61,8 @@ class GetThemeSettings extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'theme';
 
+  protected const DRUPAL_PERMISSIONS = ['administer themes'];
+
 
   /**
    * The theme service.

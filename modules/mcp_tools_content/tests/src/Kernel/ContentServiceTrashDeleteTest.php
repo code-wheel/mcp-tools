@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_content\Kernel;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
@@ -73,6 +74,7 @@ class ContentServiceTrashDeleteTest extends KernelTestBase {
   /**
    * A confirmed delete soft-deletes and says the node is restorable.
    */
+  #[IgnoreDeprecations]
   public function testConfirmedDeleteMovesToTrash(): void {
     $node = Node::create(['type' => 'article', 'title' => 'Trashed', 'langcode' => 'en']);
     $node->save();

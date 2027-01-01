@@ -121,7 +121,7 @@ final class ToolApiCallToolHandlerKernelTest extends KernelTestBase {
     $this->assertTrue($refusedShort->result->isError);
     $this->assertSame((string) $refusedFull->result->content[0]->text, (string) $refusedShort->result->content[0]->text);
 
-    $this->setUpCurrentUser([], ['mcp_tools use site_health']);
+    $this->setUpCurrentUser([], ['mcp_tools use site_health', 'administer site configuration']);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read']);
     $short = $handler->handle((new CallToolRequest('mcp_get_site_status', []))->withId(1), $session);
     $this->assertInstanceOf(Response::class, $short, $short instanceof Error ? $short->message : '');
@@ -139,7 +139,7 @@ final class ToolApiCallToolHandlerKernelTest extends KernelTestBase {
     $this->assertStringContainsString('no_such_input', (string) $stray->result->content[0]->text);
 
     // The other way round: "tools_" put in where the name has none.
-    $this->setUpCurrentUser([], ['mcp_tools use site_health', 'mcp_tools use cache']);
+    $this->setUpCurrentUser([], ['mcp_tools use site_health', 'mcp_tools use cache', 'administer site configuration']);
     $extra = $handler->handle((new CallToolRequest('mcp_tools_cache_get_status', []))->withId(8), $session);
     $this->assertInstanceOf(Response::class, $extra, $extra instanceof Error ? $extra->message : '');
     $this->assertFalse($extra->result->isError, (string) $extra->result->content[0]->text);

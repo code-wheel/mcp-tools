@@ -52,6 +52,8 @@ class GetConfig extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'config';
 
+  protected const DRUPAL_PERMISSIONS = ['export configuration'];
+
 
   /**
    * The config analysis.

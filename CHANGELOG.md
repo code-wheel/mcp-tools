@@ -4,6 +4,90 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta55] - 2026-12-31
+
+### Security
+
+- **`mcp_update_user` could make an account an administrator.** A role given
+  as `{"target_id": "administrator"}` in `updates.roles` passed the check
+  that no tool gives an administrator role, from beta21 to beta54. It took a
+  connection with the write scope whose user has "administer users" and
+  "administer permissions", as an administrator's has. Roles are now machine
+  names and nothing else, in the four tools that give them. **Update, and
+  look at who has an administrator role on the People page.**
+
+### Changed
+
+- **Reading asks Drupal's own permission.** A tool that shows what an admin
+  page shows now needs that page's permission, on a site where tools follow
+  Drupal's access (new sites since 1.0.0-beta23). The tool permission alone
+  showed the log, the status report, any configuration and what each role
+  may do. **An account that is not an administrator can lose tools until
+  its role has the permission**; a call by the tool's name says which one:
+  - "access site reports": `mcp_tools_analyze_watchdog`, and the log part of
+    `mcp_analysis_performance`.
+  - "administer site configuration": site, system and file system status,
+    cron, queues, updates, cache status, `mcp_analysis_performance`, the
+    status resources and the site brief prompt.
+  - "export configuration": `mcp_tools_get_config`, `mcp_tools_list_config`
+    and the configuration resource.
+  - "synchronize configuration": `mcp_tools_get_config_status` and
+    `mcp_config_mcp_changes`, as `mcp_config_changes` did.
+  - "administer permissions": roles, permissions and
+    `mcp_analysis_security`.
+  - The module's own permission for redirects, URL alias patterns, search
+    servers and indexes, the sitemap, metatag defaults, image styles,
+    themes, blocks, Layout Builder, field groups, recipes, cron jobs and
+    unused fields.
+- `mcp_config_preview` asks what the previewed operation asks.
+- `mcp_list_text_formats` gives the formats the user may write in, and who
+  else may use them only to "administer filters".
+- `mcp_search_api_list_indexes` gives a user who only searches the names of
+  the enabled indexes.
+- `mcp_undo_recent` names the configuration another account changed only to
+  "view mcp tool calls", as it did for content.
+- `mcp_templates_export` asks "administer permissions" for a role.
+- `mcp_moderation_review_queue` and `mcp_get_text_format` say which roles
+  may do what only to "administer permissions" and "administer filters", and
+  the second now gives the roles that hold the permission: its list was
+  empty.
+- `mcp_layout_get` asks "configure any layout" and the display permission of
+  the entity type it reads.
+- The site snapshot lists views, menus and themes to who may administer them.
+- `mcp_jsonapi_list_entities` of content or terms with a filter, the
+  moderation lists and `mcp_tools_get_users` count only what the user may
+  see: a count said whether a draft with a given title exists.
+- Term and menu link counts leave out what the user may not see.
+- **Two more calls ask a person first**, as a delete does. Exporting the
+  configuration (`mcp_config_export`) writes over the sync directory, and
+  now declares itself destructive. Giving an account a role that has
+  permissions Drupal marks for trusted roles only asks in
+  `mcp_assign_user_roles`, `mcp_create_user`, `mcp_update_user` and
+  `mcp_batch_assign_role`. Where nobody can be asked, a new site refuses
+  them, or they wait for an approval in Drupal.
+- **A yes is for what the question said.** An export has the same arguments
+  each time: an approval of "1 changed" no longer lets 500 through. When the
+  reason changed, the call asks or waits again.
+- The question before a delete says when it did not look up what uses the
+  content (more than 30 such questions in a minute). It read as if nothing
+  did.
+- `mcp_create_user` and `mcp_update_user` refuse a role that does not exist.
+  Drupal saved the name, and the account got the role on the day one was
+  made with it.
+- The question before an undo names a powerful role it gives back.
+- `mcp-tools:remote-setup` names the permissions of Drupal that the read
+  tools of the chosen categories need. It does not grant them.
+
+### Fixed
+
+- **The install and update commands in the docs work on a new site.** A new
+  Drupal site takes stable releases only, so `composer require
+  drupal/mcp_tools` found no version: the README and the quick start allow
+  betas first.
+- `mcp_clone_with_references` commits its transaction itself. Leaving that
+  to PHP is deprecated in Drupal 11.5. A PHP error in a hook no longer
+  leaves half a clone behind.
+
 ## [1.0.0-beta54] - 2026-12-29
 
 A security audit before 1.0.0. Every call below needed a connection that

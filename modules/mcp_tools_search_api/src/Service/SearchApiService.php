@@ -33,16 +33,20 @@ class SearchApiService {
     $storage = $this->entityTypeManager->getStorage('search_api_index');
     $indexes = $storage->loadMultiple();
 
+    // Who may search needs the name of an index. How it is set up is for
+    // "administer search_api", as its page.
+    $manages = EntityAccess::permissionDenied('administer search_api', 'read how the indexes are set up') === NULL;
     $result = [];
     foreach ($indexes as $index) {
       /** @var \Drupal\search_api\IndexInterface $index */
+      if (!$manages && !$index->status()) {
+        continue;
+      }
       $result[] = [
         'id' => $index->id(),
         'label' => $index->label(),
         'status' => $index->status() ? 'enabled' : 'disabled',
-        'server' => $index->getServerId(),
-        'read_only' => $index->isReadOnly(),
-      ];
+      ] + ($manages ? ['server' => $index->getServerId(), 'read_only' => $index->isReadOnly()] : []);
     }
 
     return [

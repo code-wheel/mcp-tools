@@ -47,9 +47,9 @@ final class ThemeEnableKernelTest extends KernelTestBase {
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
     $service = $this->container->get('mcp_tools_theme.theme');
 
-    // Drupal 10 and 11 ship Claro. Drupal 12 does not: its admin theme is
-    // default_admin.
-    $theme = $this->container->get('extension.list.theme')->exists('claro') ? 'claro' : 'default_admin';
+    // In every core the module supports. Claro is deprecated in Drupal 11.5
+    // and gone in 12.
+    $theme = 'default_admin';
 
     $result = $service->enableTheme($theme);
     $this->assertTrue($result['success'], (string) ($result['error'] ?? ''));

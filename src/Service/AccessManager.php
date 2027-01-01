@@ -108,7 +108,8 @@ class AccessManager implements AccessManagerInterface {
    * Whether this session could call a tool at all.
    *
    * Asked without making the tool, so it is cheap enough for a list. For a
-   * tool of MCP Tools it is the tool's own access rule. For a tool of
+   * tool of MCP Tools it is the tool's own access rule, and for a read the
+   * permission of Drupal it names. For a tool of
    * another provider it is the rule the server applies at the door (scopes
    * and modes); what that tool checks itself is not known here, so it is
    * never hidden for a reason of its own.
@@ -122,7 +123,9 @@ class AccessManager implements AccessManagerInterface {
   public function couldCall(ToolDefinition $definition): bool {
     $operation = $definition->getOperation() ?? ToolOperation::Transform;
     if (McpToolsToolBase::owns($definition)) {
-      return $definition->getClass()::accessFor($operation, $this->currentUser, $this)->isAllowed();
+      $class = $definition->getClass();
+      return $class::accessFor($operation, $this->currentUser, $this)->isAllowed()
+        && ($class::drupalPermissions() === [] || EntityAccess::permissionDenied($class::drupalPermissions(), 'use it') === NULL);
     }
     // A permission the tool declares is checked by Tool API before the tool
     // is even made, so a user without it is certain to be refused.
@@ -137,7 +140,8 @@ class AccessManager implements AccessManagerInterface {
    *
    * The list is what the session may call, unless the site asks for the
    * whole list (access.list_all_tools). A tool that is not listed is still
-   * refused by name with "Access denied", as before.
+   * refused by name: with "Access denied", or with the permission of Drupal
+   * that a read needs.
    *
    * @param \Drupal\tool\Tool\ToolDefinition $definition
    *   The tool.

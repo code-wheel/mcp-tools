@@ -67,7 +67,7 @@ final class MissingFunctionCallKernelTest extends KernelTestBase {
     $this->installConfig(['mcp_tools', 'mcp_tools_ai']);
     // The first account is uid 1, which passes every permission check.
     $this->createUser();
-    $this->setUpCurrentUser([], ['mcp_tools use site_health']);
+    $this->setUpCurrentUser([], ['mcp_tools use site_health', 'administer site configuration']);
   }
 
   /**

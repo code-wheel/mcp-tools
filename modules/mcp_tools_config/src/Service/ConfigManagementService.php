@@ -141,6 +141,24 @@ class ConfigManagementService {
   }
 
   /**
+   * What an export would do, for the person asked before it runs.
+   *
+   * It writes over and deletes files of the sync directory, and the tool's
+   * "confirm" is set by the model that calls it (audit before 1.0.0).
+   */
+  public function whyAskToExport(): string {
+    $what = 'The export writes the site\'s configuration over the files of the sync directory';
+    // The export is refused without this permission: the question does not
+    // tell what differs either.
+    $changes = EntityAccess::permissionDenied('import configuration', 'export') === NULL ? $this->configComparisonService->getConfigChanges() : ['success' => FALSE];
+    if (!$changes['success']) {
+      return $what . '.';
+    }
+    $summary = $changes['data']['summary'];
+    return $what . sprintf(': %d new, %d changed, %d deleted.', $summary['new_in_active'], $summary['modified'] + $summary['renamed'], $summary['deleted_from_active']);
+  }
+
+  /**
    * Get configuration changes made via MCP.
    *
    * Returns config entities that were created/modified via MCP tools,

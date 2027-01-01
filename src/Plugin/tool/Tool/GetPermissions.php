@@ -62,6 +62,8 @@ class GetPermissions extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'users';
 
+  protected const DRUPAL_PERMISSIONS = ['administer permissions'];
+
 
   /**
    * The user analysis.

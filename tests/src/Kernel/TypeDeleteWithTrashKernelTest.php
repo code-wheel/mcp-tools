@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools\Kernel;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\media\Entity\Media;
@@ -67,6 +68,7 @@ final class TypeDeleteWithTrashKernelTest extends KernelTestBase {
   /**
    * A content type with a node in the trash is not deleted, with force too.
    */
+  #[IgnoreDeprecations]
   public function testAContentTypeWithTrashedNodes(): void {
     $node = Node::create(['type' => 'page', 'title' => 'In the trash']);
     $node->save();
@@ -89,6 +91,7 @@ final class TypeDeleteWithTrashKernelTest extends KernelTestBase {
    * Deleting a node with the Trash module on puts it in the trash. A forced
    * delete of the type did that to every node and then deleted the type.
    */
+  #[IgnoreDeprecations]
   public function testForceWithTheTrashOn(): void {
     foreach (['One', 'Two'] as $title) {
       Node::create(['type' => 'page', 'title' => $title])->save();
@@ -102,6 +105,7 @@ final class TypeDeleteWithTrashKernelTest extends KernelTestBase {
   /**
    * A media type with an item in the trash is not deleted.
    */
+  #[IgnoreDeprecations]
   public function testAMediaTypeWithTrashedMedia(): void {
     $media = Media::create(['bundle' => 'document', 'name' => 'In the trash']);
     $media->save();

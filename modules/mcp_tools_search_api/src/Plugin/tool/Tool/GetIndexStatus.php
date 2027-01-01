@@ -46,6 +46,8 @@ class GetIndexStatus extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'search_api';
 
+  protected const DRUPAL_PERMISSIONS = ['administer search_api'];
+
 
   /**
    * The search api service.

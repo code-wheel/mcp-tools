@@ -336,4 +336,42 @@ final class UndoFollowsDrupalAccessKernelTest extends KernelTestBase {
     $this->assertStringContainsString('undo_call', implode("\n", $lines), 'An undo that broke left no line in the audit log.');
   }
 
+  /**
+   * Which settings another account changed is for "view mcp tool calls".
+   */
+  public function testTheListNamesAnothersSettingsOnlyToWhoMayViewTheCalls(): void {
+    $maker = $this->createUser(['access content']);
+    $this->setCurrentUser($maker);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $this->call(fn() => $this->config('system.site')->set('name', 'Changed by the call')->save());
+    $changes = fn(): string => json_encode($this->container->get('mcp_tools_undo.undo')->recent(5)['data']['calls']);
+    $this->assertStringContainsString('system.site', $changes(), 'Its own.');
+    $this->setCurrentUser($this->createUser(['access content']));
+    $this->assertStringNotContainsString('system.site', $changes());
+    $this->assertStringContainsString('not shown', $changes());
+    $this->setCurrentUser($this->createUser(['access content', 'view mcp tool calls']));
+    $this->assertStringContainsString('system.site', $changes());
+  }
+
+  /**
+   * The question before an undo names a powerful role it gives back.
+   */
+  public function testTheQuestionNamesARoleThatComesBack(): void {
+    Role::create(['id' => 'power', 'label' => 'Power', 'permissions' => ['administer users']])->save();
+    Role::create(['id' => 'plain', 'label' => 'Plain', 'permissions' => ['access content']])->save();
+    $ann = $this->createUser([], 'ann');
+    $ann->addRole('power')->addRole('plain')->save();
+    $this->setCurrentUser($this->createUser(['administer users', 'administer permissions', 'access content']));
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    $take = fn(string $role): string => $this->call(function () use ($ann, $role): void {
+      User::load($ann->id())->removeRole($role)->save();
+    });
+    $question = fn(string $id): string => (string) $this->container->get('plugin.manager.tool')->createInstance('mcp_undo_call')->reasonToAsk(['call_id' => $id]);
+    $this->assertStringNotContainsString('would get', $question($take('plain')));
+    $asked = $question($take('power'));
+    $this->assertStringContainsString('"power" (administer users)', $asked);
+    $this->assertStringContainsString('ID ' . $ann->id(), $asked);
+    $this->assertStringContainsString('This undoes every change', $question('no such call'));
+  }
+
 }

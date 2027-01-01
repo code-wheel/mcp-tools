@@ -49,6 +49,8 @@ class FindUnusedFields extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'analysis';
 
+  protected const DRUPAL_PERMISSIONS = ['administer content types', 'administer node fields'];
+
 
   /**
    * The analysis service.

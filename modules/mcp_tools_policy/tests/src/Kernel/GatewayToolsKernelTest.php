@@ -74,7 +74,8 @@ final class GatewayToolsKernelTest extends KernelTestBase {
       ->save();
     // The first account is uid 1, which passes every permission check.
     $this->createUser();
-    $this->setUpCurrentUser([], ['mcp_tools use gateway', 'mcp_tools use site_health', 'mcp_tools use discovery']);
+    // The site status asks Drupal's permission for the page that shows it.
+    $this->setUpCurrentUser([], ['mcp_tools use gateway', 'mcp_tools use site_health', 'mcp_tools use discovery', 'administer site configuration']);
   }
 
   /**
@@ -134,6 +135,14 @@ final class GatewayToolsKernelTest extends KernelTestBase {
     [$ran, $text] = $this->call('mcp_gateway_run', ['tool_name' => 'mcp_tools_get_site_status'], ['read', 'write']);
     $this->assertTrue($ran, $text);
     $this->config('mcp_tools.settings')->set('access.read_only_mode', FALSE)->save();
+
+    // The gateway is no way round that permission.
+    $this->setUpCurrentUser([], ['mcp_tools use gateway', 'mcp_tools use site_health', 'mcp_tools use discovery']);
+    [, $text] = $this->call('mcp_gateway_find', ['query' => 'site status']);
+    $this->assertStringNotContainsString('mcp_tools_get_site_status', $text);
+    [$ran, $text] = $this->call('mcp_gateway_run', ['tool_name' => 'mcp_tools_get_site_status', 'arguments' => []]);
+    $this->assertFalse($ran, 'The gateway ran a read this user may not make.');
+    $this->assertStringNotContainsString('drupal_version', $text);
 
     // A mapping under a name of its own: the texts use it.
     $this->container->get('entity_type.manager')->getStorage('mcp_tool_config')->create(['id' => 'run', 'tool_id' => 'mcp_gateway_run', 'status' => TRUE])->save();

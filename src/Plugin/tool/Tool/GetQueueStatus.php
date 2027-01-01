@@ -48,6 +48,8 @@ class GetQueueStatus extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'site_health';
 
+  protected const DRUPAL_PERMISSIONS = ['administer site configuration'];
+
 
   /**
    * The queue service.

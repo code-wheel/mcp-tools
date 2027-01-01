@@ -40,12 +40,13 @@ class TaxonomyManagementService {
 
       foreach ($vocabularies as $vocabulary) {
         // Count terms in this vocabulary.
-        $termCount = $this->entityTypeManager->getStorage('taxonomy_term')
+        $terms = $this->entityTypeManager->getStorage('taxonomy_term')
           ->getQuery()
           ->accessCheck(FALSE)
-          ->condition('vid', $vocabulary->id())
-          ->count()
-          ->execute();
+          ->condition('vid', $vocabulary->id());
+        // Those the user may see: the count told of unpublished terms.
+        EntityAccess::onlyVisibleTerms($terms);
+        $termCount = $terms->count()->execute();
 
         $result[] = [
           'id' => $vocabulary->id(),

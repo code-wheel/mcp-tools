@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools\Kernel;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
@@ -59,6 +60,7 @@ final class ContentAtStakeTrashKernelTest extends KernelTestBase {
   /**
    * A trashed node's type and field are not deleted in config-only mode.
    */
+  #[IgnoreDeprecations]
   public function testTrashedContentCounts(): void {
     $node = Node::create(['type' => 'page', 'title' => 'In the trash', 'field_note' => 'A value']);
     $node->save();

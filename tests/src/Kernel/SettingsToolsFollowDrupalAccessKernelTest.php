@@ -60,7 +60,7 @@ final class SettingsToolsFollowDrupalAccessKernelTest extends KernelTestBase {
    */
   private function writes(): array {
     // The live container in each call: installing a theme rebuilds it.
-    $theme = $this->container->get('extension.list.theme')->exists('claro') ? 'claro' : 'default_admin';
+    $theme = 'default_admin';
     return [
       'install a theme' => fn() => $this->container->get('mcp_tools_theme.theme')->enableTheme($theme),
       // The theme just installed: the refused user's call leaves stark.
@@ -91,7 +91,7 @@ final class SettingsToolsFollowDrupalAccessKernelTest extends KernelTestBase {
       $result = $call();
       $this->assertSame('ACCESS_DENIED', $result['code'] ?? NULL, "A user without Drupal's permission could $what: " . json_encode($result));
     }
-    $theme = $this->container->get('extension.list.theme')->exists('claro') ? 'claro' : 'default_admin';
+    $theme = 'default_admin';
     $this->assertNull($this->config('core.extension')->get("theme.$theme"), 'A refused call installed a theme.');
     $this->assertSame($key, $this->container->get('state')->get('system.cron_key'));
     $this->assertSame($interval, $this->config('automated_cron.settings')->get('interval'));
@@ -132,7 +132,7 @@ final class SettingsToolsFollowDrupalAccessKernelTest extends KernelTestBase {
    */
   public function testWithDrupalsPermissionsTheWritesGoThrough(): void {
     $this->setCurrentUser($this->createUser(['access content', 'administer themes', 'administer site configuration', 'administer taxonomy']));
-    $theme = $this->container->get('extension.list.theme')->exists('claro') ? 'claro' : 'default_admin';
+    $theme = 'default_admin';
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
     foreach ($this->writes() as $what => $call) {
       // The scopes are the session's, and a rebuilt container drops them.

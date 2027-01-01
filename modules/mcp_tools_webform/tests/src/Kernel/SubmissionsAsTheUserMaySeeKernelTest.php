@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_webform\Kernel;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -33,6 +34,7 @@ final class SubmissionsAsTheUserMaySeeKernelTest extends KernelTestBase {
   /**
    * The owner reads their own submission without the private element.
    */
+  #[IgnoreDeprecations]
   public function testPrivateElementsAndOtherPeoplesSubmissions(): void {
     if (!$this->container->get('extension.list.module')->exists('webform')) {
       $this->markTestSkipped('Needs webform in the codebase (the test sites have it).');
@@ -85,6 +87,7 @@ final class SubmissionsAsTheUserMaySeeKernelTest extends KernelTestBase {
    * entity: a user who may only read their own submissions deleted another
    * person's, and deleted, changed or made a webform.
    */
+  #[IgnoreDeprecations]
   public function testWritesAskDrupalsAccess(): void {
     if (!$this->container->get('extension.list.module')->exists('webform')) {
       $this->markTestSkipped('Needs webform in the codebase (the test sites have it).');
@@ -134,6 +137,7 @@ final class SubmissionsAsTheUserMaySeeKernelTest extends KernelTestBase {
    * only: a user who may make webforms put any element type and any
    * property in, a Twig template among them (review of 2026-12-02).
    */
+  #[IgnoreDeprecations]
   public function testElementsAreSourceAndTwigIsMore(): void {
     if (!$this->container->get('extension.list.module')->exists('webform')) {
       $this->markTestSkipped('Needs webform in the codebase (the test sites have it).');

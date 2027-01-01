@@ -48,6 +48,8 @@ class GetMcpChanges extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'config';
 
+  protected const DRUPAL_PERMISSIONS = ['synchronize configuration'];
+
 
   /**
    * The config management.

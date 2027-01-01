@@ -249,7 +249,7 @@ final class ToolPolicy {
     if ($refusal === NULL || ($gate = ApprovalGate::get()) === NULL) {
       return $refusal;
     }
-    $why = $this->reasonToAsk($definition, $values) ?? sprintf("The tool '%s' says it is destructive.", (string) $definition->id());
+    $why = $this->reasonToAsk($definition, $values) ?? ApprovalGate::plainReason($definition);
     $outcome = $gate->admit((string) $definition->id(), $values, $why);
     if ($outcome->approved) {
       // For the tool's own check, which runs after Tool API's runner set

@@ -73,6 +73,8 @@ class GetRedirect extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'redirect';
 
+  protected const DRUPAL_PERMISSIONS = ['administer redirects'];
+
 
   /**
    * The redirect service.

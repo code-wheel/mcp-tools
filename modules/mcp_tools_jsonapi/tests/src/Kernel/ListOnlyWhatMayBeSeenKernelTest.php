@@ -78,4 +78,17 @@ final class ListOnlyWhatMayBeSeenKernelTest extends KernelTestBase {
     $this->readerSeesNoDrafts(FALSE);
   }
 
+  /**
+   * A filter does not tell whether a draft with that title exists.
+   */
+  public function testAFilterDoesNotTellOfDrafts(): void {
+    $this->readerSeesNoDrafts(TRUE);
+    $service = $this->container->get('mcp_tools_jsonapi.service');
+    $counts = static fn(array $filters): array => array_intersect_key($service->listEntities('node', NULL, $filters)['data'], ['total' => 1, 'not_shown' => 1]);
+    $this->assertSame($counts(['title' => 'No such page']), $counts(['title' => 'Secret draft']), 'The count told of a draft.');
+    $this->assertSame(1, $counts(['title' => 'Out now'])['total']);
+    $this->setCurrentUser($this->createUser(['access content', 'bypass node access']));
+    $this->assertSame(1, $counts(['title' => 'Secret draft'])['total']);
+  }
+
 }

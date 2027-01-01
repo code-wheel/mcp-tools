@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools\Approval;
 
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\mcp_tools\Mcp\McpToolsServerFactory;
+use Drupal\tool\Tool\ToolDefinition;
 
 /**
  * The approval gate, where the approval submodule is enabled.
@@ -20,6 +22,16 @@ final class ApprovalGate {
     }
     $gate = \Drupal::service('mcp_tools_approval.gate');
     return $gate instanceof ApprovalGateInterface ? $gate : NULL;
+  }
+
+  /**
+   * Why a call of a destructive tool waits, when the tool says no more.
+   *
+   * One sentence on every way in: an approval is for the reason a person
+   * read, so two wordings would give up each other's.
+   */
+  public static function plainReason(ToolDefinition $definition): string {
+    return sprintf("The tool '%s' (%s) says it is destructive.", McpToolsServerFactory::pluginIdToMcpName((string) $definition->id()), (string) $definition->getLabel());
   }
 
   /**

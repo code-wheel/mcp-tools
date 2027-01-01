@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use Drupal\mcp_tools\Service\WhereUsed;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\field\Entity\FieldConfig;
@@ -214,11 +215,15 @@ final class WhereUsedKernelTest extends KernelTestBase {
 
     // A question is a search of the site, asked before any limit of the
     // delete is counted: it has a limit of its own, and past it the
-    // question is the plain one.
+    // question says that it did not look.
     $asked = 0;
     for ($n = 0; $n < 40; $n++) {
-      $asked += $service->question($target) !== NULL ? 1 : 0;
+      $question = (string) $service->question($target);
+      $this->assertStringContainsString("This deletes 'The target'", $question);
+      $asked += str_ends_with($question, WhereUsed::NOT_NOW) ? 0 : 1;
     }
+    $this->assertStringEndsWith(WhereUsed::NOT_NOW, $question);
+    $this->assertStringNotContainsString('piece of content', $question);
     $this->assertLessThanOrEqual(30, $asked, 'Nothing limits how often the question searches the site.');
     $this->assertGreaterThan(10, $asked);
   }

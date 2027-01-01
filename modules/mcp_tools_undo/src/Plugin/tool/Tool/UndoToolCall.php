@@ -87,7 +87,8 @@ class UndoToolCall extends McpToolsToolBase implements AsksFirstInterface {
    * {@inheritdoc}
    */
   public function reasonToAsk(array $arguments): ?string {
-    return sprintf("This undoes every change of the call '%s': content it made is deleted, and what it changed or deleted is put back.", (string) ($arguments['call_id'] ?? ''));
+    $callId = trim((string) ($arguments['call_id'] ?? ''));
+    return rtrim(sprintf("This undoes every change of the call '%s': content it made is deleted, and what it changed or deleted is put back. ", $callId) . $this->undoService->whyAskForRoles($callId));
   }
 
 }

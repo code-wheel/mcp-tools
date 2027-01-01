@@ -81,6 +81,8 @@ class GetRecipe extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'recipes';
 
+  protected const DRUPAL_PERMISSIONS = ['administer modules', 'administer site configuration'];
+
 
   /**
    * The recipes service.

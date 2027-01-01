@@ -13,6 +13,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\taxonomy\Entity\Term;
 use Drupal\taxonomy\Entity\Vocabulary;
+use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 
 /**
@@ -143,6 +144,34 @@ final class CloneReferencesKernelTest extends KernelTestBase {
     $this->assertSame(2, $terms());
     $done = $service->cloneWithReferences('node', $open->id(), ['field_tags']);
     $this->assertTrue($done['success'], json_encode($done));
+  }
+
+  /**
+   * An Error leaves no half of a clone, as an Exception leaves none.
+   */
+  public function testAnErrorLeavesNoHalfOfAClone(): void {
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('node');
+    $this->installSchema('node', ['node_access']);
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'filter', 'node', 'mcp_tools']);
+    NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_related', 'entity_type' => 'node', 'type' => 'entity_reference', 'settings' => ['target_type' => 'node']])->save();
+    FieldConfig::create(['field_name' => 'field_related', 'entity_type' => 'node', 'bundle' => 'article', 'label' => 'Related'])->save();
+    $this->setUpCurrentUser([], [], TRUE);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $related = Node::create(['type' => 'article', 'title' => 'Related page']);
+    $related->save();
+    $node = Node::create(['type' => 'article', 'title' => 'Source', 'field_related' => [$related->id()]]);
+    $node->save();
+    // Both copies are saved by the time the audit line is written.
+    $logger = $this->createStub(AuditLogger::class);
+    $logger->method('logSuccess')->willThrowException(new \TypeError('A hook with a wrong type.'));
+    $this->container->set('mcp_tools.audit_logger', $logger);
+    $result = $this->container->get('mcp_tools_entity_clone.entity_clone')->cloneWithReferences('node', $node->id(), ['field_related']);
+    $this->assertFalse($result['success']);
+    $this->assertStringContainsString('A hook with a wrong type.', $result['error']);
+    $this->assertSame(2, (int) $this->container->get('entity_type.manager')->getStorage('node')->getQuery()->accessCheck(FALSE)->count()->execute(), 'Half a clone was left.');
   }
 
 }

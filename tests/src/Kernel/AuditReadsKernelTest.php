@@ -82,7 +82,7 @@ final class AuditReadsKernelTest extends KernelTestBase {
    * The discovery lists what the session may call, as the tool list does.
    */
   public function testTheDiscoveryListsOnlyWhatMayBeCalled(): void {
-    $this->setCurrentUser($this->createUser(['mcp_tools use discovery', 'mcp_tools use structure', 'mcp_tools use site_health']));
+    $this->setCurrentUser($this->createUser(['mcp_tools use discovery', 'mcp_tools use structure', 'mcp_tools use site_health', 'administer permissions']));
     $this->container->get('mcp_tools.access_manager')->setScopes(['read']);
     $tool = $this->runTool('mcp_tools_list_available');
     $listed = json_encode($tool->getResult()->getContextValues());

@@ -15,6 +15,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AdminRoles;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\OwnRoles;
+use Drupal\mcp_tools\Service\PowerfulRoles;
 use Drupal\user\UserInterface;
 
 /**
@@ -60,6 +61,14 @@ class UserService {
     }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
       return ['success' => FALSE, 'error' => 'Invalid email format.'];
+    }
+
+    if (($wrong = self::notRoleNames($options['roles'] ?? [])) !== NULL) {
+      return $wrong;
+    }
+
+    if (($unknown = $this->unknownRoles($options['roles'] ?? [])) !== NULL) {
+      return $unknown;
     }
 
     // Check if username already exists.
@@ -190,6 +199,16 @@ class UserService {
       $updates['email'] = $updates['mail'];
     }
     unset($updates['mail']);
+    if (array_key_exists('roles', $updates) && ($wrong = self::notRoleNames($updates['roles'])) !== NULL) {
+      return $wrong;
+    }
+    if (isset($updates['email']) && !is_string($updates['email'])) {
+      return [
+        'success' => FALSE,
+        'error' => 'The e-mail address is text. Nothing was changed.',
+        'code' => 'INVALID_INPUT',
+      ];
+    }
     // The account's own fields, by name or without "field_". Base fields
     // (name, pass and the rest) stay out of reach: mail, status and roles
     // have their own checks above and below.
@@ -256,6 +275,9 @@ class UserService {
       if (isset($updates['roles'])) {
         $newRoles = $this->filterRoles($updates['roles']);
         $currentRoles = $user->getRoles(TRUE);
+        if (($unknown = $this->unknownRoles(array_diff($newRoles, $currentRoles))) !== NULL) {
+          return $unknown;
+        }
 
         // Not more permissions for the user this connection runs as.
         // An address changed in this same call makes it such an account.
@@ -508,6 +530,10 @@ class UserService {
       return $this->accessManager->getWriteAccessDenied();
     }
 
+    if (($wrong = self::notRoleNames($roles)) !== NULL) {
+      return $wrong;
+    }
+
     // As an update of the account: uid 1 and administrators are left alone.
     if ($uid === 1) {
       return ['success' => FALSE, 'error' => 'Cannot modify the super admin user (uid 1).'];
@@ -616,7 +642,52 @@ class UserService {
    *   Filtered array of roles with blocked roles removed.
    */
   protected function filterRoles(array $roles): array {
-    return array_filter($roles, fn($role): bool => !AdminRoles::isAdmin($this->entityTypeManager, (string) $role));
+    return array_filter($roles, fn($role): bool => is_string($role) && !AdminRoles::isAdmin($this->entityTypeManager, $role));
+  }
+
+  /**
+   * The refusal when these are not names of roles, or NULL.
+   *
+   * Drupal takes {"target_id": "administrator"} for a role as well. Cast to
+   * text for the check it was "Array", no administrator role, and the
+   * account got the role with nobody asked (review before 1.0.0-beta55).
+   *
+   * @param mixed $roles
+   *   The roles of the call.
+   */
+  private static function notRoleNames(mixed $roles): ?array {
+    if (is_array($roles) && array_filter($roles, 'is_string') === $roles) {
+      return NULL;
+    }
+    return [
+      'success' => FALSE,
+      'error' => 'Give the roles as a list of machine names, like ["editor"]. mcp_tools_get_roles lists them. Nothing was changed.',
+      'code' => 'INVALID_INPUT',
+    ];
+  }
+
+  /**
+   * The refusal when one of these roles does not exist, or NULL.
+   *
+   * Drupal saves the name all the same, and the account has the role from
+   * the day one is made with that name: with nobody asked, whatever it may
+   * do (review before 1.0.0-beta55). An administrator role is left out
+   * before this, and its name is not told apart here.
+   *
+   * @param string[] $roles
+   *   The roles the call would give.
+   */
+  private function unknownRoles(array $roles): ?array {
+    $roles = $this->filterRoles($roles);
+    $unknown = $roles === [] ? [] : array_diff($roles, array_keys($this->entityTypeManager->getStorage('user_role')->loadMultiple($roles)));
+    if ($unknown === []) {
+      return NULL;
+    }
+    return [
+      'success' => FALSE,
+      'error' => 'There is no such role: ' . implode(', ', $unknown) . '. mcp_tools_get_roles lists them. Nothing was changed.',
+      'code' => 'INVALID_INPUT',
+    ];
   }
 
   /**
@@ -631,6 +702,40 @@ class UserService {
   public function isRoleBlocked(string $role): bool {
     $filtered = $this->filterRoles([$role]);
     return empty($filtered);
+  }
+
+  /**
+   * Why a person is asked before an account gets these roles, or NULL.
+   *
+   * Only for the roles the call would give: not those the account has, nor
+   * those the service refuses.
+   *
+   * @param int|null $uid
+   *   The account, or NULL for one the call makes.
+   * @param mixed $roles
+   *   The roles of the call.
+   * @param string $username
+   *   The name of an account the call makes.
+   */
+  public function whyAskForRoles(?int $uid, mixed $roles, string $username = ''): ?string {
+    if (!is_array($roles)) {
+      return NULL;
+    }
+    $roles = $this->filterRoles($roles);
+    // An account this user may not make is refused, so nobody is asked.
+    if ($uid === NULL && EntityAccess::createDenied('user') !== NULL) {
+      return NULL;
+    }
+    if ($uid !== NULL) {
+      $user = $this->entityTypeManager->getStorage('user')->load($uid);
+      if (!$user instanceof UserInterface || $uid === 1 || $this->userHasAdminRole($user) || EntityAccess::denied($user, 'update') !== NULL || EntityAccess::fieldsDenied($user, ['roles']) !== NULL) {
+        return NULL;
+      }
+      $roles = array_diff($roles, $user->getRoles(TRUE));
+      $username = $user->getAccountName();
+    }
+    $roles = array_diff($roles, OwnRoles::raising($this->entityTypeManager, $this->currentUser, $uid ?? (int) $this->currentUser?->id(), $roles));
+    return PowerfulRoles::question($this->entityTypeManager, $roles, sprintf('The %saccount %s', $uid === NULL ? 'new ' : '', PowerfulRoles::quoted($username)));
   }
 
   /**

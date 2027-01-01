@@ -12,7 +12,7 @@ Content moderation workflow tools for MCP Tools. Provides integration with Drupa
 | `mcp_moderation_set_state` | Set moderation state (creates revision) |
 | `mcp_moderation_get_history` | Get revision history with moderation states |
 | `mcp_moderation_get_content_by_state` | List content in a specific state |
-| `mcp_moderation_review_queue` | What waits for a person: every waiting state, oldest first, the moves out of it and the roles that may make each |
+| `mcp_moderation_review_queue` | What waits for a person: every waiting state, oldest first, the moves out of it and, for who has "administer permissions", the roles that may make each |
 | `mcp_moderation_set_workflow_types` | Put content types under a workflow or take them out (admin scope, asks first); not while their content waits in a draft |
 
 ## Requirements

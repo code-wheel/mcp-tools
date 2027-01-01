@@ -19,7 +19,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'mcp_moderation_review_queue',
   label: new TranslatableMarkup('Review Queue'),
-  description: new TranslatableMarkup('What waits for a person in the moderation workflows: every state that is not published and not a default revision (draft or review, not archived), its content oldest first, the moves out of it and the roles that may make each. Only content the user may see.'),
+  description: new TranslatableMarkup('What waits for a person in the moderation workflows: every state that is not published and not a default revision (draft or review, not archived), its content oldest first, the moves out of it and, with "administer permissions", the roles that may make each. Only content the user may see.'),
   operation: ToolOperation::Read,
   input_definitions: [
     'workflow' => new InputDefinition(
@@ -45,7 +45,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'queue' => new OutputDefinition(
       data_type: 'list',
       label: new TranslatableMarkup('Queue'),
-      description: new TranslatableMarkup('Per waiting state: workflow, state, label, total, items (oldest first), transitions (id, label, to, roles).'),
+      description: new TranslatableMarkup('Per waiting state: workflow, state, label, total, items (oldest first), transitions (id, label, to, and roles for who may administer permissions).'),
     ),
   ],
 )]

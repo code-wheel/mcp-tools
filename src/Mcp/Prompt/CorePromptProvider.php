@@ -6,7 +6,9 @@ namespace Drupal\mcp_tools\Mcp\Prompt;
 
 use Drupal\Core\Session\AccountInterface;
 use Drupal\mcp_tools\Mcp\FiberIsolation;
+use Drupal\mcp_tools\Plugin\tool\Tool\GetSiteStatus;
 use Drupal\mcp_tools\Service\AccessManager;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\mcp_tools\Service\SiteHealthService;
 use Drupal\mcp_tools\Service\SystemStatusService;
@@ -76,6 +78,12 @@ class CorePromptProvider implements PromptProviderInterface {
     if (!$allowed) {
       return [
         new PromptMessage(Role::User, new TextContent('Access denied. The current user may not read this site\'s status, so no site brief can be made.')),
+      ];
+    }
+
+    if (($denied = EntityAccess::permissionDenied(GetSiteStatus::drupalPermissions(), 'read the site status')) !== NULL) {
+      return [
+        new PromptMessage(Role::User, new TextContent('No site brief can be made. ' . $denied['error'])),
       ];
     }
 

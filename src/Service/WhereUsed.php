@@ -115,6 +115,14 @@ final class WhereUsed {
    */
   private array $kept = [];
 
+  /**
+   * The end of a question that was not looked up, as there were too many.
+   *
+   * It says nothing of what is true now, so an approval is neither taken
+   * nor given up on it (mcp_tools_approval).
+   */
+  public const NOT_NOW = 'What uses it was not looked up: there were too many such questions in the last minute.';
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly EntityFieldManagerInterface $entityFieldManager,
@@ -421,11 +429,12 @@ final class WhereUsed {
    * What a person is told before a delete of this content, or NULL.
    *
    * For the question a tool asks first (AsksFirstInterface). NULL where
-   * nothing uses the content and nothing goes with it, for a user who may
-   * not delete it, and past the limit of such questions a client and
-   * minute: the question is then the plain one. A caller with rules of its
-   * own for the delete (which types, whether writing is on) asks them
-   * first.
+   * nothing uses the content and nothing goes with it, and for a user who
+   * may not delete it: the question is then the plain one. Where it was not
+   * looked up, the text says that, so nobody takes it for "nothing uses
+   * it"; past the limit of such questions a client and minute it ends with
+   * self::NOT_NOW. A caller with rules of its own for the delete (which
+   * types, whether writing is on) asks them first.
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $target
    *   The content that is to be deleted.
@@ -437,20 +446,20 @@ final class WhereUsed {
     // This runs before the delete is counted against its limit, and a
     // question that is declined counts for nothing: without a limit of its
     // own it would be a search of the site for the asking.
+    $text = sprintf("This deletes '%s' (%s %s).", self::plain((string) $target->label()), $target->getEntityTypeId(), $target->id());
     if ($this->rateLimiter !== NULL && !$this->rateLimiter->checkReadLimit('where_used')['allowed']) {
-      return NULL;
+      return $text . ' ' . self::NOT_NOW;
     }
     try {
       ['usage' => $usage, 'goes' => $goes] = $this->found($target, TRUE);
     }
     catch (\Throwable $e) {
       error_log(sprintf('MCP Tools: what uses %s %s could not be found out: %s', $target->getEntityTypeId(), $target->id(), $e->getMessage()));
-      return NULL;
+      return $text . ' What uses it could not be found out.';
     }
     if ($usage['count'] === 0 && $goes === []) {
       return NULL;
     }
-    $text = sprintf("This deletes '%s' (%s %s).", self::plain((string) $target->label()), $target->getEntityTypeId(), $target->id());
     if ($usage['count'] > 0) {
       $text .= ' ' . self::words($usage) . ' use it and would show nothing, or a link to nowhere, in its place' . self::named($usage) . '.';
     }

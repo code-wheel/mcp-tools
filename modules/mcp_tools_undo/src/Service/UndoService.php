@@ -13,6 +13,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\RevisionLogInterface;
 use Drupal\mcp_tools\Service\OwnRoles;
+use Drupal\mcp_tools\Service\PowerfulRoles;
 use Drupal\mcp_tools\Service\StoredValues;
 use Drupal\mcp_tools_structure\Service\RoleService;
 use Drupal\mcp_tools\Service\EntityAccess;
@@ -303,6 +304,42 @@ class UndoService {
   }
 
   /**
+   * Which powerful roles an undo gives back, for the person asked.
+   *
+   * Giving an account such a role asks by name, and an undo of its removal
+   * asked about "every change" (review before 1.0.0-beta55).
+   */
+  public function whyAskForRoles(string $callId): string {
+    $record = $this->journal->get($callId);
+    $said = [];
+    foreach ($record['changes'] ?? [] as $change) {
+      if (($roles = $this->rolesComing($change)) !== [] && $this->mayName($change, $record)) {
+        $said[] = PowerfulRoles::question($this->entityTypeManager, $roles, 'The account with the ID ' . (int) $change['id']);
+      }
+    }
+    return implode(' ', array_filter($said));
+  }
+
+  /**
+   * The roles an account gets back when this change is undone.
+   *
+   * @param array<string, mixed> $change
+   *   One change of the call, as the journal keeps it.
+   *
+   * @return string[]
+   *   The roles it had before the change and has not now.
+   */
+  protected function rolesComing(array $change): array {
+    if ($change['kind'] !== 'entity' || ($change['entity_type'] ?? '') !== 'user' || $change['op'] === 'made' || !isset($change['values_before']['roles'])) {
+      return [];
+    }
+    $entity = $change['op'] === 'deleted' ? NULL : $this->entityTypeManager->getStorage('user')->load($change['id']);
+    $now = $entity === NULL ? [] : $entity->getRoles(TRUE);
+    $before = array_column((array) $change['values_before']['roles'], 'target_id');
+    return array_values(array_diff(array_map('strval', $before), array_map('strval', $now)));
+  }
+
+  /**
    * The refusal for permissions or roles coming back, or NULL.
    *
    * A role's permissions and a user's roles come back only as the tools
@@ -323,10 +360,7 @@ class UndoService {
     if ($change['entity_type'] !== 'user' || $change['op'] === 'made' || !isset($change['values_before']['roles'])) {
       return NULL;
     }
-    $entity = $change['op'] === 'deleted' ? NULL : $this->entityTypeManager->getStorage('user')->load($change['id']);
-    $now = $entity === NULL ? [] : $entity->getRoles(TRUE);
-    $before = array_column((array) $change['values_before']['roles'], 'target_id');
-    $coming = array_values(array_diff(array_map('strval', $before), array_map('strval', $now)));
+    $coming = $this->rolesComing($change);
     // An administrator role is never given, to whomever (AdminRoles).
     $admin = array_filter($coming, fn(string $role): bool => AdminRoles::isAdmin($this->entityTypeManager, $role));
     if ($admin === [] && ($coming === [] || OwnRoles::raising($this->entityTypeManager, $this->currentUser, (int) $change['id'], $coming) === [])) {
@@ -593,8 +627,13 @@ class UndoService {
    * (audit before 1.0.0).
    */
   private function mayName(array $change, array $record): bool {
-    if ($change['kind'] === 'config' || !EntityAccess::applies() || (int) $record['uid'] === (int) $this->currentUser->id() || $this->currentUser->hasPermission('view mcp tool calls')) {
+    if (!EntityAccess::applies() || (int) $record['uid'] === (int) $this->currentUser->id() || $this->currentUser->hasPermission('view mcp tool calls')) {
       return TRUE;
+    }
+    // Which settings another account changed: no page shows that to a user
+    // without the permission just asked.
+    if ($change['kind'] === 'config') {
+      return FALSE;
     }
     $entity = $this->entityTypeManager->hasDefinition($change['entity_type']) ? $this->entityTypeManager->getStorage($change['entity_type'])->load($change['id']) : NULL;
     return $entity !== NULL && $entity->access('view', $this->currentUser);
@@ -605,7 +644,7 @@ class UndoService {
    */
   protected function describe(array $change, bool $named = TRUE): array {
     return $change['kind'] === 'config'
-      ? ['op' => $change['op'], 'config' => $change['name']]
+      ? ['op' => $change['op'], 'config' => $named ? $change['name'] : '(not shown: this user may not view it)']
       : [
         'op' => $change['op'],
         'entity_type' => $change['entity_type'],

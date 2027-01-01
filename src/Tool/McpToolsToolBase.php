@@ -14,6 +14,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Policy\ToolRefusal;
 use Drupal\mcp_tools\Service\ActiveWorkspace;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -28,6 +29,16 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * ExecutableResult objects and enforces category permissions + MCP scopes.
  */
 abstract class McpToolsToolBase extends ToolBase {
+
+  /**
+   * Drupal's permissions that show a person what this read tool shows.
+   *
+   * One of them is enough: those of the pages that show the same. A read
+   * tool whose answer needs none (it asks each entity, or tells what the
+   * code offers) leaves this empty, and ReadToolsNameTheirPermissionTest
+   * has the reason. A write asks in its service, for what it changes.
+   */
+  protected const DRUPAL_PERMISSIONS = [];
 
   /**
    * The MCP Tools access manager.
@@ -118,7 +129,7 @@ abstract class McpToolsToolBase extends ToolBase {
         return ExecutableResult::failure(self::resultMessage($refusal));
       }
       try {
-        $legacy = $this->executeLegacy($values);
+        $legacy = $this->drupalDenied() ?? $this->executeLegacy($values);
       }
       catch (\Throwable $e) {
         $this->logUnlogged($values, 'EXECUTION_ERROR', $e->getMessage(), $entries);
@@ -193,6 +204,37 @@ abstract class McpToolsToolBase extends ToolBase {
   }
 
   /**
+   * Drupal's permissions of which this tool needs one, or none.
+   *
+   * A resource or a prompt that gives the same data asks the same.
+   *
+   * @return string[]
+   *   The permissions.
+   */
+  public static function drupalPermissions(): array {
+    return static::DRUPAL_PERMISSIONS;
+  }
+
+  /**
+   * The tool's category, asked without making the tool.
+   */
+  public static function mcpCategory(): string {
+    return static::getMcpCategory();
+  }
+
+  /**
+   * The refusal when Drupal would not show the user this, or NULL.
+   *
+   * The read tools asked the tool's own permission alone, so a user with
+   * "mcp_tools use site_health" read the log without "access site reports"
+   * (audit before 1.0.0).
+   */
+  private function drupalDenied(): ?array {
+    $permissions = static::drupalPermissions();
+    return $permissions === [] ? NULL : EntityAccess::permissionDenied($permissions, 'use ' . $this->getPluginId());
+  }
+
+  /**
    * Leaves the audit line of a call that failed, when no service left one.
    *
    * The services log what they wrote, and most of what broke. What they
@@ -257,7 +299,8 @@ abstract class McpToolsToolBase extends ToolBase {
       return NULL;
     }
     $reason = $this instanceof AsksFirstInterface ? $this->reasonToAsk($values) : NULL;
-    $destructive = $this->getPluginDefinition() instanceof ToolDefinition && $this->getPluginDefinition()->get('destructive') === TRUE
+    $definition = $this->getPluginDefinition();
+    $destructive = $definition instanceof ToolDefinition && $definition->get('destructive') === TRUE
       && !($this instanceof DryRunInterface && $this::isDryRun($values));
     if ($reason === NULL && !$destructive) {
       return NULL;
@@ -272,7 +315,7 @@ abstract class McpToolsToolBase extends ToolBase {
       $this->toolCallContext->noteApproval($requestId);
       return NULL;
     }
-    $what = $reason ?? sprintf("The tool '%s' says it is destructive.", (string) $this->getPluginId());
+    $what = $reason ?? ApprovalGate::plainReason($definition);
     $refusal = $what . sprintf(' This site runs such a call only after a person confirmed it, and this caller (%s) did not ask anyone, so nothing was run.', $invoker)
       . ' No argument changes that: do not call it again. Tell the user what you wanted to run, so a person can do it or allow it.';
     // A person's approval in Drupal, where the site has the approval

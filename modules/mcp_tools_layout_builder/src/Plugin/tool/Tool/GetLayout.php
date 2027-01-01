@@ -8,6 +8,7 @@ use Drupal\mcp_tools_layout_builder\Service\LayoutBuilderService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
@@ -73,6 +74,8 @@ class GetLayout extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'layout_builder';
 
+  protected const DRUPAL_PERMISSIONS = ['configure any layout'];
+
 
   /**
    * The layout builder service.
@@ -99,6 +102,11 @@ class GetLayout extends McpToolsToolBase {
 
     if (empty($bundle)) {
       return ['success' => FALSE, 'error' => 'Bundle (content type) is required.'];
+    }
+
+    // And the page it is on, as the routes of Layout Builder's defaults.
+    if (($denied = EntityAccess::permissionDenied("administer $entityType display", "read the layout of $entityType")) !== NULL) {
+      return $denied;
     }
 
     return $this->layoutBuilderService->getLayout($entityType, $bundle);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools\Kernel;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Database\Database;
 use Drupal\KernelTests\KernelTestBase;
@@ -140,6 +141,7 @@ final class GroupModuleAccessKernelTest extends KernelTestBase {
   /**
    * Search and the recent list leave out what the group keeps.
    */
+  #[IgnoreDeprecations]
   public function testListsLeaveTheGroupsContentOut(): void {
     [, $search] = $this->call('mcp_tools_search_content', ['query' => 'plan']);
     $this->assertStringNotContainsString('Secret plan', $search);
@@ -162,6 +164,7 @@ final class GroupModuleAccessKernelTest extends KernelTestBase {
   /**
    * One item: read, revisions, change and delete are refused.
    */
+  #[IgnoreDeprecations]
   public function testTheGroupsContentIsNotReadOrChanged(): void {
     [$read, $said] = $this->call('mcp_jsonapi_get_entity', ['entity_type' => 'node', 'uuid' => $this->secret->uuid()]);
     $this->assertFalse($read, $said);

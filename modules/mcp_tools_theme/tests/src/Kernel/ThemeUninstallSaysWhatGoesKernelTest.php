@@ -34,9 +34,8 @@ final class ThemeUninstallSaysWhatGoesKernelTest extends KernelTestBase {
   public function testThePlacedBlocksAreNamed(): void {
     $this->installSchema('dblog', ['watchdog']);
     $this->installConfig(['system', 'mcp_tools']);
-    // Not the default theme, which is not uninstalled. Drupal 11 ships
-    // Claro, Drupal 12 default_admin in its place.
-    $theme = $this->container->get('extension.list.theme')->exists('claro') ? 'claro' : 'default_admin';
+    // Not the default theme, which is not uninstalled.
+    $theme = 'default_admin';
     $this->container->get('theme_installer')->install([$theme]);
     // A new container after the install: the scopes are set on this one.
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);

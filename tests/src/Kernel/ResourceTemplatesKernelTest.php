@@ -25,6 +25,7 @@ class ResourceTemplatesKernelTest extends KernelTestBase {
    */
   protected static $modules = [
     'system',
+    'config',
     'user',
     'field',
     'filter',
@@ -55,9 +56,12 @@ class ResourceTemplatesKernelTest extends KernelTestBase {
 
     NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
     // Resources answer to the same rule as the tools that show the same
-    // data: the read scope plus the tool category's permission.
+    // data: the read scope plus the tool category's permission, and
+    // Drupal's own permission for it (from 1.0.0-beta55).
     $this->setUpCurrentUser([], [
       'access content',
+      'administer site configuration',
+      'export configuration',
       'mcp_tools use content',
       'mcp_tools use config',
       'mcp_tools use site_health',
@@ -157,7 +161,7 @@ class ResourceTemplatesKernelTest extends KernelTestBase {
    * permissions.
    */
   public function testSnapshotShowsEachPartToThoseAllowedToSeeIt(): void {
-    $this->setUpCurrentUser([], ['mcp_tools use site_health']);
+    $this->setUpCurrentUser([], ['mcp_tools use site_health', 'administer site configuration']);
     $snapshot = $this->container->get('mcp_tools.resource_provider.core')->getSiteSnapshot();
 
     $this->assertArrayHasKey('site', $snapshot, 'The site health part is there.');
@@ -171,6 +175,9 @@ class ResourceTemplatesKernelTest extends KernelTestBase {
       'mcp_tools use structure',
       'mcp_tools use users',
       'mcp_tools use config',
+      'administer site configuration',
+      'administer permissions',
+      'synchronize configuration',
     ]);
     $snapshot = $this->container->get('mcp_tools.resource_provider.core')->getSiteSnapshot();
 
@@ -179,7 +186,7 @@ class ResourceTemplatesKernelTest extends KernelTestBase {
     $this->assertStringContainsString('article', json_encode($snapshot['blueprint']['content_types']));
 
     // Structure without users: everything but the roles.
-    $this->setUpCurrentUser([], ['mcp_tools use site_health', 'mcp_tools use structure']);
+    $this->setUpCurrentUser([], ['mcp_tools use site_health', 'mcp_tools use structure', 'administer site configuration']);
     $snapshot = $this->container->get('mcp_tools.resource_provider.core')->getSiteSnapshot();
     $this->assertArrayHasKey('content_types', $snapshot['blueprint']);
     $this->assertArrayNotHasKey('roles', $snapshot['blueprint']);

@@ -15,6 +15,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ActiveWorkspace;
 use Drupal\mcp_tools\Service\AdminRoles;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\PowerfulRoles;
 use Drupal\mcp_tools\Service\WhereUsed;
 use Drupal\mcp_tools\Service\EntityReferences;
 use Drupal\mcp_tools\Service\FieldValue;
@@ -629,6 +630,35 @@ class BatchService {
         count($errors)
       ),
     ]);
+  }
+
+  /**
+   * Why a person is asked before these accounts get this role, or NULL.
+   *
+   * @param string $role
+   *   The role machine name.
+   * @param array $userIds
+   *   Array of user IDs.
+   */
+  public function whyAskForRole(string $role, array $userIds): ?string {
+    if (AdminRoles::isAdmin($this->entityTypeManager, $role) || count($userIds) > self::BATCH_LIMIT) {
+      return NULL;
+    }
+    $names = [];
+    foreach ($this->entityTypeManager->getStorage('user')->loadMultiple(array_filter($userIds, 'is_numeric')) as $uid => $user) {
+      // Not those the call refuses, nor those that have the role.
+      if ((int) $uid === 1 || $user->hasRole($role) || OwnRoles::raising($this->entityTypeManager, $this->currentUser, (int) $uid, [$role]) !== []
+        || EntityAccess::denied($user, 'update') !== NULL || EntityAccess::fieldsDenied($user, ['roles']) !== NULL) {
+        continue;
+      }
+      $names[] = PowerfulRoles::quoted($user->getAccountName());
+    }
+    if ($names === []) {
+      return NULL;
+    }
+    $who = count($names) === 1 ? sprintf('The account %s', $names[0])
+      : sprintf('%d accounts (%s%s)', count($names), implode(', ', array_slice($names, 0, 10)), count($names) > 10 ? ', and more' : '');
+    return PowerfulRoles::question($this->entityTypeManager, [$role], $who);
   }
 
   /**

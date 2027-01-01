@@ -91,12 +91,16 @@ A workflow that fits:
 ## Install
 
 ```bash
+composer config minimum-stability beta
 composer require drupal/mcp_tools
 drush en mcp_tools -y
 drush mcp-tools:setup
 ```
 
-(Drush offers a module's commands once it is enabled, hence the second
+The first line lets Composer take betas: MCP Tools and Tool API have no
+stable release yet, and a new Drupal site takes stable releases only.
+
+(Drush offers a module's commands once it is enabled, hence the third
 line. On Drush 15, type `vendor/bin/dr` wherever these docs say `drush`:
 Drush 15 has no `drush` command and adds its own to core's `dr`. Without
 Drush, `dr` runs our commands too, but not `config:set` and others of
@@ -436,7 +440,20 @@ and for the site's settings: themes, caches, cron, the sitemap, config
 export, recipes, site templates, Search API indexes, migrations and
 undo. The tool user needs Drupal's own permission for them ("administer
 menu", "administer themes", "administer site configuration" and so on),
-not only the tool permission ("mcp_tools use menus"). A site that updated from
+not only the tool permission ("mcp_tools use menus").
+
+Reading follows the same rule (from 1.0.0-beta55): a tool that shows what
+an admin page shows asks that page's permission. The log needs "access
+site reports", the site and system status, cron, caches and updates
+"administer site configuration", a configuration object "export
+configuration", the differences with the sync directory "synchronize
+configuration", and roles and permissions "administer permissions". (The
+two for configuration come with core's Configuration Manager.) A
+connection whose user lacks the permission is not shown the tool, and a
+call by its name says which one it needs. `drush mcp-tools:remote-setup`
+names them for the categories you choose; it does not grant them.
+
+A site that updated from
 1.0.0-beta22 or earlier has the tool permission decide alone until you
 tick "Tools follow Drupal entity access" on the settings form. Give the
 tool user the Drupal permissions it needs first.
@@ -504,12 +521,13 @@ $config['mcp_tools.settings']['access']['list_all_tools'] = TRUE;
 
 ### Calls that ask first
 
-Three kinds of call are run after the user of the client said yes, when
+Four kinds of call are run after the user of the client said yes, when
 the client can ask its user (MCP elicitation):
 
 - a tool that declares itself destructive, of MCP Tools or of another
   module,
 - a grant of a permission that Drupal marks for trusted roles only,
+- giving an account a role that has such a permission,
 - a recipe that was written through MCP and that no person has reviewed.
 
 A no runs nothing.
@@ -520,12 +538,13 @@ submodule `mcp_tools_policy` is enabled (without it, MCP Server runs
 the tool). This is the setting "Strong calls need a confirmation", and
 a site installed with 1.0.0-beta22 or later has it on. A site from
 before keeps what it had, which is off: there such a call runs, and the
-audit log has it, the last two kinds as warnings.
+audit log has it, the last three kinds as warnings.
 
-34 tools declare themselves destructive: the ones that delete, remove
+35 tools declare themselves destructive: the ones that delete, remove
 or revoke, the bulk imports and their rollback, undo, restoring an old
 revision, changing which content types a workflow covers, turning
-Layout Builder off (it deletes the layouts), cancelling a schedule, and
+Layout Builder off (it deletes the layouts), exporting the configuration
+(it writes over the sync directory), cancelling a schedule, and
 a few that clear something for good (a search index, a cron key). The
 cache tools and the sitemap rebuild do not, because what they clear is
 rebuilt, and neither do the tools that disable a view, a theme or a
@@ -537,7 +556,9 @@ instead: enable `mcp_tools_approval` (experimental). The first call then
 waits as an approval request; someone with "Approve MCP tool calls"
 approves or denies it under Reports, "MCP tool call approvals"; and the
 same call made again (same user, same client, same arguments) runs, once,
-with every other check as usual. An approval stands for 24 hours. The
+with every other check as usual. An approval stands for 24 hours, for what
+the person read: when the reason changed since (an export has more changes
+in it), the call waits again. The
 person reads the arguments in full but for the values of secrets, no tool
 can approve, and an account an agent could log in as cannot decide.
 

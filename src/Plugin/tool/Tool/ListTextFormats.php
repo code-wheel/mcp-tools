@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools\Plugin\tool\Tool;
 
+use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
@@ -68,10 +69,13 @@ class ListTextFormats extends McpToolsToolBase {
 
     $result = [];
     $allRoles = $this->entityTypeManager->getStorage('user_role')->loadMultiple();
+    // All of them with their roles for who manages formats. Anyone else gets
+    // those they may write in, as in the select list of a text field.
+    $manages = EntityAccess::permissionDenied('administer filters', 'read who may use a text format') === NULL;
 
     foreach ($formats as $format) {
       // Skip disabled formats.
-      if (!$format->status()) {
+      if (!$format->status() || (!$manages && !$format->access('use'))) {
         continue;
       }
 
@@ -106,6 +110,10 @@ class ListTextFormats extends McpToolsToolBase {
         $defaultFormat = (string) $each['id'];
         break;
       }
+    }
+
+    if (!$manages) {
+      $result = array_map(static fn(array $each): array => array_diff_key($each, ['roles' => TRUE]), $result);
     }
 
     return [

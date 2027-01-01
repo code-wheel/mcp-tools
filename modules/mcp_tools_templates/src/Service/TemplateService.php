@@ -746,6 +746,11 @@ class TemplateService {
       ];
     }
 
+    // A role in a template lists what it may do, as the permissions page.
+    if ($roles !== [] && ($denied = EntityAccess::permissionDenied('administer permissions', 'export the permissions of a role')) !== NULL) {
+      return $denied;
+    }
+
     // Validate template name (machine name format).
     if (!preg_match('/^[a-z][a-z0-9_]*$/', $name)) {
       return [

@@ -186,7 +186,8 @@ class UserAnalysisService {
     }
 
     return [
-      'total_users' => (int) $total,
+      // How many are blocked would show in the difference.
+      'total_users' => (int) ($admin ? $total : $activeCount),
       'active_users' => $admin ? (int) $activeCount : NULL,
       'blocked_users' => $admin ? (int) $total - (int) $activeCount : NULL,
       'not_shown' => $notShown,

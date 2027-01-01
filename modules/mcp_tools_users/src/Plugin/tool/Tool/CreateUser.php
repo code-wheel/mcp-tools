@@ -8,6 +8,7 @@ use Drupal\mcp_tools_users\Service\UserService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
@@ -91,7 +92,7 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class CreateUser extends McpToolsToolBase {
+class CreateUser extends McpToolsToolBase implements AsksFirstInterface {
 
   protected const MCP_CATEGORY = 'users';
 
@@ -135,6 +136,14 @@ class CreateUser extends McpToolsToolBase {
     }
 
     return $this->userService->createUser($username, $email, $options);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function reasonToAsk(array $arguments): ?string {
+    $username = $arguments['username'] ?? NULL;
+    return is_string($username) ? $this->userService->whyAskForRoles(NULL, $arguments['roles'] ?? NULL, $username) : NULL;
   }
 
 }

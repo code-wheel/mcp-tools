@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools_webform\Kernel;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -50,6 +51,7 @@ final class WebformElementsCheckKernelTest extends KernelTestBase {
   /**
    * With results no element goes; without results one can.
    */
+  #[IgnoreDeprecations]
   public function testAnElementWithDataIsNotRemoved(): void {
     $this->setUpCurrentUser([], [], TRUE);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
@@ -83,6 +85,7 @@ final class WebformElementsCheckKernelTest extends KernelTestBase {
   /**
    * Config-only mode does not set submissions to be purged.
    */
+  #[IgnoreDeprecations]
   public function testPurgeIsNotSetInConfigOnlyMode(): void {
     $this->setUpCurrentUser([], [], TRUE);
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);

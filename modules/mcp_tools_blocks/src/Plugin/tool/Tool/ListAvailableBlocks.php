@@ -57,6 +57,8 @@ class ListAvailableBlocks extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'blocks';
 
+  protected const DRUPAL_PERMISSIONS = ['administer blocks', 'configure any layout'];
+
 
   /**
    * The block service.

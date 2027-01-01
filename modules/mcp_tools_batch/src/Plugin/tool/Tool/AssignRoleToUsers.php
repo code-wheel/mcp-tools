@@ -8,6 +8,7 @@ use Drupal\mcp_tools_batch\Service\BatchService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
@@ -83,7 +84,7 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class AssignRoleToUsers extends McpToolsToolBase {
+class AssignRoleToUsers extends McpToolsToolBase implements AsksFirstInterface {
 
   protected const MCP_CATEGORY = 'batch';
 
@@ -120,6 +121,15 @@ class AssignRoleToUsers extends McpToolsToolBase {
     }
 
     return $this->batchService->assignRoleToUsers($role, $userIds);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function reasonToAsk(array $arguments): ?string {
+    $role = $arguments['role'] ?? NULL;
+    $userIds = $arguments['user_ids'] ?? NULL;
+    return is_string($role) && $role !== '' && is_array($userIds) ? $this->batchService->whyAskForRole($role, $userIds) : NULL;
   }
 
 }

@@ -794,7 +794,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       // Not a call that names entities by handle: a person cannot tell
       // from here what they stand for, and a handle can be stored again.
       if (($gate = ApprovalGate::get()) !== NULL && !self::namesEntities($definition, $arguments)) {
-        $why = $reason ?? sprintf("The tool '%s' (%s) says it is destructive.", $toolName, (string) $definition->getLabel());
+        $why = $reason ?? ApprovalGate::plainReason($definition);
         $outcome = $gate->admit($pluginId, $arguments, $why);
         if ($outcome->approved) {
           $this->toolCallContext?->markApproved($pluginId, (int) $outcome->requestId);
@@ -813,7 +813,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
           'confirm' => new BooleanSchemaDefinition('Run it', 'Choose yes to run the tool.'),
         ],
         required: ['confirm'],
-      ), 300, self::askKey($pluginId, $arguments));
+      ), 300, self::askKey($pluginId, $arguments, $message));
     }
     catch (\Throwable $e) {
       // The question was put and no answer came back. That is not a yes.
@@ -852,10 +852,13 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
    * call, and no person was asked (audit of 1.0.0-beta43). Here the name is
    * a keyed hash of the call, as Drupal makes its form tokens. The other
    * revisions ask over a live session and do not use it.
+   *
+   * And of what the question said: an export has the same arguments each
+   * time, and a yes to "1 changed" is none to 500.
    */
-  private static function askKey(string $pluginId, array $arguments): string {
+  private static function askKey(string $pluginId, array $arguments, string $message): string {
     $key = \Drupal::hasService('private_key') ? \Drupal::service('private_key')->get() . Settings::getHashSalt() : random_bytes(32);
-    return 'confirm_' . substr(hash_hmac('sha256', $pluginId . "\0" . JsonText::of($arguments), $key), 0, 32);
+    return 'confirm_' . substr(hash_hmac('sha256', $pluginId . "\0" . JsonText::of($arguments) . "\0" . $message, $key), 0, 32);
   }
 
   /**
@@ -1063,7 +1066,7 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
           'confirm' => new BooleanSchemaDefinition('Confirm deletion', 'Choose yes to delete everything.'),
         ],
         required: ['confirm'],
-      ), 300, self::askKey($pluginId, $arguments));
+      ), 300, self::askKey($pluginId, $arguments, $message));
     }
     catch (\Throwable $e) {
       // The question was put and no answer came back. That is not a yes, and

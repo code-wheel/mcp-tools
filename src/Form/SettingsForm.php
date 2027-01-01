@@ -203,7 +203,7 @@ class SettingsForm extends ConfigFormBase {
     $form['access']['entity_access'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Tools follow Drupal entity access'),
-      '#description' => $this->t('A tool may then do to a node, a media item or a user what the tool user may do on the site: edit a node only with permission to edit it. Without it the MCP Tools permission of a category decides alone. Give the tool user the Drupal permissions it needs before you tick this. A new site has it ticked.'),
+      '#description' => $this->t('A tool may then do to a node, a media item or a user what the tool user may do on the site: edit a node only with permission to edit it, read the log only with permission to see it. Without it the MCP Tools permission of a category decides alone. Give the tool user the Drupal permissions it needs before you tick this. A new site has it ticked.'),
       '#default_value' => $config->get('access.entity_access') ?? FALSE,
     ];
 

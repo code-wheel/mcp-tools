@@ -61,26 +61,28 @@ class SettingsFormJsTest extends WebDriverTestBase {
     $page = $this->getSession()->getPage();
     $assert = $this->assertSession();
 
-    // Rate limiting checkbox should exist.
-    $enabledCheckbox = $page->findField('enabled');
+    // Rate limiting checkbox should exist, checked: a new site has limits on.
+    $enabledCheckbox = $page->findField('rate_limiting_enabled');
     $this->assertNotNull($enabledCheckbox, 'Rate limiting enabled checkbox exists');
+    $this->assertTrue($enabledCheckbox->isChecked(), 'Rate limiting is on for a new site');
 
-    // Initially, rate limit fields should be hidden (checkbox unchecked by default).
     $maxWritesField = $page->findField('max_writes_per_minute');
-    $this->assertFalse($maxWritesField->isVisible(), 'Max writes per minute hidden when rate limiting disabled');
-
     $maxWritesHourField = $page->findField('max_writes_per_hour');
-    $this->assertFalse($maxWritesHourField->isVisible(), 'Max writes per hour hidden when rate limiting disabled');
-
     $maxDeletesField = $page->findField('max_deletes_per_hour');
-    $this->assertFalse($maxDeletesField->isVisible(), 'Max deletes per hour hidden when rate limiting disabled');
-
     $maxStructureField = $page->findField('max_structure_changes_per_hour');
+    $this->assertTrue($maxWritesField->isVisible(), 'Max writes per minute visible on a new site');
+
+    // Disable rate limiting: the fields should be hidden.
+    $enabledCheckbox->uncheck();
+    $page->waitFor(10, fn() => !$maxWritesField->isVisible());
+    $this->assertFalse($maxWritesField->isVisible(), 'Max writes per minute hidden when rate limiting disabled');
+    $this->assertFalse($maxWritesHourField->isVisible(), 'Max writes per hour hidden when rate limiting disabled');
+    $this->assertFalse($maxDeletesField->isVisible(), 'Max deletes per hour hidden when rate limiting disabled');
     $this->assertFalse($maxStructureField->isVisible(), 'Max structure changes hidden when rate limiting disabled');
 
     // Enable rate limiting.
     $enabledCheckbox->check();
-    $this->assertSession()->waitForElementVisible('css', '[name="max_writes_per_minute"]');
+    $assert->waitForElementVisible('css', '[name="max_writes_per_minute"]');
 
     // Now rate limit fields should be visible.
     $this->assertTrue($maxWritesField->isVisible(), 'Max writes per minute visible when rate limiting enabled');
@@ -90,7 +92,7 @@ class SettingsFormJsTest extends WebDriverTestBase {
 
     // Disable rate limiting again.
     $enabledCheckbox->uncheck();
-    $assert->waitForElementRemoved('css', '[name="max_writes_per_minute"]:visible');
+    $page->waitFor(10, fn() => !$maxWritesField->isVisible());
 
     // Fields should be hidden again.
     $this->assertFalse($maxWritesField->isVisible(), 'Max writes per minute hidden after disabling');
@@ -100,13 +102,17 @@ class SettingsFormJsTest extends WebDriverTestBase {
    * Tests form submission persists all settings correctly.
    */
   public function testFormSubmissionPersistence(): void {
+    // Off first, or the check that the form turns it on would prove nothing:
+    // a new site has limits on.
+    $this->config('mcp_tools.settings')->set('rate_limiting.enabled', FALSE)->save();
+
     $this->drupalLogin($this->adminUser);
     $this->drupalGet('/admin/config/services/mcp-tools');
 
     $page = $this->getSession()->getPage();
 
     // Enable rate limiting and set values.
-    $page->findField('enabled')->check();
+    $page->findField('rate_limiting_enabled')->check();
     $this->assertSession()->waitForElementVisible('css', '[name="max_writes_per_minute"]');
 
     $page->fillField('max_writes_per_minute', '25');

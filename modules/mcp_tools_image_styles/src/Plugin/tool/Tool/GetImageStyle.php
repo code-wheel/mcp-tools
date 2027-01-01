@@ -51,6 +51,8 @@ class GetImageStyle extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'image_styles';
 
+  protected const DRUPAL_PERMISSIONS = ['administer image styles'];
+
 
   /**
    * The image style service.

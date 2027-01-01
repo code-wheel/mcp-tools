@@ -46,6 +46,8 @@ class GetMetatagDefaults extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'metatag';
 
+  protected const DRUPAL_PERMISSIONS = ['administer meta tags'];
+
 
   /**
    * The metatag service.

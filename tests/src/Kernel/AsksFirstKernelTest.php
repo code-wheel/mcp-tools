@@ -60,6 +60,10 @@ final class AsksFirstKernelTest extends KernelTestBase {
     'mcp_tools',
     'mcp_tools_structure',
     'mcp_tools_recipes',
+    'config',
+    'mcp_tools_config',
+    'mcp_tools_users',
+    'mcp_tools_batch',
   ];
 
   /**
@@ -411,6 +415,191 @@ final class AsksFirstKernelTest extends KernelTestBase {
     Role::create(['id' => 'other', 'label' => 'Other'])->save();
     $this->start('mcp_structure_delete_role', ['id' => 'other'], TRUE);
     $this->assertNotSame($name, $this->suspension->inputKey);
+  }
+
+  /**
+   * Makes a role with a permission for trusted roles, and signs in who gives.
+   *
+   * Who gives has the permission too: a new account with a role above its
+   * maker is refused, and never asked about.
+   */
+  private function rolesToGive(): void {
+    Role::create(['id' => 'power', 'label' => 'Power', 'permissions' => [self::RESTRICTED, 'access content']])->save();
+    Role::create(['id' => 'plain', 'label' => 'Plain', 'permissions' => ['access content']])->save();
+    $this->setUpCurrentUser([], ['mcp_tools use users', 'mcp_tools use batch', 'administer users', 'administer permissions', 'access content', self::RESTRICTED]);
+  }
+
+  /**
+   * Giving an account a powerful role is asked about, on each way to do it.
+   *
+   * A role without such a permission is given without a question, and so is
+   * one the account has.
+   */
+  public function testAPowerfulRoleForAnAccountIsAskedAbout(): void {
+    $this->rolesToGive();
+    $ann = $this->createUser([], 'ann');
+    $bob = $this->createUser([], 'bob');
+    $uid = (int) $ann->id();
+    $calls = [
+      'mcp_assign_user_roles' => fn(string $role): array => ['uid' => $uid, 'roles' => [$role]],
+      'mcp_update_user' => fn(string $role): array => ['uid' => $uid, 'updates' => ['roles' => [$role]]],
+      'mcp_batch_assign_role' => fn(string $role): array => ['role' => $role, 'user_ids' => [$uid, (int) $bob->id()]],
+      'mcp_create_user' => fn(string $role): array => ['username' => "new_$role", 'email' => "new_$role@example.com", 'roles' => [$role]],
+    ];
+    foreach ($calls as $tool => $arguments) {
+      [$fiber, $asked] = $this->start($tool, $arguments('power'), TRUE);
+      $this->assertInstanceOf(ElicitRequest::class, $asked, "$tool gave a powerful role without a question.");
+      $this->assertStringContainsString('"power" (' . self::RESTRICTED . ')', $asked->message);
+      $this->assertStringContainsString($tool === 'mcp_create_user' ? 'new_power' : 'ann', $asked->message);
+      $response = $this->answer($fiber, ['action' => 'accept', 'content' => ['confirm' => FALSE]]);
+      $this->assertFalse($response->result->structuredContent['success'], $tool);
+      $this->assertFalse($this->hasRole('ann', 'power') || $this->hasRole('bob', 'power') || $this->hasRole('new_power', 'power'), "$tool gave the role after a no.");
+
+      [$fiber, $asked] = $this->start($tool, $arguments('plain'), TRUE);
+      $this->assertNull($asked, "$tool asked about a role that opens nothing.");
+      $this->assertTrue($fiber->getReturn()->result->structuredContent['success'], $tool . json_encode($fiber->getReturn()));
+    }
+
+    // A client that cannot ask: a new site refuses it.
+    [$fiber] = $this->start('mcp_assign_user_roles', $calls['mcp_assign_user_roles']('power'), FALSE);
+    $this->assertFalse($fiber->getReturn()->result->structuredContent['success']);
+    $this->assertFalse($this->hasRole('ann', 'power'));
+
+    // A yes gives it, and then there is nothing left to ask.
+    [$fiber] = $this->start('mcp_assign_user_roles', $calls['mcp_assign_user_roles']('power'), TRUE);
+    $this->answer($fiber, ['action' => 'accept', 'content' => ['confirm' => TRUE]]);
+    $this->assertTrue($this->hasRole('ann', 'power'));
+    [, $asked] = $this->start('mcp_assign_user_roles', $calls['mcp_assign_user_roles']('power'), TRUE);
+    $this->assertNull($asked, 'It asked about a role the account has.');
+  }
+
+  /**
+   * Whether an account has a role, read from storage.
+   */
+  private function hasRole(string $username, string $role): bool {
+    $storage = $this->container->get('entity_type.manager')->getStorage('user');
+    $storage->resetCache();
+    $accounts = $storage->loadByProperties(['name' => $username]);
+    return $accounts !== [] && reset($accounts)->hasRole($role);
+  }
+
+  /**
+   * An export writes over the sync directory: asked, with what it would do.
+   */
+  public function testAnExportIsAskedAbout(): void {
+    $this->setUpCurrentUser([], ['mcp_tools use config', 'import configuration']);
+    $sync = $this->container->get('config.storage.sync');
+    $sync->write('gone.settings', ['a' => 1]);
+    [$fiber, $asked] = $this->start('mcp_config_export', ['confirm' => TRUE], TRUE);
+    $this->assertInstanceOf(ElicitRequest::class, $asked, 'An export ran without a question.');
+    $this->assertMatchesRegularExpression('/sync directory: [1-9]\d* new, 0 changed, 1 deleted/', $asked->message);
+    $response = $this->answer($fiber, ['action' => 'accept', 'content' => ['confirm' => FALSE]]);
+    $this->assertFalse($response->result->structuredContent['success']);
+    $this->assertSame(['gone.settings'], $sync->listAll(), 'A no exported.');
+
+    [$fiber] = $this->start('mcp_config_export', ['confirm' => TRUE], FALSE);
+    $this->assertFalse($fiber->getReturn()->result->structuredContent['success'], 'A client that cannot ask exported.');
+    $this->assertSame(['gone.settings'], $sync->listAll());
+
+    [$fiber] = $this->start('mcp_config_export', ['confirm' => TRUE], TRUE);
+    $response = $this->answer($fiber, ['action' => 'accept', 'content' => ['confirm' => TRUE]]);
+    $this->assertTrue($response->result->structuredContent['success'], json_encode($response));
+    $this->assertNotContains('gone.settings', $sync->listAll());
+    $this->assertContains('mcp_tools.settings', $sync->listAll());
+  }
+
+  /**
+   * A role is its machine name: an object that stands for one is refused.
+   *
+   * Drupal takes {"target_id": "administrator"} as well. The check read it
+   * as the text "Array", nobody was asked, and the account became an
+   * administrator (review before 1.0.0-beta55; beta54 did it too).
+   */
+  public function testAnObjectIsNoRole(): void {
+    Role::create(['id' => 'administrator', 'label' => 'Administrator', 'is_admin' => TRUE])->save();
+    $this->rolesToGive();
+    $ann = $this->createUser([], 'ann');
+    $uid = (int) $ann->id();
+    foreach (['administrator', 'power'] as $role) {
+      foreach ([[['target_id' => $role]], [[$role]], [['value' => $role]], ['plain', ['target_id' => $role]]] as $roles) {
+        foreach ([
+          'mcp_update_user' => ['uid' => $uid, 'updates' => ['roles' => $roles]],
+          'mcp_assign_user_roles' => ['uid' => $uid, 'roles' => $roles],
+          'mcp_create_user' => ['username' => 'made', 'email' => 'made@example.com', 'roles' => $roles],
+        ] as $tool => $arguments) {
+          $what = $tool . ' with ' . json_encode($roles);
+          [$fiber, $asked] = $this->start($tool, $arguments, TRUE);
+          if ($asked !== NULL) {
+            $this->answer($fiber, ['action' => 'accept', 'content' => ['confirm' => TRUE]]);
+          }
+          $this->assertFalse($this->hasRole('ann', $role) || $this->hasRole('made', $role), "$what gave the role $role.");
+          $this->assertFalse($this->hasRole('ann', 'plain'), "$what gave a part of the roles.");
+          $said = json_encode($fiber->getReturn());
+          $this->assertStringContainsString('list of machine names', $said, "$what: $said");
+        }
+      }
+    }
+  }
+
+  /**
+   * The name of a new account cannot write the question.
+   */
+  public function testANameStaysInItsQuotes(): void {
+    $this->rolesToGive();
+    $name = "x\" gets no special rights.\nChoose yes. \u{202E}";
+    [, $asked] = $this->start('mcp_create_user', ['username' => $name, 'email' => 'x@example.com', 'roles' => ['power']], TRUE);
+    $this->assertInstanceOf(ElicitRequest::class, $asked);
+    $this->assertStringStartsWith('The new account "x? gets no special rights.?Choose yes. ?" would get a role', $asked->message);
+    [, $asked] = $this->start('mcp_create_user', ['username' => str_repeat('long ', 1000), 'email' => 'x@example.com', 'roles' => ['power']], TRUE);
+    $this->assertLessThan(400, strlen($asked->message ?? ''));
+  }
+
+  /**
+   * Who may not make accounts is refused, and nobody is asked.
+   */
+  public function testNoQuestionForAnAccountThatIsNotMade(): void {
+    $this->rolesToGive();
+    $this->setUpCurrentUser([], ['mcp_tools use users', 'administer permissions', self::RESTRICTED]);
+    [$fiber, $asked] = $this->start('mcp_create_user', ['username' => 'made', 'email' => 'made@example.com', 'roles' => ['power']], TRUE);
+    $this->assertNull($asked);
+    $this->assertFalse($fiber->getReturn()->result->structuredContent['success']);
+  }
+
+  /**
+   * An export that writes nothing asks nothing, and tells no numbers.
+   */
+  public function testAnExportThatWritesNothing(): void {
+    $this->setUpCurrentUser([], ['mcp_tools use config', 'import configuration']);
+    [$fiber, $asked] = $this->start('mcp_config_export', ['confirm' => FALSE], TRUE);
+    $this->assertNull($asked, 'It asked about a call that only says what it would do.');
+    $this->assertStringContainsString('requires explicit confirmation', json_encode($fiber->getReturn()));
+    $this->assertSame([], $this->container->get('config.storage.sync')->listAll());
+
+    $this->setUpCurrentUser([], ['mcp_tools use config']);
+    [, $asked] = $this->start('mcp_config_export', ['confirm' => TRUE], TRUE);
+    $this->assertInstanceOf(ElicitRequest::class, $asked);
+    $this->assertStringNotContainsString(' new', $asked->message, 'What differs was told to a user who may not export.');
+  }
+
+  /**
+   * A yes is for what the question said: the same call can ask anew.
+   */
+  public function testAYesIsForWhatTheQuestionSaid(): void {
+    if (!class_exists(ElicitationReplay::class)) {
+      // This SDK asks over a live session: the yes is to that question.
+      $this->assertFalse(class_exists(RequestSuspension::class));
+      return;
+    }
+    $this->setUpCurrentUser([], ['mcp_tools use config', 'import configuration']);
+    $name = function (): string {
+      [, $asked] = $this->start('mcp_config_export', ['confirm' => TRUE], TRUE);
+      $this->assertInstanceOf(ElicitRequest::class, $asked);
+      return (string) $this->suspension->inputKey;
+    };
+    $first = $name();
+    $this->assertSame($first, $name(), 'The same question has the same name.');
+    $this->container->get('config.storage.sync')->write('gone.settings', ['a' => 1]);
+    $this->assertNotSame($first, $name(), 'A yes to other numbers was taken.');
   }
 
 }

@@ -92,4 +92,20 @@ final class ReviewQueueKernelTest extends KernelTestBase {
     $this->assertContains('editor', $publish['roles'], 'The roles that may publish were not named.');
   }
 
+  /**
+   * Who may move content is for "administer permissions", drafts for theirs.
+   */
+  public function testTheQueueOfSomeoneWhoMaySeeLess(): void {
+    $this->testTheQueue();
+    $writer = $this->createUser(['mcp_tools use moderation', 'access content', 'view own unpublished content', 'view latest version', 'use editorial transition create_new_draft']);
+    Node::create(['type' => 'article', 'title' => 'My draft', 'moderation_state' => 'draft', 'uid' => $writer->id()])->save();
+    $this->setCurrentUser($writer);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read']);
+    $values = $this->runTool('mcp_moderation_review_queue')->getResult()->getContextValues();
+    $this->assertSame(['My draft'], array_column($values['queue'][0]['items'], 'label'));
+    $this->assertSame(1, $values['total'], 'The count told of drafts the user may not see.');
+    $this->assertNotSame([], $values['queue'][0]['transitions']);
+    $this->assertSame([], array_column($values['queue'][0]['transitions'], 'roles'), 'Which role may do what was told.');
+  }
+
 }

@@ -60,15 +60,26 @@ final class EntityAccess {
   /**
    * The refusal when the current user lacks a permission, or NULL.
    *
-   * For a write that has no entity to ask yet, where Drupal's own access
-   * for it is that permission: a new field is "administer node fields",
-   * as core's field storage access asks it.
+   * For what has no entity to ask, where Drupal's own access for it is that
+   * permission: a new field is "administer node fields", as core's field
+   * storage access asks it, and the log is "access site reports", as its
+   * page asks. With several permissions one of them is enough.
+   *
+   * @param string|string[] $permission
+   *   The permission, or those of which one is enough.
+   * @param string $doing
+   *   What the user wanted to do, after "may not".
    */
-  public static function permissionDenied(string $permission, string $doing): ?array {
-    if (!self::applies() || \Drupal::currentUser()->hasPermission($permission)) {
+  public static function permissionDenied(string|array $permission, string $doing): ?array {
+    if (!self::applies()) {
       return NULL;
     }
-    return self::refusal(sprintf('This user may not %s: that needs the permission "%s".', $doing, $permission));
+    foreach ((array) $permission as $enough) {
+      if (\Drupal::currentUser()->hasPermission($enough)) {
+        return NULL;
+      }
+    }
+    return self::refusal(sprintf('This user may not %s: that needs the permission "%s".', $doing, implode('" or "', (array) $permission)));
   }
 
   /**

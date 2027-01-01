@@ -11,6 +11,7 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\paragraphs\Entity\ParagraphsType;
 use Drupal\pathauto\Entity\PathautoPattern;
+use Drupal\Tests\mcp_tools\Traits\NeedsContribModulesTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 
 /**
@@ -24,6 +25,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 #[Group('mcp_tools')]
 final class ContribConfigToolsFollowDrupalAccessKernelTest extends KernelTestBase {
 
+  use NeedsContribModulesTrait;
   use UserCreationTrait;
 
   /**
@@ -35,12 +37,7 @@ final class ContribConfigToolsFollowDrupalAccessKernelTest extends KernelTestBas
    * Without the permissions every write is refused; with them it goes.
    */
   public function testTheWritesAskDrupal(): void {
-    foreach (['pathauto', 'paragraphs', 'entity_reference_revisions', 'token'] as $module) {
-      if (!$this->container->get('extension.list.module')->exists($module)) {
-        $this->markTestSkipped("Needs $module in the codebase (the full test site has it).");
-      }
-    }
-    $this->enableModules(['token', 'pathauto', 'entity_reference_revisions', 'paragraphs', 'mcp_tools_pathauto', 'mcp_tools_paragraphs']);
+    $this->enableContribModules(['token', 'pathauto', 'entity_reference_revisions', 'paragraphs'], ['mcp_tools_pathauto', 'mcp_tools_paragraphs']);
     foreach (['user', 'node', 'path_alias', 'paragraph'] as $type) {
       $this->installEntitySchema($type);
     }

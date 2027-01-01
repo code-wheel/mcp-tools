@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_tools\Kernel;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\comment\Entity\Comment;
 use Drupal\comment\Tests\CommentTestTrait;
@@ -102,6 +103,7 @@ final class WhereUsedTrashAndCommentsKernelTest extends KernelTestBase {
   /**
    * Where the trash keeps the page, nothing goes with it.
    */
+  #[IgnoreDeprecations]
   public function testNothingGoesWhereTheTrashKeepsIt(): void {
     $target = Node::create(['type' => 'page', 'title' => 'The target', 'status' => 1]);
     $target->save();

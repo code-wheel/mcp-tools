@@ -7,6 +7,7 @@ namespace Drupal\mcp_tools_analysis\Service;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Extension\ModuleHandlerInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 
 /**
  * Service for analyzing site performance.
@@ -43,7 +44,9 @@ class PerformanceAnalyzer {
       ];
 
       // Analyze watchdog for performance issues (if dblog enabled).
-      if ($this->moduleHandler->moduleExists('dblog')) {
+      // The log is for "access site reports", as its page.
+      $logDenied = EntityAccess::permissionDenied('access site reports', 'read the log');
+      if ($logDenied === NULL && $this->moduleHandler->moduleExists('dblog')) {
         // Get recent PHP errors.
         $query = $this->database->select('watchdog', 'w')
           ->fields('w', ['message', 'variables', 'timestamp', 'type'])
@@ -109,6 +112,10 @@ class PerformanceAnalyzer {
 
       // Generate suggestions.
       $suggestions = [];
+
+      if ($logDenied !== NULL) {
+        $suggestions[] = 'The log was not read, so errors and slow queries are not in this answer. ' . $logDenied['error'];
+      }
 
       if ($results['cache_status']['page_cache_max_age'] === 0) {
         $suggestions[] = 'Enable page caching for better performance (set max_age > 0).';

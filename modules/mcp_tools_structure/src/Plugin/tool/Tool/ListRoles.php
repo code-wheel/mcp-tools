@@ -38,6 +38,8 @@ class ListRoles extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'structure';
 
+  protected const DRUPAL_PERMISSIONS = ['administer permissions'];
+
   /**
    * The role service.
    *

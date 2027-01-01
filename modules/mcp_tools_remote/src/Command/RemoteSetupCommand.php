@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_remote\Command;
 
+use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools\Command\McpToolsCommandBase;
 use Drupal\mcp_tools\Command\McpToolsStyle;
+use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\mcp_tools_remote\Service\ExecutionAccount;
+use Drupal\tool\Tool\ToolDefinition;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\PermissionHandlerInterface;
@@ -31,6 +34,8 @@ class RemoteSetupCommand extends McpToolsCommandBase {
     protected readonly ConfigFactoryInterface $configFactory,
     #[Autowire(service: 'user.permissions')]
     protected readonly ?PermissionHandlerInterface $permissionHandler = NULL,
+    #[Autowire(service: 'plugin.manager.tool')]
+    protected readonly ?PluginManagerInterface $toolManager = NULL,
   ) {
     parent::__construct();
   }
@@ -182,6 +187,21 @@ class RemoteSetupCommand extends McpToolsCommandBase {
     }
     if (in_array('users', $categories, TRUE)) {
       $io->note('The users tools edit other accounts. With entity access on, that takes "administer users": grant it to the role yourself if this account should do that.');
+    }
+    // Named, not granted: some open far more than the reads that ask them.
+    $reads = [];
+    // By name: discovery gives the order of the files on the disk.
+    $definitions = $this->toolManager?->getDefinitions() ?? [];
+    ksort($definitions);
+    foreach ($definitions as $id => $definition) {
+      $class = $definition instanceof ToolDefinition && McpToolsToolBase::owns($definition) ? $definition->getClass() : NULL;
+      if ($class !== NULL && $class::drupalPermissions() !== [] && in_array($class::mcpCategory(), $categories, TRUE)) {
+        $reads['"' . implode('" or "', $class::drupalPermissions()) . '"'][] = $id;
+      }
+    }
+    if ($reads !== []) {
+      ksort($reads);
+      $io->note("With entity access on, these read tools also need one of Drupal's own permissions. Grant the role those this account should have:\n" . implode("\n", array_map(static fn(string $permission, array $tools): string => "$permission: " . implode(', ', $tools), array_keys($reads), $reads)));
     }
     $known = $this->permissionHandler?->getPermissions() ?? [];
     return array_values(array_filter($wanted, static fn(string $permission): bool => isset($known[$permission])));

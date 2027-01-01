@@ -8,6 +8,8 @@ use Drupal\mcp_tools_config\Service\ConfigManagementService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
+use Drupal\mcp_tools\Tool\DryRunInterface;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
@@ -21,6 +23,7 @@ use Drupal\tool\TypedData\InputDefinition;
   label: new TranslatableMarkup('Export Config'),
   description: new TranslatableMarkup('Export configuration to sync directory. DANGEROUS: Requires admin scope.'),
   operation: ToolOperation::Trigger,
+  destructive: TRUE,
   input_definitions: [
     'confirm' => new InputDefinition(
       data_type: 'boolean',
@@ -52,7 +55,7 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class ExportConfig extends McpToolsToolBase {
+class ExportConfig extends McpToolsToolBase implements AsksFirstInterface, DryRunInterface {
 
   protected const MCP_CATEGORY = 'config';
 
@@ -89,6 +92,22 @@ class ExportConfig extends McpToolsToolBase {
     }
 
     return $this->configManagement->exportConfig();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function reasonToAsk(array $arguments): ?string {
+    return self::isDryRun($arguments) ? NULL : $this->configManagement->whyAskToExport();
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Without "confirm" the tool only says what it would do.
+   */
+  public static function isDryRun(array $arguments): bool {
+    return empty($arguments['confirm']);
   }
 
 }

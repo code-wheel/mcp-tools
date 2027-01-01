@@ -6,10 +6,13 @@ namespace Drupal\Tests\mcp_tools_remote\Kernel;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Group;
+use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\mcp_tools_remote\Command\RemoteSetupCommand;
 use Drupal\Tests\mcp_tools\Traits\ConsoleCommandTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
+use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * The remote key and setup commands: core's console commands, and Drush's.
@@ -127,11 +130,38 @@ final class RemoteCommandsKernelTest extends KernelTestBase {
     $this->assertStringContainsString('Execution user: mcp_tools_remote (uid: ' . $user->id() . ')', $out);
     $this->assertStringContainsString('Granted categories: site_health, users', $out);
     $this->assertStringContainsString('administer users', $out, 'The users category says what it leaves to a person.');
+    // The permissions of Drupal the reads need are named, and not granted.
+    $said = preg_replace('/[\s!]+/', ' ', $out);
+    $this->assertStringContainsString('"access site reports": mcp_tools_analyze_watchdog', $said);
+    $this->assertStringContainsString('"administer permissions": mcp_tools_get_permissions, mcp_tools_get_roles', $said);
+    $this->assertStringNotContainsString('mcp_tools_get_config', $said, 'A category that was not chosen.');
+    $this->assertFalse(Role::load('mcp_tools_remote_executor')->hasPermission('access site reports'));
     $this->assertTrue($user->hasRole('mcp_tools_remote_executor'));
     $role = Role::load('mcp_tools_remote_executor');
     $this->assertTrue($role->hasPermission('mcp_tools use users'));
     $this->assertTrue($role->hasPermission('mcp_tools use discovery'));
     $this->assertSame((int) $user->id(), $this->config('mcp_tools_remote.settings')->get('uid'));
+  }
+
+  /**
+   * The tools are named in one order, whatever order the disk gives them in.
+   */
+  public function testSetupNamesTheToolsInOrder(): void {
+    // Uid 1 is taken, or the account setup makes would be it.
+    User::create(['uid' => 1, 'name' => 'admin', 'status' => 1])->save();
+    $tools = $this->container->get('plugin.manager.tool')->getDefinitions();
+    $said = [];
+    foreach (['ksort', 'krsort'] as $order) {
+      $order($tools);
+      $manager = $this->createStub(PluginManagerInterface::class);
+      $manager->method('getDefinitions')->willReturn($tools);
+      $command = new RemoteSetupCommand($this->container->get('entity_type.manager'), $this->container->get('config.factory'), $this->container->get('user.permissions'), $manager);
+      $tester = new CommandTester($command);
+      $this->assertSame(0, $tester->execute(['--categories' => 'site_health,users'], ['capture_stderr_separately' => TRUE]));
+      $said[] = $tester->getDisplay();
+    }
+    $this->assertStringContainsString('"administer permissions": mcp_tools_get_permissions, mcp_tools_get_roles', preg_replace('/[\s!]+/', ' ', $said[0]));
+    $this->assertSame($said[0], $said[1]);
   }
 
   /**

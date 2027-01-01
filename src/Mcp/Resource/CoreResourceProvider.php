@@ -7,12 +7,17 @@ namespace Drupal\mcp_tools\Mcp\Resource;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\mcp_tools\Mcp\FiberIsolation;
+use Drupal\mcp_tools\Plugin\tool\Tool\GetConfig;
+use Drupal\mcp_tools\Plugin\tool\Tool\GetConfigStatus;
+use Drupal\mcp_tools\Plugin\tool\Tool\GetRoles;
+use Drupal\mcp_tools\Plugin\tool\Tool\GetSiteStatus;
+use Drupal\mcp_tools\Plugin\tool\Tool\GetSystemStatus;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\ConfigAnalysisService;
 use Drupal\mcp_tools\Service\EntityAccess;
+use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\mcp_tools\Service\SiteBlueprintService;
 use Drupal\mcp_tools\Service\SiteHealthService;
-use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\mcp_tools\Service\SystemStatusService;
 
 /**
@@ -61,6 +66,18 @@ class CoreResourceProvider implements ResourceProviderInterface {
     }
     return $this->accessManager->canRead()
       && $this->currentUser->hasPermission('mcp_tools use ' . $category);
+  }
+
+  /**
+   * The refusal when a tool with the same data would refuse it, or NULL.
+   *
+   * @param class-string<\Drupal\mcp_tools\Tool\McpToolsToolBase> $tool
+   *   The tool that shows the same.
+   * @param string $doing
+   *   What the user wanted to read, after "may not".
+   */
+  private function drupalDenied(string $tool, string $doing): ?string {
+    return EntityAccess::permissionDenied($tool::drupalPermissions(), $doing)['error'] ?? NULL;
   }
 
   /**
@@ -180,6 +197,9 @@ class CoreResourceProvider implements ResourceProviderInterface {
     if (!$this->mayRead('config')) {
       return ['error' => 'Access denied.'];
     }
+    if (($denied = $this->drupalDenied(GetConfig::class, 'read configuration')) !== NULL) {
+      return ['error' => $denied];
+    }
     return $this->configAnalysisService->getConfig($name);
   }
 
@@ -192,6 +212,9 @@ class CoreResourceProvider implements ResourceProviderInterface {
   public function getSiteStatus(): array {
     if (!$this->mayRead('site_health')) {
       return ['error' => 'Access denied.'];
+    }
+    if (($denied = $this->drupalDenied(GetSiteStatus::class, 'read the site status')) !== NULL) {
+      return ['error' => $denied];
     }
     return $this->siteHealthService->getSiteStatus();
   }
@@ -206,6 +229,9 @@ class CoreResourceProvider implements ResourceProviderInterface {
     if (!$this->mayRead('site_health')) {
       return ['error' => 'Access denied.'];
     }
+    if (($denied = $this->drupalDenied(GetSiteStatus::class, 'read the site status')) !== NULL) {
+      return ['error' => $denied];
+    }
     $status = $this->siteHealthService->getSiteStatus();
     $requirements = $this->systemStatusService->getRequirements(TRUE);
 
@@ -215,13 +241,25 @@ class CoreResourceProvider implements ResourceProviderInterface {
     $blueprint = ['note' => 'Needs the permission "mcp_tools use structure".'];
     if ($this->mayRead('structure')) {
       $blueprint = $this->siteBlueprintService->getBlueprint();
-      if (!$this->mayRead('users')) {
+      if (!$this->mayRead('users') || $this->drupalDenied(GetRoles::class, 'read the roles') !== NULL) {
         unset($blueprint['roles']);
+      }
+      // As the pages that list these.
+      $pages = [
+        'views' => 'administer views',
+        'menus' => 'administer menu',
+        'themes' => ['administer themes', 'administer blocks'],
+      ];
+      foreach ($pages as $part => $permission) {
+        if (EntityAccess::permissionDenied($permission, "read the $part") !== NULL) {
+          unset($blueprint[$part]);
+        }
       }
     }
     $configDrift = ['note' => 'Needs the permission "mcp_tools use config".'];
     if ($this->mayRead('config')) {
-      $configDrift = $this->summarizeConfigDrift($this->configAnalysisService->getConfigStatus());
+      $denied = $this->drupalDenied(GetConfigStatus::class, 'compare the configuration with the sync directory');
+      $configDrift = $denied !== NULL ? ['note' => $denied] : $this->summarizeConfigDrift($this->configAnalysisService->getConfigStatus());
     }
 
     return [
@@ -300,6 +338,9 @@ class CoreResourceProvider implements ResourceProviderInterface {
   public function getSystemRequirements(): array {
     if (!$this->mayRead('site_health')) {
       return ['error' => 'Access denied.'];
+    }
+    if (($denied = $this->drupalDenied(GetSystemStatus::class, 'read the status report')) !== NULL) {
+      return ['error' => $denied];
     }
     return $this->systemStatusService->getRequirements();
   }

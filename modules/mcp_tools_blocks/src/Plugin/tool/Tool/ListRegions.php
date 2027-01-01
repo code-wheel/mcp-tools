@@ -51,6 +51,8 @@ class ListRegions extends McpToolsToolBase {
 
   protected const MCP_CATEGORY = 'blocks';
 
+  protected const DRUPAL_PERMISSIONS = ['administer blocks'];
+
 
   /**
    * The block service.

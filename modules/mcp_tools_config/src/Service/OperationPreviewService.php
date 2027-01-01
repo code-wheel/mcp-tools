@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_config\Service;
 
 use Drupal\Core\Config\StorageInterface;
+use Drupal\mcp_tools\Service\EntityAccess;
 
 /**
  * Service for previewing configuration operations before execution.
@@ -32,6 +33,21 @@ class OperationPreviewService {
    *   Result array describing what would happen.
    */
   public function previewOperation(string $operation, array $params = []): array {
+    // What the operation itself would ask, or the page that shows the same:
+    // a preview told what a user may not see (audit before 1.0.0).
+    $permission = match ($operation) {
+      'export_config', 'import_config', 'delete_config' => 'synchronize configuration',
+      'create_role', 'delete_role', 'grant_permissions', 'revoke_permissions' => 'administer permissions',
+      'create_content_type', 'delete_content_type' => 'administer content types',
+      'add_field', 'delete_field' => sprintf('administer %s fields', is_string($params['entity_type'] ?? NULL) && $params['entity_type'] !== '' ? $params['entity_type'] : 'node'),
+      'create_vocabulary' => 'administer taxonomy',
+      'create_view' => 'administer views',
+      default => NULL,
+    };
+    if ($permission !== NULL && ($denied = EntityAccess::permissionDenied($permission, "preview $operation")) !== NULL) {
+      return $denied;
+    }
+
     $preview = match ($operation) {
       'export_config' => $this->previewExportConfig(),
       'import_config' => $this->previewImportConfig(),
