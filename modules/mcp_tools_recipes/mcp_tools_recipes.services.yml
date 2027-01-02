@@ -16,6 +16,15 @@ services:
       - '@current_user'
       - '@logger.channel.mcp_tools_recipes'
       - '@extension.list.theme'
+      - '@user.permissions'
 
-  # For the hook class, which Drupal builds by the types it asks for.
+  mcp_tools_recipes.access_question:
+    class: Drupal\mcp_tools_recipes\Service\AccessQuestion
+    arguments:
+      - '@keyvalue'
+      - '@current_user'
+      - '@logger.channel.mcp_tools_recipes'
+
+  # For the hook classes, which Drupal builds by the types they ask for.
   Drupal\mcp_tools_recipes\Service\RecipesService: '@mcp_tools_recipes.recipes'
+  Drupal\mcp_tools_recipes\Service\AccessQuestion: '@mcp_tools_recipes.access_question'

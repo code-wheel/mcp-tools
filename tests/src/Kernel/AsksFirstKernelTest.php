@@ -9,6 +9,8 @@ use PHPUnit\Framework\Attributes\Group;
 use Mcp\Server\Suspension\RequestSuspension;
 use Mcp\Server\Stateless\InputContext;
 use Mcp\Server\Stateless\ElicitationReplay;
+use Drupal\Core\KeyValueStore\KeyValueExpirableFactoryInterface;
+use Drupal\Core\KeyValueStore\KeyValueStoreExpirableInterface;
 use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Mcp\ToolApiCallToolHandler;
@@ -134,7 +136,7 @@ final class AsksFirstKernelTest extends KernelTestBase {
    *   The fiber, and the request the server wants the client to answer, or
    *   NULL when the call finished without asking.
    */
-  private function start(string $tool, array $arguments, bool $clientCanAsk, array $scopes = ['read', 'write', 'admin']): array {
+  private function start(string $tool, array $arguments, bool $clientCanAsk, array $scopes = ['read', 'write', 'admin'], ?InputContext $sent = NULL): array {
     $this->container->get('mcp_tools.access_manager')->setScopes($scopes);
     $handler = new ToolApiCallToolHandler(
       $this->container->get('plugin.manager.tool'),
@@ -152,7 +154,7 @@ final class AsksFirstKernelTest extends KernelTestBase {
     $session->method('get')->willReturnCallback(
       static fn(string $key, mixed $default = NULL) => $key === 'client_capabilities'
         ? ($clientCanAsk ? ['elicitation' => []] : [])
-        : $default,
+        : ($key === InputContext::class ? $sent : $default),
     );
     $session->method('getId')->willReturn(Uuid::v4());
     $request = (new CallToolRequest($tool, $arguments))->withId(1);
@@ -312,7 +314,10 @@ final class AsksFirstKernelTest extends KernelTestBase {
   }
 
   /**
-   * A recipe no person has read: asked. A recipe a person has read: not.
+   * A recipe no person has read is asked about.
+   *
+   * One a person has read is asked about too while it changes access, unless
+   * a person switched that question off.
    */
   public function testAnUnreviewedRecipeIsAskedAbout(): void {
     $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
@@ -343,11 +348,23 @@ final class AsksFirstKernelTest extends KernelTestBase {
     $this->assertStringContainsString('"confirmed_by_user":true', $line);
     $this->assertSame(RfcLogLevel::NOTICE, $severity);
 
-    // A person has read it and taken the note out: no question.
+    // A person has read it and taken the note out: it still grants a
+    // permission, so it is still asked about, and a no runs nothing.
     unlink($this->recipeRoot . '/recipes/takeover/' . RecipesService::UNREVIEWED_FILE);
+    Role::load('authenticated')->revokePermission('administer permissions')->save();
     [$fiber, $asked] = $this->start('mcp_recipes_apply', ['recipe_name' => 'takeover'], TRUE);
-    $this->assertNull($asked, 'The user was asked about a recipe a person has reviewed.');
+    $this->assertInstanceOf(ElicitRequest::class, $asked, 'The server asks before a reviewed recipe changes access.');
+    $this->assertStringContainsString('administer permissions', $asked->message);
+    $response = $this->answer($fiber, ['action' => 'decline']);
+    $this->assertFalse($response->result->structuredContent['success']);
+    $this->assertFalse($this->has('authenticated', 'administer permissions'));
+
+    // A person switched that question off: a reviewed recipe just runs.
+    $this->container->get('mcp_tools_recipes.access_question')->set(FALSE);
+    [$fiber, $asked] = $this->start('mcp_recipes_apply', ['recipe_name' => 'takeover'], TRUE);
+    $this->assertNull($asked, 'The user was asked about a reviewed recipe while the question is off.');
     $this->assertTrue($fiber->getReturn()->result->structuredContent['success']);
+    $this->assertTrue($this->has('authenticated', 'administer permissions'));
   }
 
   /**
@@ -415,6 +432,133 @@ final class AsksFirstKernelTest extends KernelTestBase {
     Role::create(['id' => 'other', 'label' => 'Other'])->save();
     $this->start('mcp_structure_delete_role', ['id' => 'other'], TRUE);
     $this->assertNotSame($name, $this->suspension->inputKey);
+  }
+
+  /**
+   * Sends a call with answers to it, as the 2026-07-28 revision does.
+   *
+   * @return array{0: \Mcp\Schema\JsonRpc\Response|null, 1: string}
+   *   The call's result, or NULL when it was asked about; and the name of the
+   *   question.
+   */
+  private function send(array $arguments, array $answers): array {
+    [$fiber, $asked] = $this->start('mcp_structure_delete_role', $arguments, TRUE, sent: new InputContext($answers));
+    $this->assertInstanceOf(ElicitRequest::class, $asked);
+    $name = (string) $this->suspension->inputKey;
+    return [isset($answers[$name]) ? $this->answer($fiber, $answers[$name]) : NULL, $name];
+  }
+
+  /**
+   * A yes runs one call: sent again, the call is asked about again.
+   */
+  public function testAYesRunsOneCall(): void {
+    if (!class_exists(ElicitationReplay::class)) {
+      // This SDK has no such revision: no answer comes with a call, and each
+      // call is asked about over its session, also after a yes to an equal
+      // one.
+      [$fiber] = $this->start('mcp_structure_delete_role', ['id' => 'builder'], TRUE);
+      $this->assertTrue($this->answer($fiber, ['action' => 'accept', 'content' => ['confirm' => TRUE]])->result->structuredContent['success']);
+      Role::create(['id' => 'builder', 'label' => 'Builder'])->save();
+      [, $asked] = $this->start('mcp_structure_delete_role', ['id' => 'builder'], TRUE);
+      $this->assertInstanceOf(ElicitRequest::class, $asked);
+      return;
+    }
+    $there = function (): bool {
+      $this->container->get('entity_type.manager')->getStorage('user_role')->resetCache();
+      return Role::load('once') !== NULL;
+    };
+    $make = static fn() => Role::create(['id' => 'once', 'label' => 'Once'])->save();
+    $yes = ['action' => 'accept', 'content' => ['confirm' => TRUE]];
+    $no = ['action' => 'accept', 'content' => ['confirm' => FALSE]];
+    $make();
+
+    [, $name] = $this->send(['id' => 'once'], []);
+    // After a no the question is still open.
+    $this->assertNotNull($this->send(['id' => 'once'], [$name => $no])[0]);
+    $this->assertTrue($there());
+    [$response] = $this->send(['id' => 'once'], [$name => $yes]);
+    $this->assertTrue($response->result->structuredContent['success'], json_encode($response));
+    $this->assertFalse($there());
+
+    // A person makes the role again, and the client sends the same yes.
+    $make();
+    [$response, $second] = $this->send(['id' => 'once'], [$name => $yes]);
+    $this->assertNull($response, 'A yes that had run a call ran it again.');
+    $this->assertTrue($there());
+    $this->assertNotSame($name, $second);
+
+    // Two calls with one yes, at the same time: one of them runs.
+    $sent = new InputContext([$second => $yes]);
+    [$first] = $this->start('mcp_structure_delete_role', ['id' => 'once'], TRUE, sent: $sent);
+    [$other] = $this->start('mcp_structure_delete_role', ['id' => 'once'], TRUE, sent: $sent);
+    $this->assertSame($second, $this->suspension->inputKey);
+    $this->assertTrue($this->answer($first, $yes)->result->structuredContent['success']);
+    $make();
+    $this->assertSame('CONFIRMATION_REQUIRED', $this->answer($other, $yes)->result->structuredContent['error_code'] ?? NULL);
+    $this->assertTrue($there(), 'One yes ran two calls.');
+
+    // The question of one user is not answered by another's yes.
+    [, $mine] = $this->send(['id' => 'once'], []);
+    $roles = $this->container->get('current_user')->getRoles(TRUE);
+    $this->setCurrentUser($this->createUser(values: ['roles' => $roles]));
+    $this->assertNull($this->send(['id' => 'once'], [$mine => $yes])[0], 'The yes of one user ran the call of another.');
+    $this->assertTrue($there());
+
+    // An hour later the question is not open any more.
+    [, $old] = $this->send(['id' => 'once'], []);
+    $store = $this->container->get('keyvalue.expirable')->get('mcp_tools.questions');
+    foreach ($store->getAll() as $key => $question) {
+      $store->setWithExpire($key, ['until' => time() - 1] + $question, 3600);
+    }
+    $this->assertNull($this->send(['id' => 'once'], [$old => $yes])[0], 'A yes to an old question ran the call.');
+    $this->assertTrue($there());
+
+    // Asked again, or answered with a no, it does not stay open for longer.
+    $until = static fn(): array => array_column($store->getAll(), 'until');
+    foreach ($store->getAll() as $key => $question) {
+      $store->setWithExpire($key, ['until' => time() + 100] + $question, 3600);
+    }
+    $before = $until();
+    [, $open] = $this->send(['id' => 'once'], []);
+    $this->send(['id' => 'once'], [$open => $no]);
+    $this->assertSame($before, $until(), 'The hour began again.');
+
+    // A call reads the open question; before it goes on, another call takes
+    // the yes. The question does not come back.
+    $meanwhile = function () use ($open, $yes, $make): void {
+      $this->assertTrue($this->send(['id' => 'once'], [$open => $yes])[0]?->result->structuredContent['success']);
+      $make();
+    };
+    $slow = $this->createStub(KeyValueStoreExpirableInterface::class);
+    $slow->method('get')->willReturnCallback(static function (string $key) use ($store, &$meanwhile): mixed {
+      $found = $store->get($key);
+      if ($meanwhile !== NULL) {
+        $run = $meanwhile;
+        $meanwhile = NULL;
+        $run();
+      }
+      return $found;
+    });
+    $slow->method('setWithExpire')->willReturnCallback(static fn(...$values) => $store->setWithExpire(...$values));
+    $slow->method('delete')->willReturnCallback(static fn(string $key) => $store->delete($key));
+    $factory = $this->createStub(KeyValueExpirableFactoryInterface::class);
+    $factory->method('get')->willReturn($slow);
+    $this->container->set('keyvalue.expirable', $factory);
+    $this->send(['id' => 'once'], []);
+    $this->assertNull($meanwhile);
+    $this->assertNull($this->send(['id' => 'once'], [$open => $yes])[0], 'A yes that was used ran a second call.');
+    $this->assertTrue($there());
+  }
+
+  /**
+   * Over a live session each call has its own yes, also two that are equal.
+   */
+  public function testTwoEqualCallsEachGetTheirYes(): void {
+    $yes = ['action' => 'accept', 'content' => ['confirm' => TRUE]];
+    [$first] = $this->start('mcp_structure_delete_role', ['id' => 'builder'], TRUE);
+    [$second] = $this->start('mcp_structure_delete_role', ['id' => 'builder'], TRUE);
+    $this->assertTrue($this->answer($first, $yes)->result->structuredContent['success']);
+    $this->assertNotSame('CONFIRMATION_REQUIRED', $this->answer($second, $yes)->result->structuredContent['error_code'] ?? NULL);
   }
 
   /**

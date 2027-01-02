@@ -725,6 +725,34 @@ final class ApprovalQueueKernelTest extends KernelTestBase {
   }
 
   /**
+   * A reason that is too long says so, and what is cut off still counts.
+   *
+   * It was cut at 4000 characters without a word: a person approved a recipe
+   * and could not know that its worst change came after that.
+   */
+  public function testALongReasonSaysThatItIsCut(): void {
+    $gate = $this->container->get('mcp_tools_approval.gate');
+    $admit = static fn(string $why) => $gate->admit('mcp_recipes_apply', ['recipe_name' => 'long'], $why);
+    // What was cut before is there to read.
+    $this->assertSame(1, $admit(str_repeat('a', 5000) . ' the role "builder" (an administrator role)')->requestId);
+    $this->assertStringEndsWith('the role "builder" (an administrator role)', $this->row(1)['reason']);
+
+    $long = str_repeat('é', 20000);
+    $this->assertSame(2, $admit($long . ' the role "a"')->requestId);
+    $this->assertStringContainsString('This is not all: 8013 more characters do not fit here', $this->row(2)['reason']);
+    $this->approveOnTheForm(2);
+    $this->assertFalse($admit($long . ' the role "b"')->approved, 'The change after the cut was another one than the person approved.');
+    $this->assertSame('expired', $this->row(2)['status']);
+    $this->approveOnTheForm(3);
+    $this->assertTrue($admit($long . ' the role "b"')->approved);
+
+    // Characters that cannot be seen are spelled out, and the text still fits
+    // a text column of MySQL.
+    $this->assertSame(4, $admit(str_repeat("\u{E0100}", 20000))->requestId);
+    $this->assertLessThan(65535, strlen($this->row(4)['reason']));
+  }
+
+  /**
    * An approval outlasts a minute in which nothing can be looked up.
    *
    * The question before a delete is a search with a limit of its own. Past

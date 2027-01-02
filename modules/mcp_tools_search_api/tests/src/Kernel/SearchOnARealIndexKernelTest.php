@@ -15,6 +15,8 @@ use Drupal\search_api\Entity\Index;
 use Drupal\search_api\Entity\Server;
 use Drupal\search_api\Item\Field;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\search_api\Event\QueryPreExecuteEvent;
+use Drupal\search_api\Event\SearchApiEvents;
 
 /**
  * Search API on a real index: a database server, pages, a user who reads.
@@ -352,6 +354,29 @@ final class SearchOnARealIndexKernelTest extends KernelTestBase {
       $this->assertNotContains('Fig secret', $labels, $words);
     }
     $this->assertNotContains('Fig tart', $labels);
+  }
+
+  /**
+   * A search asks for one fixed order, so that pages do not overlap.
+   *
+   * Equal matches came in the database's own order, which may differ from
+   * page to page: in drupal.org's tests of beta56 the second page repeated
+   * the first (MySQL sorts that way when its sort buffer is small).
+   */
+  public function testEqualMatchesHaveAFixedOrder(): void {
+    $sorts = [];
+    $this->container->get('event_dispatcher')->addListener(SearchApiEvents::QUERY_PRE_EXECUTE, static function (QueryPreExecuteEvent $event) use (&$sorts): void {
+      $sorts[] = $event->getQuery()->getSorts();
+    });
+    $service = $this->container->get('mcp_tools_search_api.search_api_service');
+    foreach (['plum', ''] as $words) {
+      $sorts = [];
+      $this->assertTrue($service->search('pages', $words, [], 5, 5)['success']);
+      $this->assertNotSame([], $sorts);
+      foreach ($sorts as $sort) {
+        $this->assertSame(['search_api_relevance' => 'DESC', 'search_api_id' => 'ASC'], $sort, "Words: '$words'.");
+      }
+    }
   }
 
   /**

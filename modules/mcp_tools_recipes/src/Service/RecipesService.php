@@ -16,6 +16,7 @@ use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\ModulesNeverEnabled;
+use Drupal\user\PermissionHandlerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Yaml\Yaml;
 
@@ -48,6 +49,13 @@ class RecipesService {
    */
   public const UNREVIEWED_FILE = 'UNREVIEWED.txt';
 
+  /**
+   * The permissions that Drupal marks as powerful, once they are read.
+   *
+   * @var string[]|null
+   */
+  private ?array $powerful = NULL;
+
   public function __construct(
     protected ConfigFactoryInterface $configFactory,
     protected ModuleExtensionList $moduleExtensionList,
@@ -59,6 +67,7 @@ class RecipesService {
     protected AccountProxyInterface $currentUser,
     protected LoggerInterface $logger,
     protected ?ThemeExtensionList $themeExtensionList = NULL,
+    protected ?PermissionHandlerInterface $permissions = NULL,
   ) {}
 
   /**
@@ -492,6 +501,62 @@ class RecipesService {
    */
   public function unreviewedIn(string $recipeName): array {
     return $this->unreviewedRecipes((string) $this->findRecipe($recipeName));
+  }
+
+  /**
+   * Whether there is such a recipe, found as applyRecipe() finds it.
+   */
+  public function has(string $recipeName): bool {
+    return $this->isRecipesSupported() && $this->findRecipe($recipeName) !== NULL;
+  }
+
+  /**
+   * What a recipe would change about who may do what (RecipeAccess).
+   *
+   * @param string $recipeName
+   *   The recipe's machine name.
+   *
+   * @return array<string, string[]>
+   *   Under "changes" each in a few words, under "installs" the modules and
+   *   under "others" the names of what else it writes. All empty for a recipe
+   *   that is not there. One that cannot be read counts
+   *   as a change: nobody can say that it makes none.
+   */
+  public function accessChangesIn(string $recipeName): array {
+    $path = $this->isRecipesSupported() ? $this->findRecipe($recipeName) : NULL;
+    if ($path === NULL) {
+      return ['changes' => [], 'installs' => [], 'others' => []];
+    }
+    try {
+      $recipe = Recipe::createFromDirectory($path);
+      return [
+        'changes' => RecipeAccess::changes($recipe, $this->powerfulPermissions()),
+        'installs' => RecipeAccess::installs($recipe),
+        'others' => RecipeAccess::others($recipe),
+      ];
+    }
+    catch (\Throwable $e) {
+      $unread = 'what it does could not be read (' . $e->getMessage() . ')';
+      return ['changes' => [$unread], 'installs' => [], 'others' => []];
+    }
+  }
+
+  /**
+   * The permissions that Drupal marks as powerful.
+   *
+   * @return string[]
+   *   Their names.
+   */
+  private function powerfulPermissions(): array {
+    return $this->powerful ??= array_keys(array_filter($this->permissions?->getPermissions() ?? [], static fn(array $permission): bool => !empty($permission['restrict access'])));
+  }
+
+  /**
+   * Whether a recipe changes access, or could by a module it installs.
+   */
+  public function changesAccess(string $recipeName): bool {
+    $access = $this->accessChangesIn($recipeName);
+    return $access['changes'] !== [] || $access['installs'] !== [];
   }
 
   /**

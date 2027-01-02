@@ -24,6 +24,7 @@ use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\mcp_tools\Service\OtherModules;
 use Drupal\mcp_tools\Service\JsonText;
 use Drupal\mcp_tools\Service\SecretRedactor;
+use Drupal\mcp_tools\Tool\AlwaysAsksForSomeInterface;
 use Drupal\mcp_tools\Tool\AlwaysAsksInterface;
 use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\DryRunInterface;
@@ -47,6 +48,7 @@ use Mcp\Schema\Result\CallToolResult;
 use Mcp\Server\ClientGateway;
 use Mcp\Server\Handler\Request\RequestHandlerInterface;
 use Mcp\Server\Session\SessionInterface;
+use Mcp\Server\Stateless\InputContext;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 
@@ -59,6 +61,23 @@ use Psr\Log\LoggerInterface;
  * @implements \Mcp\Server\Handler\Request\RequestHandlerInterface<\Mcp\Schema\Result\CallToolResult>
  */
 class ToolApiCallToolHandler implements RequestHandlerInterface {
+
+  /**
+   * Where the questions that wait for an answer are kept.
+   */
+  private const QUESTIONS = 'mcp_tools.questions';
+
+  /**
+   * How long a question can be answered by sending the call again: an hour.
+   *
+   * It counts from the first time the question was asked.
+   */
+  private const QUESTION_LASTS = 3600;
+
+  /**
+   * The answer to a call whose yes another call has used.
+   */
+  private const YES_WAS_USED = 'The yes that came with this call was already used for another one, so nothing was run. A yes is for one call. Call the tool again without it, and the user is asked.';
 
   public function __construct(
     private readonly PluginManagerInterface $toolManager,
@@ -754,11 +773,10 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
     $canAsk = class_exists(ElicitationSchema::class)
       && \Fiber::getCurrent() !== NULL
       && (new ClientGateway($session))->supportsElicitation();
-    // A tool that always asks (AlwaysAsksInterface) is not left to the
-    // site's setting: enabling a module runs code on the site.
-    $siteInsists = (bool) $this->accessManager?->destructiveToolsNeedConfirmation()
-      || (is_string($class) && is_a($class, AlwaysAsksInterface::class, TRUE));
-    if (!$canAsk && !$siteInsists) {
+    // A tool that always asks (AlwaysAsksInterface), or does for this call,
+    // is not left to the site's setting: enabling a module runs code on the
+    // site, and a recipe can change who may do what.
+    if (!$canAsk && !$this->accessManager?->destructiveToolsNeedConfirmation() && !$this->alwaysAsks($pluginId, $class, $arguments)) {
       return $arguments;
     }
 
@@ -808,13 +826,14 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
       return $this->confirmationRefusal($requestId, $toolName, $cannotAsk);
     }
 
+    $question = self::askKey($pluginId, $arguments, $message);
     try {
       $result = (new ClientGateway($session))->elicit($message, new ElicitationSchema(
         properties: [
           'confirm' => new BooleanSchemaDefinition('Run it', 'Choose yes to run the tool.'),
         ],
         required: ['confirm'],
-      ), 300, self::askKey($pluginId, $arguments, $message));
+      ), 300, $question);
     }
     catch (\Throwable $e) {
       // The question was put and no answer came back. That is not a yes.
@@ -829,6 +848,10 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
     // A yes is the boolean the form asks for: the text "false" or "no" was
     // taken for one, as the answer is not held to the form's schema.
     if ($result->action === ElicitAction::Accept && ($result->content['confirm'] ?? NULL) === TRUE) {
+      if (!self::takeYes($session, $question, $pluginId, $arguments, $message)) {
+        $this->policy()->logRefused($definition, $this->sanitizeArguments($arguments), ToolRefusal::CONFIRMATION);
+        return $this->confirmationRefusal($requestId, $toolName, self::YES_WAS_USED);
+      }
       // The audit lines of this call say that a person said yes.
       $this->toolCallContext?->markConfirmedByUser($pluginId);
       return $arguments;
@@ -856,10 +879,105 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
    *
    * And of what the question said: an export has the same arguments each
    * time, and a yes to "1 changed" is none to 500.
+   *
+   * And of a random part that the site keeps until a yes takes it, so a yes
+   * runs one call. The name was the same each time, and the same yes sent
+   * again ran the call again, with nobody asked (found before 1.0.0-beta57).
    */
   private static function askKey(string $pluginId, array $arguments, string $message): string {
-    $key = \Drupal::hasService('private_key') ? \Drupal::service('private_key')->get() . Settings::getHashSalt() : random_bytes(32);
-    return 'confirm_' . substr(hash_hmac('sha256', $pluginId . "\0" . JsonText::of($arguments) . "\0" . $message, $key), 0, 32);
+    if (!\Drupal::hasService('private_key') || !\Drupal::hasService('keyvalue.expirable')) {
+      return 'confirm_' . bin2hex(random_bytes(16));
+    }
+    $call = self::questionId($pluginId, $arguments, $message);
+    $store = \Drupal::service('keyvalue.expirable')->get(self::QUESTIONS);
+    $random = self::openQuestion($store->get($call));
+    if ($random === NULL) {
+      // Only a new question is written. An open one was written back each
+      // time, which renewed its hour, and brought it back when a yes had
+      // taken it in between.
+      $random = bin2hex(random_bytes(16));
+      // The clock, and not the time of the request: a server over stdio is
+      // one long request.
+      $store->setWithExpire($call, ['random' => $random, 'until' => time() + self::QUESTION_LASTS], self::QUESTION_LASTS);
+    }
+    return self::questionName($call, $random);
+  }
+
+  /**
+   * Uses up the yes to a question, so that it runs this call and no other.
+   *
+   * Only a yes that came with a call that was sent again: it is known by the
+   * question's name alone. A yes over a live session was given to this very
+   * call, and two calls that are the same may each get theirs.
+   *
+   * @return bool
+   *   FALSE when another call has taken it.
+   */
+  private static function takeYes(SessionInterface $session, string $question, string $pluginId, array $arguments, string $message): bool {
+    if (!$session->get(InputContext::class) instanceof InputContext) {
+      return TRUE;
+    }
+    $call = self::questionId($pluginId, $arguments, $message);
+    $lock = \Drupal::lock();
+    if (!$lock->acquire(self::QUESTIONS . ':' . $call)) {
+      return FALSE;
+    }
+    try {
+      $store = \Drupal::service('keyvalue.expirable')->get(self::QUESTIONS);
+      $random = self::openQuestion($store->get($call));
+      if ($random === NULL || !hash_equals(self::questionName($call, $random), $question)) {
+        return FALSE;
+      }
+      $store->delete($call);
+      return TRUE;
+    }
+    finally {
+      $lock->release(self::QUESTIONS . ':' . $call);
+    }
+  }
+
+  /**
+   * What a question is about: this call, by this user, in these words.
+   */
+  private static function questionId(string $pluginId, array $arguments, string $message): string {
+    return hash('sha256', \Drupal::currentUser()->id() . "\0" . $pluginId . "\0" . JsonText::of($arguments) . "\0" . $message);
+  }
+
+  /**
+   * The name a question goes by while it is open.
+   */
+  private static function questionName(string $call, string $random): string {
+    return 'confirm_' . substr(hash_hmac('sha256', $call . "\0" . $random, \Drupal::service('private_key')->get() . Settings::getHashSalt()), 0, 32);
+  }
+
+  /**
+   * The random part of a stored question, or NULL when it is not open.
+   */
+  private static function openQuestion(mixed $stored): ?string {
+    return is_array($stored) && is_string($stored['random'] ?? NULL) && ($stored['until'] ?? 0) >= time() ? $stored['random'] : NULL;
+  }
+
+  /**
+   * Whether this call runs only after a yes, whatever the site has set.
+   */
+  private function alwaysAsks(string $pluginId, mixed $class, array $arguments): bool {
+    if (!is_string($class)) {
+      return FALSE;
+    }
+    if (is_a($class, AlwaysAsksInterface::class, TRUE)) {
+      return TRUE;
+    }
+    if (!is_a($class, AlwaysAsksForSomeInterface::class, TRUE)) {
+      return FALSE;
+    }
+    try {
+      $tool = $this->toolManager->createInstance($pluginId);
+      return $tool instanceof AlwaysAsksForSomeInterface && $tool->alwaysAsks($arguments);
+    }
+    catch (\Throwable) {
+      // The call itself will say what is wrong with the tool.
+      return FALSE;
+    }
   }
 
   /**
@@ -1061,13 +1179,14 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
     if ($reason !== NULL) {
       $message = $reason . ' ' . $message;
     }
+    $question = self::askKey($pluginId, $arguments, $message);
     try {
       $result = $gateway->elicit($message, new ElicitationSchema(
         properties: [
           'confirm' => new BooleanSchemaDefinition('Confirm deletion', 'Choose yes to delete everything.'),
         ],
         required: ['confirm'],
-      ), 300, self::askKey($pluginId, $arguments, $message));
+      ), 300, $question);
     }
     catch (\Throwable $e) {
       // The question was put and no answer came back. That is not a yes, and
@@ -1083,6 +1202,10 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
     // A yes is the boolean the form asks for: the text "false" or "no" was
     // taken for one, as the answer is not held to the form's schema.
     if ($result->action === ElicitAction::Accept && ($result->content['confirm'] ?? NULL) === TRUE) {
+      if (!self::takeYes($session, $question, $pluginId, $arguments, $message)) {
+        $this->noteRefusal($pluginId, $arguments, ToolRefusal::CONFIRMATION);
+        return $this->confirmationRefusal($requestId, McpToolsServerFactory::pluginIdToMcpName($pluginId), self::YES_WAS_USED);
+      }
       $arguments[$confirmation['confirm_argument']] = TRUE;
       $this->toolCallContext?->markConfirmedByUser($pluginId);
       return $arguments;

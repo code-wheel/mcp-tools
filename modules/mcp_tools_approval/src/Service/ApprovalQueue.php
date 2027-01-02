@@ -95,6 +95,11 @@ class ApprovalQueue implements ApprovalGateInterface {
    */
   private const INVISIBLE = '/(?!\n)[\p{Cf}\p{Cc}\x{034F}\x{115F}\x{1160}\x{17B4}\x{17B5}\x{3164}\x{FFA0}\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}]/u';
 
+  /**
+   * How much of a reason is kept: a text column of MySQL holds 64 kB.
+   */
+  private const REASON_LENGTH = 12000;
+
   public function __construct(
     protected Connection $database,
     protected AccountInterface $currentUser,
@@ -154,7 +159,7 @@ class ApprovalQueue implements ApprovalGateInterface {
       ->orderBy('id')
       ->execute();
     $by = [];
-    $reason = self::visible(mb_substr($why, 0, 4000));
+    $reason = self::readable($why);
     foreach (self::rows($live) as $row) {
       // A person decides on what they read. When the reason says something
       // else by now (an export that was "1 changed" and is 500), the call
@@ -428,6 +433,20 @@ class ApprovalQueue implements ApprovalGateInterface {
    */
   protected static function visible(string $text): string {
     return (string) preg_replace_callback(self::INVISIBLE, static fn(array $m): string => sprintf('\u{%04X}', mb_ord($m[0])), $text);
+  }
+
+  /**
+   * The reason as a person reads it, and what an approval is held to.
+   *
+   * One that is too long is cut, and says so: it was cut without a word, and
+   * a recipe that changes much could have its worst change after the cut.
+   * The mark of the whole text makes a change after the cut a new reason.
+   */
+  protected static function readable(string $why): string {
+    $why = self::visible($why);
+    $more = mb_strlen($why) - self::REASON_LENGTH;
+    return $more <= 0 ? $why : mb_substr($why, 0, self::REASON_LENGTH)
+      . sprintf("\n\n[This is not all: %d more characters do not fit here (%s). Look at what the call does before you approve it.]", $more, hash('sha256', $why));
   }
 
   /**

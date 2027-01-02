@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\search_api\IndexInterface;
+use Drupal\search_api\Query\QueryInterface;
 use Drupal\search_api\Utility\Utility;
 
 /**
@@ -561,6 +562,11 @@ class SearchApiService {
       $offset = max(0, $offset);
       $length = max(0, min($limit, 100));
       $query->range($offset, $length);
+      // Best match first, and a fixed order among equal ones: without it a
+      // database may order each page its own way, and then one page repeats
+      // the items of another and some are on none.
+      $query->sort('search_api_relevance', QueryInterface::SORT_DESC);
+      $query->sort('search_api_id');
 
       // Execute search.
       $results = $query->execute();

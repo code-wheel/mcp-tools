@@ -1,0 +1,18 @@
+<?php
+
+/**
+ * @file
+ * Uninstall function for the MCP Tools Recipes module.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_uninstall().
+ *
+ * Drupal removes config, not this choice: a module installed again asks
+ * again.
+ */
+function mcp_tools_recipes_uninstall(): void {
+  \Drupal::service('mcp_tools_recipes.access_question')->clear();
+}

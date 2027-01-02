@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools\Mcp;
 
+use Drupal\Core\Site\Settings;
 use Drupal\Component\Plugin\PluginManagerInterface;
 use Drupal\mcp_tools\Mcp\Error\ToolErrorHandlerInterface;
 use Drupal\mcp_tools\Mcp\Prompt\PromptRegistry;
@@ -97,6 +98,7 @@ class McpToolsServerFactory {
       // request; only its warnings and errors belong in the site's logs.
       ->setLogger(new MinimumLevelLogger($this->logger))
       ->setEventDispatcher($this->eventDispatcher);
+    $this->signCarriedAnswers($builder);
 
     if ($sessionStore) {
       // setSession()'s signature changed across mcp/sdk majors: 0.2.x–0.5.x
@@ -208,6 +210,23 @@ class McpToolsServerFactory {
     $this->addListedTools($builder, $listed, array_values(array_intersect($coreTools ?: self::CORE_TOOLS, array_keys($listed))));
 
     return $builder->build();
+  }
+
+  /**
+   * Lets a call that came with an answer to no open question be asked again.
+   *
+   * On the 2026-07-28 revision the SDK hands such an answer back with the new
+   * question, signed. Without a key the client got an internal error: for a
+   * yes that was used, or when what the question says had changed meanwhile.
+   * What is handed back opens nothing: an answer counts only under the name
+   * of a question that is open (ToolApiCallToolHandler::askKey()). So it may
+   * be a day old: past that the client gets an error again.
+   */
+  private function signCarriedAnswers(Builder $builder): void {
+    if (method_exists($builder, 'setRequestState') && \Drupal::hasContainer() && \Drupal::hasService('private_key')) {
+      $secret = \Drupal::service('private_key')->get() . Settings::getHashSalt();
+      $builder->setRequestState(hash_hmac('sha256', 'mcp_tools.request_state', $secret), 86400);
+    }
   }
 
   /**

@@ -529,7 +529,7 @@ the client can ask its user (MCP elicitation):
   module,
 - a grant of a permission that Drupal marks for trusted roles only,
 - giving an account a role that has such a permission,
-- a recipe that was written through MCP and that no person has reviewed.
+- applying a recipe, whoever wrote it.
 
 A no runs nothing.
 
@@ -539,7 +539,17 @@ submodule `mcp_tools_policy` is enabled (without it, MCP Server runs
 the tool). This is the setting "Strong calls need a confirmation", and
 a site installed with 1.0.0-beta22 or later has it on. A site from
 before keeps what it had, which is off: there such a call runs, and the
-audit log has it, the last three kinds as warnings.
+audit log has it, the second and the third kind as warnings.
+
+Two calls do not go by that setting and are refused on every site where
+nobody can be asked: enabling a module, and applying a recipe. For the
+recipe a person can switch the question off: untick "Ask a person before a
+recipe is applied" on the settings form. Then only a recipe that was
+written through MCP and that no person has reviewed is asked about, and the
+setting above decides where nobody can be. That choice is made on the form
+and nowhere else. It is kept outside the configuration, so no tool and no
+recipe can change it, and a configuration export does not carry it to
+another site.
 
 35 tools declare themselves destructive: the ones that delete, remove
 or revoke, the bulk imports and their rollback, undo, restoring an old
@@ -665,8 +675,17 @@ run a profile. Leave it out to allow both.
 The user, role, menu, view and theme tools hold to this table. **A recipe
 does not:** it can change any configuration, administrator roles among it.
 Applying one needs the `admin` scope and, where tools follow Drupal's
-access, "administer modules". A recipe written through MCP asks a person
-first; one that a person put in the code base does not.
+access, "administer modules", and a person is asked first. The question
+names what the recipe changes about roles, permissions and accounts, the
+modules it installs and what else it writes, read from its files and from
+the recipes it includes.
+
+That reading is a help and no proof: config can open something up in ways
+it does not name, such as a view without an access rule. Read a recipe you
+do not know before you say yes. When the question named no change of
+access, Drupal refuses to save a role with other permissions, an account
+with other roles or an OAuth client while the recipe runs, and the recipe
+stops there.
 
 ### Permissions that are not granted
 

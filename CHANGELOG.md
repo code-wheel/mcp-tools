@@ -4,6 +4,47 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta57] - 2027-01-01
+
+### Security
+
+- **A person is asked before a recipe is applied, whoever wrote it.** Only a
+  recipe written through MCP was asked about. One that was on the server
+  already could make the role of the connection's own user an administrator
+  role, and nobody was asked. It took the admin scope, the recipe tools and,
+  where tools follow Drupal's access, "administer modules".
+  `mcp_recipes_apply` now asks about every recipe. The question names first
+  what it finds that changes roles, permissions, accounts and other access,
+  then the modules and the rest. Where nobody can be asked the recipe is
+  refused, also on a site that lets other strong calls run there. A site
+  that applies recipes through a client that cannot ask will notice: apply
+  them with `drush recipe`, or switch the question off.
+- **The switch for it is a person's alone:** "Ask a person before a recipe
+  is applied" on the settings form, on for every site. It is not
+  configuration, so no recipe, undo or configuration tool can change it.
+  The log says who changed it, and the status report says when it is off.
+- **A yes runs one call.** On MCP's 2026-07-28 revision a client answers a
+  question by sending the call again with the answer. The same yes sent once
+  more ran the call once more, and nobody was asked: for a recipe, a delete
+  and every other call that asks. It took a client that re-sends an old
+  answer; a model cannot do that by itself. A yes is now used up by the call
+  it runs, is the user's own, and has to come within an hour. Otherwise the
+  user is asked again.
+- **A long question on the approval list says when it is cut**
+  (`mcp_tools_approval`). Text after 4000 characters was left out without a
+  word, and when only that part changed, the approval stood. Now 12,000
+  characters are shown, a cut is marked, and a change in the part that is
+  cut off needs a new approval.
+
+### Fixed
+
+- **An answer that came too late was an internal error.** When what the
+  question said had changed in the meantime, the client is now sent the new
+  question (MCP SDK 0.9 and later).
+- **Pages of `mcp_search_api_search` could repeat and miss items.** Items
+  that match equally well had no fixed order, so on some databases a second
+  page repeated the first. Equal matches are now in the order of their ID.
+
 ## [1.0.0-beta56] - 2027-01-01
 
 A review of the code that no earlier audit had read. Each fix below has a

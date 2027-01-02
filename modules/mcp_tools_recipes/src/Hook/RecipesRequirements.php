@@ -7,6 +7,7 @@ namespace Drupal\mcp_tools_recipes\Hook;
 use Drupal\Core\Extension\Requirement\RequirementSeverity;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\mcp_tools_recipes\Service\AccessQuestion;
 use Drupal\mcp_tools_recipes\Service\RecipesService;
 
 /**
@@ -22,6 +23,7 @@ class RecipesRequirements {
 
   public function __construct(
     private readonly RecipesService $recipes,
+    private readonly ?AccessQuestion $accessQuestion = NULL,
   ) {}
 
   /**
@@ -29,11 +31,21 @@ class RecipesRequirements {
    */
   #[Hook('runtime_requirements')]
   public function runtime(): array {
+    $report = [];
+    // NULL between an update of the code and the cache rebuild.
+    if ($this->accessQuestion?->isOn() === FALSE) {
+      $report['mcp_tools_recipes_access'] = [
+        'title' => $this->t('MCP Tools: applying recipes'),
+        'value' => $this->t('Nobody is asked'),
+        'description' => $this->t('A person switched off the question before a recipe is applied, also one that changes roles, permissions or accounts or installs a module. It is "Ask a person before a recipe is applied" on the settings form of MCP Tools.'),
+        'severity' => RequirementSeverity::Info,
+      ];
+    }
     $names = $this->recipes->appliedUnreviewed();
     if ($names === []) {
-      return [];
+      return $report;
     }
-    return [
+    return $report + [
       'mcp_tools_recipes_unreviewed' => [
         'title' => $this->t('MCP Tools: recipes nobody has reviewed'),
         'value' => $this->formatPlural(count($names), '1 recipe', '@count recipes'),

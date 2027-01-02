@@ -11,6 +11,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
 use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\mcp_tools\Service\RateLimiter;
+use Drupal\mcp_tools\Tool\AlwaysAsksForSomeInterface;
 use Drupal\mcp_tools\Tool\AlwaysAsksInterface;
 use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools\Tool\DryRunInterface;
@@ -265,8 +266,10 @@ final class ToolPolicy {
    */
   private function unconfirmedWithoutApproval(ToolDefinition $definition, array $values): ?ToolRefusal {
     $class = $definition->getClass();
-    $alwaysAsks = is_string($class) && is_a($class, AlwaysAsksInterface::class, TRUE);
-    if ((!$this->accessManager->destructiveToolsNeedConfirmation() && !$alwaysAsks) || $this->callContext?->wasConfirmedByUser((string) $definition->id())) {
+    if ($this->callContext?->wasConfirmedByUser((string) $definition->id())) {
+      return NULL;
+    }
+    if (!$this->accessManager->destructiveToolsNeedConfirmation() && !$this->alwaysAsks($definition, $values)) {
       return NULL;
     }
     // A session that may not run the tool at all is refused for that, as
@@ -300,6 +303,30 @@ final class ToolPolicy {
     catch (\Throwable) {
       // The call itself will say what is wrong with the tool.
       return NULL;
+    }
+  }
+
+  /**
+   * Whether this call runs only after a yes, whatever the site has set.
+   */
+  private function alwaysAsks(ToolDefinition $definition, array $values): bool {
+    $class = $definition->getClass();
+    if (!is_string($class)) {
+      return FALSE;
+    }
+    if (is_a($class, AlwaysAsksInterface::class, TRUE)) {
+      return TRUE;
+    }
+    if ($this->toolManager === NULL || !is_a($class, AlwaysAsksForSomeInterface::class, TRUE)) {
+      return FALSE;
+    }
+    try {
+      $tool = $this->toolManager->createInstance((string) $definition->id());
+      return $tool instanceof AlwaysAsksForSomeInterface && $tool->alwaysAsks($values);
+    }
+    catch (\Throwable) {
+      // The call itself will say what is wrong with the tool.
+      return FALSE;
     }
   }
 
