@@ -25,6 +25,7 @@ use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\McpClientBridge;
 use Drupal\mcp_tools\Service\McpToolCallContext;
 use Drupal\mcp_tools\Service\SameOrigin;
+use Drupal\mcp_tools_remote\Access\AllowedIpLine;
 use Drupal\mcp_tools_remote\Service\ApiKeyManager;
 use Drupal\mcp_tools_remote\Service\BearerAuthInterface;
 use GuzzleHttp\Psr7\HttpFactory;
@@ -247,11 +248,16 @@ final class McpToolsRemoteController implements ContainerInjectionInterface {
    */
   private function performSecurityChecks(Request $request, $remoteConfig): ?Response {
     // IP allowlist check.
-    $allowedIps = $this->normalizeConfigList($remoteConfig->get('allowed_ips'));
-    if (!empty($allowedIps)) {
+    // A wrong line matches nobody. The list is empty, which is no limit, only
+    // when nothing is written in it: one with wrong lines alone lets nobody in.
+    $configured = $remoteConfig->get('allowed_ips');
+    $lines = is_array($configured) ? array_filter(array_map('trim', $configured), 'strlen') : [];
+    if ($lines !== []) {
+      $allowedIps = array_values(array_filter($lines, AllowedIpLine::isValid(...)));
       $ipValidator = new IpValidator($allowedIps);
       $clientIp = $request->getClientIp();
-      if (!$clientIp || !$ipValidator->isAllowed($clientIp)) {
+      // The validator takes an empty list for "anyone".
+      if ($allowedIps === [] || !$clientIp || !$ipValidator->isAllowed($clientIp)) {
         return new Response('Not found.', 404);
       }
     }

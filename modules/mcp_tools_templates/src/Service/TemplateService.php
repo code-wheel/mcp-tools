@@ -751,6 +751,16 @@ class TemplateService {
       return $denied;
     }
 
+    // The types and their fields, and the vocabularies, as their own pages.
+    if ($contentTypes !== [] && ($denied = EntityAccess::permissionDenied('administer content types', 'export content types')
+      ?? EntityAccess::permissionDenied('administer node fields', 'export the fields of content types')) !== NULL) {
+      return $denied;
+    }
+    $overview = ['access taxonomy overview', 'administer taxonomy'];
+    if ($vocabularies !== [] && ($denied = EntityAccess::permissionDenied($overview, 'export vocabularies')) !== NULL) {
+      return $denied;
+    }
+
     // Validate template name (machine name format).
     if (!preg_match('/^[a-z][a-z0-9_]*$/', $name)) {
       return [

@@ -409,7 +409,8 @@ class WebformService {
       // One element at a time: a model that had to send all of them back
       // to add one often could not write so large a call.
       if (isset($updates['set_elements']) || isset($updates['remove_elements'])) {
-        $elements = $webform->getElementsDecoded();
+        // Those this call gave, if it did: Webform's decoded copy is of before.
+        $elements = isset($updates['elements']) ? $encoded : $webform->getElementsDecoded();
         foreach ((array) ($updates['remove_elements'] ?? []) as $name) {
           if (!array_key_exists((string) $name, $elements)) {
             return [
@@ -488,6 +489,118 @@ class WebformService {
       $this->auditLogger->logFailure('update_webform', 'webform', $id, ['error' => $e->getMessage()]);
       return ['success' => FALSE, 'error' => 'Failed to update webform: ' . $e->getMessage()];
     }
+  }
+
+  /**
+   * Why an update needs a person's yes, if it does.
+   *
+   * A purge setting has cron delete submissions, and the answers to an
+   * element that goes show nowhere. Only where the call would go on: a
+   * call that is refused anyway says why itself.
+   *
+   * @param string $id
+   *   The webform ID.
+   * @param array $updates
+   *   The arguments of the update.
+   */
+  public function reasonToAsk(string $id, array $updates): ?string {
+    $webform = $id === '' ? NULL : $this->entityTypeManager->getStorage('webform')->load($id);
+    if (!$webform || EntityAccess::denied($webform, 'update') !== NULL) {
+      return NULL;
+    }
+    $count = ContentAtStake::count($this->entityTypeManager, $webform);
+    if ($count === 0) {
+      return NULL;
+    }
+
+    $what = [];
+    $settings = (array) ($updates['settings'] ?? []);
+    [$kinds, $days] = self::purging($settings['purge'] ?? $webform->getSetting('purge'), $settings['purge_days'] ?? $webform->getSetting('purge_days'));
+    [$oldKinds, $oldDays] = self::purging($webform->getSetting('purge'), $webform->getSetting('purge_days'));
+    if ($kinds !== [] && (array_diff($kinds, $oldKinds) !== [] || $days < $oldDays)) {
+      if (ContentAtStake::refusal($this->accessManager, $count, 'submissions') !== NULL) {
+        return NULL;
+      }
+      $what[] = sprintf('has cron delete %s submissions older than %d days', implode(' and ', $kinds), $days);
+    }
+
+    $gone = $this->elementsTakenAway($webform, $updates);
+    if ($gone !== []) {
+      // Webform refuses this itself where there are completed results.
+      if ($this->elementsValidator !== NULL && $webform->hasSubmissions()) {
+        return NULL;
+      }
+      $what[] = sprintf('takes away the elements %s, and the answers to them no longer show', implode(', ', $gone));
+    }
+
+    return $what === [] ? NULL : sprintf("The webform '%s' (%s) has %d submission(s). This %s.", $webform->label(), $webform->id(), $count, implode(', and ', $what));
+  }
+
+  /**
+   * What a purge setting deletes, and after how many days.
+   *
+   * As saved (text and a whole number) and as Webform's cron reads it: it
+   * finds the setting in any letter case, and takes any spelling but its
+   * own "draft" and "completed" as both.
+   *
+   * @return array{0: string[], 1: int}
+   *   The kinds of submissions, none when nothing is purged, and the days.
+   */
+  private static function purging(mixed $purge, mixed $days): array {
+    $purge = (string) $purge;
+    $days = (int) $days;
+    if ($days <= 0 || !in_array(strtolower($purge), ['draft', 'completed', 'all'], TRUE)) {
+      return [[], 0];
+    }
+    return [in_array($purge, ['draft', 'completed'], TRUE) ? [$purge] : ['draft', 'completed'], $days];
+  }
+
+  /**
+   * The names of the elements an update takes away.
+   *
+   * @return string[]
+   *   None when the call changes no elements, or would be refused.
+   */
+  private function elementsTakenAway(object $webform, array $updates): array {
+    if (!isset($updates['elements']) && empty($updates['set_elements']) && empty($updates['remove_elements'])) {
+      return [];
+    }
+    if ($this->sourceDenied(array_merge((array) ($updates['elements'] ?? []), (array) ($updates['set_elements'] ?? []))) !== NULL) {
+      return [];
+    }
+    // Decoded here: the entity's own copy is kept and would go stale.
+    $before = (array) Yaml::decode((string) $webform->get('elements'));
+    $after = isset($updates['elements']) ? $this->elementProperties((array) $updates['elements'], '') : $before;
+    $set = $this->elementProperties((array) ($updates['set_elements'] ?? []), '');
+    if (is_string($after) || is_string($set)) {
+      return [];
+    }
+    foreach ((array) ($updates['remove_elements'] ?? []) as $name) {
+      unset($after[(string) $name]);
+    }
+    foreach ($set as $name => $element) {
+      $after[$name] = $element;
+    }
+    return array_values(array_diff(self::elementNames($before), self::elementNames($after)));
+  }
+
+  /**
+   * The names of all elements, those inside a container too.
+   *
+   * @return string[]
+   *   The names.
+   */
+  private static function elementNames(array $elements): array {
+    $names = [];
+    foreach ($elements as $key => $element) {
+      if (!str_starts_with((string) $key, '#') && is_array($element)) {
+        if (isset($element['#type'])) {
+          $names[] = (string) $key;
+        }
+        $names = array_merge($names, self::elementNames($element));
+      }
+    }
+    return $names;
   }
 
   /**
@@ -667,7 +780,10 @@ class WebformService {
     $look = static function (array $properties) use (&$look, &$twig): void {
       foreach ($properties as $key => $value) {
         $key = ltrim((string) $key, '#');
-        if ($key === 'template' || ($key === 'type' && is_string($value) && str_contains($value, 'twig'))) {
+        // A custom display format is Twig too, and Webform's element form asks
+        // the same for it, on a composite's own parts as well.
+        if ($key === 'template' || ($key === 'type' && is_string($value) && str_contains($value, 'twig'))
+          || (preg_match('/(^|__)format(_items)?_(html|text)$/', $key) && !empty($value))) {
           $twig = TRUE;
         }
         if (is_array($value)) {

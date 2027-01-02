@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_jsonapi\Plugin\tool\Tool;
 
+use Drupal\mcp_tools\Service\WhereUsed;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_tools\Tool\AsksFirstInterface;
@@ -95,7 +96,7 @@ class DeleteEntity extends McpToolsToolBase implements AsksFirstInterface {
    */
   public function reasonToAsk(array $arguments): ?string {
     $entity = $this->jsonApiService->deletable((string) ($arguments['entity_type'] ?? ''), (string) ($arguments['uuid'] ?? ''));
-    return $entity !== NULL ? \Drupal::service('mcp_tools.where_used')->question($entity) : NULL;
+    return $entity !== NULL ? $this->whereUsed->question($entity) : NULL;
   }
 
   protected const MCP_CATEGORY = 'jsonapi';
@@ -108,11 +109,17 @@ class DeleteEntity extends McpToolsToolBase implements AsksFirstInterface {
   protected JsonApiService $jsonApiService;
 
   /**
+   * Tells what uses an item, for the question before a delete.
+   */
+  protected WhereUsed $whereUsed;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->jsonApiService = $container->get('mcp_tools_jsonapi.service');
+    $instance->whereUsed = $container->get('mcp_tools.where_used');
     return $instance;
   }
 

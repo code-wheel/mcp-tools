@@ -187,4 +187,21 @@ final class RedirectDestinationKernelTest extends KernelTestBase {
     $this->assertStringContainsString('1 of them', $result['data']['message']);
   }
 
+  /**
+   * A row of the wrong shape is that row's error, not the call's end.
+   */
+  public function testARowThatIsNotTextIsAnErrorOfThatRow(): void {
+    $result = $this->service->importRedirects([
+      ['source' => 'a', 'destination' => '/news/hello'],
+      ['source' => ['b'], 'destination' => '/news/hello'],
+      ['source' => 'c', 'destination' => ['/news/hello']],
+      ['source' => 'd', 'destination' => '/news/hello', 'language' => ['en']],
+      'not a row',
+      ['source' => 'e', 'destination' => '/news/hello'],
+    ]);
+    $this->assertTrue($result['success'], json_encode($result));
+    $this->assertSame([2, 4], [$result['data']['created_count'], $result['data']['error_count']], json_encode($result));
+    $this->assertCount(2, Redirect::loadMultiple());
+  }
+
 }

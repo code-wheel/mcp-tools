@@ -96,7 +96,7 @@ final class ContribReadToolsFollowDrupalAccessKernelTest extends KernelTestBase 
     foreach (['open' => TRUE, 'closed' => FALSE] as $id => $status) {
       // An index without a server is switched off when it is saved.
       $values = ['id' => $id, 'name' => $id, 'status' => $status, 'read_only' => FALSE, 'tracker_settings' => ['default' => []], 'datasource_settings' => []];
-      $this->config("search_api.index.$id")->setData($values + ['uuid' => $this->container->get('uuid')->generate(), 'langcode' => 'en', 'dependencies' => [], 'description' => '', 'server' => 'secret_server', 'field_settings' => [], 'processor_settings' => [], 'options' => []])->save(TRUE);
+      $this->config("search_api.index.$id")->setData($values + ['uuid' => $this->container->get('uuid')->generate(), 'langcode' => 'en', 'dependencies' => [], 'description' => '', 'server' => 'secret_server', 'field_settings' => [], 'processor_settings' => [], 'options' => []])->save();
     }
     $this->assertCount(2, Index::loadMultiple());
     $this->createUser();

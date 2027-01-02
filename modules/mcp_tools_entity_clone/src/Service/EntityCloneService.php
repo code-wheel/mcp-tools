@@ -89,6 +89,7 @@ class EntityCloneService {
       // Clone the entity.
       $clone = $entity->createDuplicate();
       StoredValues::keep($clone);
+      $this->unschedule($clone);
 
       // Apply title modifications.
       $labelKey = $entity->getEntityType()->getKey('label');
@@ -269,6 +270,7 @@ class EntityCloneService {
           // Clone the referenced entity.
           $refClone = $referencedEntity->createDuplicate();
           StoredValues::keep($refClone);
+          $this->unschedule($refClone);
 
           // Handle nested paragraphs.
           if ($refClone instanceof FieldableEntityInterface) {
@@ -297,6 +299,7 @@ class EntityCloneService {
       // Now clone the main entity.
       $clone = $entity->createDuplicate();
       StoredValues::keep($clone);
+      $this->unschedule($clone);
 
       // Update the label.
       $labelKey = $entity->getEntityType()->getKey('label');
@@ -539,6 +542,7 @@ class EntityCloneService {
             if ($item->entity) {
               $paragraphClone = $item->entity->createDuplicate();
               StoredValues::keep($paragraphClone);
+              $this->unschedule($paragraphClone);
 
               // Recursively clone nested paragraphs.
               if ($paragraphClone instanceof FieldableEntityInterface) {
@@ -550,6 +554,31 @@ class EntityCloneService {
           }
 
           $entity->set($fieldName, $newParagraphs);
+        }
+      }
+    }
+  }
+
+  /**
+   * Takes Scheduler's dates off a duplicate, in every language it has.
+   *
+   * With a date to publish on, cron published a copy that the answer
+   * called unpublished.
+   */
+  protected function unschedule(object $clone): void {
+    if (!$clone instanceof FieldableEntityInterface) {
+      return;
+    }
+    $translations = [$clone];
+    if ($clone instanceof TranslatableInterface) {
+      foreach (array_keys($clone->getTranslationLanguages(FALSE)) as $langcode) {
+        $translations[] = $clone->getTranslation($langcode);
+      }
+    }
+    foreach ($translations as $translation) {
+      foreach (['publish_on', 'unpublish_on'] as $field) {
+        if ($translation->hasField($field)) {
+          $translation->set($field, NULL);
         }
       }
     }

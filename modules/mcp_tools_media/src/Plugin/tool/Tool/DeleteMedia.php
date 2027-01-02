@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_media\Plugin\tool\Tool;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\WhereUsed;
 use Drupal\mcp_tools_media\Service\MediaService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
@@ -79,8 +81,8 @@ class DeleteMedia extends McpToolsToolBase implements AsksFirstInterface {
    * gets the plain question of a destructive tool.
    */
   public function reasonToAsk(array $arguments): ?string {
-    $media = \Drupal::entityTypeManager()->getStorage('media')->load((int) ($arguments['mid'] ?? 0));
-    return $media instanceof MediaInterface ? \Drupal::service('mcp_tools.where_used')->question($media) : NULL;
+    $media = $this->entityTypeManager->getStorage('media')->load((int) ($arguments['mid'] ?? 0));
+    return $media instanceof MediaInterface ? $this->whereUsed->question($media) : NULL;
   }
 
   protected const MCP_CATEGORY = 'media';
@@ -94,11 +96,23 @@ class DeleteMedia extends McpToolsToolBase implements AsksFirstInterface {
   protected MediaService $mediaService;
 
   /**
+   * The entity type manager.
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * Tells what uses an item, for the question before a delete.
+   */
+  protected WhereUsed $whereUsed;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->mediaService = $container->get('mcp_tools_media.media');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->whereUsed = $container->get('mcp_tools.where_used');
     return $instance;
   }
 

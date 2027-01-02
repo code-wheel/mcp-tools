@@ -338,6 +338,16 @@ class McpToolCallContext {
    * Returns whether a tool call is currently executing.
    */
   public function isActive(): bool {
+    return self::isRunning();
+  }
+
+  /**
+   * Whether a call runs in this PHP process, asked without this service.
+   *
+   * For hooks that run on every save of the site, where nearly none is a
+   * tool's: they build no service to learn that.
+   */
+  public static function isRunning(): bool {
     return self::$call['depth'] > 0;
   }
 

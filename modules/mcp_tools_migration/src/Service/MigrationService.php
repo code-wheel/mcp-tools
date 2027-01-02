@@ -775,7 +775,12 @@ class MigrationService {
         }
       }
     }
-    $count = $this->migrateImport->madeCount($importId);
+    // Deleting a term deletes the terms under it that have no other parent,
+    // made by this import or not.
+    if (($refusal = $this->termsThatWouldGoToo($importId)) !== NULL) {
+      return $refusal;
+    }
+    [$kind, $count] = $this->deletedByUndo($importId);
     if (!$this->accessManager->canWrite('delete', max(1, $count))) {
       return $this->accessManager->getWriteAccessDenied();
     }
@@ -791,8 +796,86 @@ class MigrationService {
       'data' => [
         'import_id' => $importId,
         'deleted_count' => $count,
-        'message' => sprintf('Undone: %d nodes the import made are deleted. Nodes it only updated are kept as they are now.', $count),
+        'message' => sprintf('Undone: %d %s the import made are deleted. What it only updated is kept as it is now.', $count, $kind),
       ],
+    ];
+  }
+
+  /**
+   * What an undo of this import deletes: the kind, and how many are there.
+   *
+   * @param string $importId
+   *   The import_id an import answered with.
+   *
+   * @return array{0: string, 1: int|null}
+   *   The kind in words, and the number, NULL where it cannot be counted.
+   */
+  public function deletedByUndo(string $importId): array {
+    [$type, $ids] = $this->migrateImport->deletedOnUndo($importId);
+    $kind = match ($type) {
+      'node' => 'content item(s)',
+      'taxonomy_term' => 'term(s)',
+      'redirect' => 'redirect(s)',
+      default => 'item(s)',
+    };
+    if ($type === NULL || !$this->entityTypeManager->hasDefinition($type)) {
+      return [$kind, NULL];
+    }
+    $storage = $this->entityTypeManager->getStorage($type);
+    // Not the ones a person has deleted since.
+    if ($ids === []) {
+      return [$kind, 0];
+    }
+    $there = $storage->getQuery()->accessCheck(FALSE)
+      ->condition($storage->getEntityType()->getKey('id'), $ids, 'IN')
+      ->execute();
+    return [$kind, count($there)];
+  }
+
+  /**
+   * The question before an undo, or NULL where there is no such import.
+   */
+  public function whyAskToUndo(string $importId): ?string {
+    if ($this->migrateMissing() !== NULL || !$this->migrateImport->exists($importId)) {
+      return NULL;
+    }
+    [$kind, $count] = $this->deletedByUndo($importId);
+    return $count === NULL
+      ? "This deletes the $kind the import '$importId' made. How many could not be counted."
+      : "This deletes $count $kind that the import '$importId' made.";
+  }
+
+  /**
+   * The refusal when an undo would delete terms the import did not make.
+   *
+   * Drupal deletes a term's children that have no other parent with it.
+   */
+  protected function termsThatWouldGoToo(string $importId): ?array {
+    [$type, $ids] = $this->migrateImport->deletedOnUndo($importId);
+    if ($type !== 'taxonomy_term' || $ids === []) {
+      return NULL;
+    }
+    $storage = $this->entityTypeManager->getStorage($type);
+    $made = array_flip($ids);
+    $found = [];
+    foreach (array_chunk($ids, 200) as $chunk) {
+      $children = $storage->getQuery()->accessCheck(FALSE)->condition('parent', $chunk, 'IN')->execute();
+      foreach ($storage->loadMultiple(array_diff($children, $ids)) as $term) {
+        foreach ($term->get('parent') as $parent) {
+          // A parent that stays keeps the term. The root (0) does too.
+          if (!isset($made[$parent->target_id])) {
+            continue 2;
+          }
+        }
+        $found[$term->id()] = EntityAccess::applies() && !$term->access('view') ? 'term ' . $term->id() : $term->label() . ' (' . $term->id() . ')';
+      }
+    }
+    if ($found === []) {
+      return NULL;
+    }
+    return [
+      'success' => FALSE,
+      'error' => sprintf('Nothing was undone. %d term(s) the import did not make hang only under its terms, and Drupal would delete them too: %s%s. Move them under another term or to the top, or delete them, first.', count($found), implode(', ', array_slice($found, 0, 5)), count($found) > 5 ? ', and more' : ''),
     ];
   }
 

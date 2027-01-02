@@ -41,7 +41,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'pagination' => new OutputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup('Paging'),
-      description: new TranslatableMarkup('limit, offset, and has_more: TRUE when there are more items after these; ask again with a higher offset.'),
+      description: new TranslatableMarkup('limit, offset, and has_more: TRUE when there are more items after these; ask again with a higher limit.'),
       required: FALSE,
     ),
     'items' => new OutputDefinition(

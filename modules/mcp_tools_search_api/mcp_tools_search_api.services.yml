@@ -3,3 +3,5 @@ services:
     class: Drupal\mcp_tools_search_api\Service\SearchApiService
     arguments:
       - '@entity_type.manager'
+      - '@entity_field.manager'
+      - '@entity_type.bundle.info'

@@ -409,6 +409,16 @@ class RedirectService {
     $nowhere = 0;
 
     foreach ($redirects as $index => $redirectData) {
+      // A row of the wrong shape threw after the rows before it were saved.
+      if (!is_array($redirectData) || !is_string($redirectData['source'] ?? '')
+        || !is_string($redirectData['destination'] ?? '') || !is_string($redirectData['language'] ?? '')) {
+        $errors[] = [
+          'index' => $index,
+          'error' => "A redirect is an object with 'source' and 'destination' as text and, if wanted, 'language' as text.",
+          'data' => $redirectData,
+        ];
+        continue;
+      }
       $source = $redirectData['source'] ?? '';
       $destination = $redirectData['destination'] ?? '';
       $statusCode = $redirectData['status_code'] ?? 301;
@@ -493,7 +503,7 @@ class RedirectService {
         }
         $created[] = $item;
       }
-      catch (\Exception $e) {
+      catch (\Throwable $e) {
         $errors[] = [
           'index' => $index,
           'error' => $e->getMessage(),

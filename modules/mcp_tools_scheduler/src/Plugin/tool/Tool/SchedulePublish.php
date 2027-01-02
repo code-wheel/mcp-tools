@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_scheduler\Plugin\tool\Tool;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools_scheduler\Service\SchedulerService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
@@ -97,7 +98,7 @@ class SchedulePublish extends McpToolsToolBase implements AsksFirstInterface {
       return NULL;
     }
     try {
-      $node = \Drupal::entityTypeManager()->getStorage('node')->load((int) $id);
+      $node = $this->entityTypeManager->getStorage('node')->load((int) $id);
     }
     catch (\Throwable) {
       return NULL;
@@ -119,11 +120,17 @@ class SchedulePublish extends McpToolsToolBase implements AsksFirstInterface {
   protected SchedulerService $schedulerService;
 
   /**
+   * The entity type manager.
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->schedulerService = $container->get('mcp_tools_scheduler.scheduler');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
     return $instance;
   }
 

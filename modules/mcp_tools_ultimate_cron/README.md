@@ -16,12 +16,13 @@ Manage Ultimate Cron jobs via MCP Tools. Provides tools to list, inspect, run, e
 ## Requirements
 
 - mcp_tools (base module)
-- ultimate_cron (contrib module) - https://www.drupal.org/project/ultimate_cron
+- ultimate_cron (contrib module) - https://www.drupal.org/project/ultimate_cron;
+  on Drupal 12, 2.0.0-rc1 or later
 
 ## Installation
 
 ```bash
-composer require drupal/ultimate_cron
+composer require drupal/ultimate_cron:^2@rc
 drush en ultimate_cron mcp_tools_ultimate_cron
 ```
 

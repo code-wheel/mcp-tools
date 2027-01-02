@@ -71,6 +71,10 @@ class UserService {
       return $unknown;
     }
 
+    if (array_key_exists('status', $options) && ($options['status'] = FieldValue::yesOrNo($options['status'])) === NULL) {
+      return self::notYesOrNo();
+    }
+
     // Check if username already exists.
     $existingUser = $this->entityTypeManager->getStorage('user')->loadByProperties(['name' => $username]);
     if (!empty($existingUser)) {
@@ -201,6 +205,9 @@ class UserService {
     unset($updates['mail']);
     if (array_key_exists('roles', $updates) && ($wrong = self::notRoleNames($updates['roles'])) !== NULL) {
       return $wrong;
+    }
+    if (array_key_exists('status', $updates) && ($updates['status'] = FieldValue::yesOrNo($updates['status'])) === NULL) {
+      return self::notYesOrNo();
     }
     if (isset($updates['email']) && !is_string($updates['email'])) {
       return [
@@ -765,6 +772,20 @@ class UserService {
       }
     }
     return FALSE;
+  }
+
+  /**
+   * The refusal of a status that is neither yes nor no.
+   *
+   * PHP reads any text as true, "blocked" too, so a cast would activate the
+   * account.
+   */
+  private static function notYesOrNo(): array {
+    return [
+      'success' => FALSE,
+      'error' => 'The status is true (active) or false (blocked). Nothing was changed.',
+      'code' => 'INVALID_INPUT',
+    ];
   }
 
 }

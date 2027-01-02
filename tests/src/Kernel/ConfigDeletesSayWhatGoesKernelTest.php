@@ -10,7 +10,11 @@ use Drupal\user\Entity\Role;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\block\Entity\Block;
+use Drupal\comment\Entity\Comment;
+use Drupal\comment\Entity\CommentType;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\menu_link_content\Entity\MenuLinkContent;
+use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\system\Entity\Menu;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -200,6 +204,80 @@ final class ConfigDeletesSayWhatGoesKernelTest extends KernelTestBase {
     $this->assertNull(View::load('notes'), 'Drupal no longer deletes a view with the storage of its field: this test no longer shows what it is for.');
     $this->assertContains('views.view.notes', $result['data']['also_deleted'], json_encode($result));
     $this->assertNotContains('field.storage.node.field_note', $result['data']['also_deleted']);
+  }
+
+  /**
+   * The question says how much content goes, not only which config.
+   *
+   * It named the config that goes with a type, field, menu or role, and said
+   * nothing of the content items, values, links and accounts.
+   */
+  public function testTheQuestionCountsTheContent(): void {
+    NodeType::create(['type' => 'news', 'name' => 'News'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_note', 'entity_type' => 'node', 'type' => 'string'])->save();
+    FieldConfig::create(['field_name' => 'field_note', 'entity_type' => 'node', 'bundle' => 'news', 'label' => 'Note'])->save();
+    foreach (['One', 'Two'] as $title) {
+      Node::create(['type' => 'news', 'title' => $title, 'field_note' => 'a note'])->save();
+    }
+    Menu::create(['id' => 'side', 'label' => 'Side'])->save();
+    MenuLinkContent::create(['menu_name' => 'side', 'title' => 'A link', 'link' => ['uri' => 'internal:/']])->save();
+    Role::create(['id' => 'builder', 'label' => 'Builder'])->save();
+    $this->createUser()->addRole('builder')->save();
+
+    $ask = fn(string $tool, array $arguments): string => (string) $this->container->get('plugin.manager.tool')->createInstance($tool)->reasonToAsk($arguments);
+    $this->assertStringContainsString('2 content item(s)', $ask('mcp_structure_delete_content_type', ['id' => 'news', 'force' => TRUE]));
+    $this->assertStringContainsString('refused', $ask('mcp_structure_delete_content_type', ['id' => 'news']));
+    // The name as the service takes it, without "field_".
+    $this->assertStringContainsString('2 stored revision(s)', $ask('mcp_structure_delete_field', ['bundle' => 'news', 'field_name' => 'note']));
+    $this->assertStringContainsString('1 menu link(s)', $ask('mcp_menus_delete_menu', ['id' => 'side']));
+    $this->assertStringContainsString('1 account(s)', $ask('mcp_structure_delete_role', ['id' => 'builder']));
+
+    // No number for a user Drupal would refuse the delete.
+    $this->setUpCurrentUser([], []);
+    $this->assertStringNotContainsString('account(s)', $ask('mcp_structure_delete_role', ['id' => 'builder']));
+  }
+
+  /**
+   * Comments on other types are not told as content that goes.
+   *
+   * A type without content whose comment field another type has too: the
+   * comments were counted as its content, and the question said that the
+   * call is refused without force. It went through.
+   */
+  public function testTheQuestionTellsCommentsFromContent(): void {
+    $this->enableModules(['comment']);
+    $this->installEntitySchema('comment');
+    $this->installSchema('comment', ['comment_entity_statistics']);
+    $this->setUpCurrentUser([], [], TRUE);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    CommentType::create(['id' => 'comment', 'label' => 'Comment', 'target_entity_type_id' => 'node'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_talk', 'entity_type' => 'node', 'type' => 'comment', 'settings' => ['comment_type' => 'comment']])->save();
+    foreach (['news', 'empty'] as $type) {
+      NodeType::create(['type' => $type, 'name' => $type])->save();
+      FieldConfig::create(['field_name' => 'field_talk', 'entity_type' => 'node', 'bundle' => $type, 'label' => 'Comments'])->save();
+    }
+    $node = Node::create(['type' => 'news', 'title' => 'One']);
+    $node->save();
+    foreach ([1, 2, 3] as $n) {
+      Comment::create(['entity_type' => 'node', 'entity_id' => $node->id(), 'field_name' => 'field_talk', 'comment_type' => 'comment', 'subject' => "No $n", 'status' => 1])->save();
+    }
+
+    $ask = fn(array $arguments): string => (string) $this->container->get('plugin.manager.tool')->createInstance('mcp_structure_delete_content_type')->reasonToAsk($arguments);
+    $this->assertSame('', $ask(['id' => 'empty']));
+    $this->assertStringContainsString('1 content item(s) of this type are deleted with it, with their comments', $ask(['id' => 'news', 'force' => TRUE]));
+    $this->assertStringContainsString('It has 1 content item(s)', $ask(['id' => 'news']));
+    $field = (string) $this->container->get('plugin.manager.tool')->createInstance('mcp_structure_delete_field')->reasonToAsk(['entity_type' => 'node', 'bundle' => 'empty', 'field_name' => 'field_talk']);
+    $this->assertStringContainsString('3 comment(s) are in comment fields of this name', $field);
+
+    // And so it goes.
+    $types = $this->container->get('mcp_tools_structure.content_type');
+    $this->assertSame(1, $types->deleteContentType('news')['content_count'] ?? NULL);
+    $result = $types->deleteContentType('empty');
+    $this->assertTrue($result['success'], json_encode($result));
+    $this->assertCount(3, Comment::loadMultiple(), 'Drupal now deletes the comments of other types with a comment field: the question has to say so.');
+    $result = $types->deleteContentType('news', TRUE);
+    $this->assertTrue($result['success'], json_encode($result));
+    $this->assertSame([], Comment::loadMultiple());
   }
 
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_theme\Plugin\tool\Tool;
 
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Extension\ThemeHandlerInterface;
 use Drupal\mcp_tools_theme\Service\ThemeService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
@@ -22,7 +24,7 @@ use Drupal\tool\TypedData\InputDefinition;
 #[Tool(
   id: 'mcp_theme_disable',
   label: new TranslatableMarkup('Disable Theme'),
-  description: new TranslatableMarkup('Disable/uninstall a theme. Cannot disable the default or admin theme. Reversible via mcp_theme_enable.'),
+  description: new TranslatableMarkup('Disable/uninstall a theme. Cannot disable the default or admin theme. Its settings and the blocks placed in it are deleted with it: mcp_theme_enable turns the theme on again but does not bring them back.'),
   operation: ToolOperation::Write,
   destructive: FALSE,
   input_definitions: [
@@ -81,13 +83,13 @@ class DisableTheme extends McpToolsToolBase implements AsksFirstInterface {
     $theme = $arguments['theme'] ?? NULL;
     // A user who may not change themes is refused by the call itself, and
     // is told nothing of the theme's blocks first.
-    if (!is_string($theme) || $theme === '' || !\Drupal::service('theme_handler')->themeExists($theme)
+    if (!is_string($theme) || $theme === '' || !$this->themeHandler->themeExists($theme)
       || EntityAccess::permissionDenied('administer themes', 'change the site\'s themes') !== NULL) {
       return NULL;
     }
     // The default and the admin theme are not uninstalled: the call says
     // so itself, and nobody is asked about what will not happen.
-    $system = \Drupal::config('system.theme');
+    $system = $this->configFactory->get('system.theme');
     if (in_array($theme, [$system->get('default'), $system->get('admin')], TRUE)) {
       return NULL;
     }
@@ -106,11 +108,23 @@ class DisableTheme extends McpToolsToolBase implements AsksFirstInterface {
   protected ThemeService $themeService;
 
   /**
+   * The theme handler.
+   */
+  protected ThemeHandlerInterface $themeHandler;
+
+  /**
+   * The config factory.
+   */
+  protected ConfigFactoryInterface $configFactory;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->themeService = $container->get('mcp_tools_theme.theme');
+    $instance->themeHandler = $container->get('theme_handler');
+    $instance->configFactory = $container->get('config.factory');
     return $instance;
   }
 

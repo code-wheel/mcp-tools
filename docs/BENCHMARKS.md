@@ -158,8 +158,8 @@ or one form save a step (checks that change nothing are not counted).
 
 On Drupal 12: MCP Tools installs with a Tool API patch and two Composer
 plugins (the steps are on the project page), until a Tool API release
-allows 12. MCP Server 2.0.0-beta7 and Tool Bridge 1.0.0-beta5 do not allow
-Drupal 12 in their releases yet.
+allows 12. MCP Server 2.0.0-beta10 and Tool Bridge 1.0.0-beta7 allow
+Drupal 12.
 
 ## 5. Zero to one: a site from one brief, built by a model
 

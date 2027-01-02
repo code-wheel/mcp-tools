@@ -16,7 +16,9 @@ use Drupal\Core\Session\AccountInterface;
  *
  * The state value field_lock_test.locked holds field names and field
  * types: a field with either is not editable, by anyone. The state value
- * field_lock_test.hidden holds names of fields nobody may view.
+ * field_lock_test.hidden holds names of fields nobody may view, and
+ * field_lock_test.hidden_on, by field name, the IDs of the items where
+ * nobody may: asked without an item, such a field is not refused.
  */
 final class FieldLockTestHooks {
 
@@ -28,6 +30,8 @@ final class FieldLockTestHooks {
     $locked = (array) \Drupal::state()->get('field_lock_test.locked', []);
     $hit = in_array($field_definition->getName(), $locked, TRUE) || in_array($field_definition->getType(), $locked, TRUE);
     $hidden = in_array($field_definition->getName(), (array) \Drupal::state()->get('field_lock_test.hidden', []), TRUE);
+    $on = (array) (((array) \Drupal::state()->get('field_lock_test.hidden_on', []))[$field_definition->getName()] ?? []);
+    $hidden = $hidden || ($items !== NULL && in_array((int) $items->getEntity()->id(), $on, TRUE));
     return AccessResult::forbiddenIf(($operation === 'edit' && $hit) || ($operation === 'view' && $hidden))->setCacheMaxAge(0);
   }
 

@@ -8,6 +8,7 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\Entity\ThirdPartySettingsInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
@@ -21,6 +22,13 @@ use Drupal\node\NodeInterface;
  */
 class SchedulerService {
 
+  /**
+   * How many scheduled items are looked through for one's own, per kind.
+   *
+   * As many as one call can list, so that it loads no more than that.
+   */
+  protected const SCANNED = 500;
+
   public function __construct(
     protected EntityTypeManagerInterface $entityTypeManager,
     protected AccessManager $accessManager,
@@ -28,6 +36,7 @@ class SchedulerService {
     protected TimeInterface $time,
     protected ?ConfigFactoryInterface $configFactory = NULL,
     protected ?object $moderationInformation = NULL,
+    protected ?AccountInterface $currentUser = NULL,
   ) {}
 
   /**
@@ -83,81 +92,41 @@ class SchedulerService {
    *   Result array with scheduled content.
    */
   public function getScheduledContent(string $type = 'all', int $limit = 50, int $offset = 0): array {
-    $nodeStorage = $this->entityTypeManager->getStorage('node');
     $results = [];
     // Scheduler's own list of what waits is for "view scheduled content",
-    // drafts and all: a holder sees the same here. Anyone else what they
-    // may see (review of the audit fixes).
+    // drafts and all: a holder sees the same here. One who schedules sees
+    // the dates of what they may see and write, and no one else any.
+    if (($denied = EntityAccess::permissionDenied(['view scheduled content', 'schedule publishing of nodes'], 'list scheduled content')) !== NULL) {
+      return $denied;
+    }
     $schedulerList = EntityAccess::permissionDenied('view scheduled content', 'list scheduled content') === NULL;
 
     try {
-      // For combined queries, we need to fetch more than the limit to handle
-      // proper pagination after sorting. Fetch extra items
-      // then apply offset/limit.
-      $fetchLimit = ($type === 'all')
-        ? ($limit + $offset) * 2
-        : $limit + $offset;
-
-      if ($type === 'publish' || $type === 'all') {
-        $query = $nodeStorage->getQuery()
-          ->accessCheck(TRUE)
-          ->condition('publish_on', 0, '>')
-          ->sort('publish_on', 'ASC')
-          ->range(0, $fetchLimit);
-        // What waits is mostly unpublished: only what the user may see.
-        if (!$schedulerList) {
-          EntityAccess::onlyVisibleNodes($query);
-        }
-
-        $nids = $query->execute();
-        if (!empty($nids)) {
-          $nodes = $nodeStorage->loadMultiple($nids);
-          foreach ($nodes as $node) {
-            if (!$schedulerList && !$this->dateVisible($node, 'publish_on')) {
-              continue;
-            }
-            $results[] = [
-              'nid' => (int) $node->id(),
-              'title' => $node->getTitle(),
-              'type' => $node->bundle(),
-              'schedule_type' => 'publish',
-              'scheduled_date' => date('Y-m-d H:i:s', (int) (int) $node->get('publish_on')->value),
-              'timestamp' => (int) $node->get('publish_on')->value,
-              'status' => $node->isPublished() ? 'published' : 'unpublished',
-            ];
-          }
+      // One more than asked for, of each kind, tells whether there are more.
+      $want = $limit + $offset + 1;
+      $cut = FALSE;
+      foreach ($type === 'all' ? ['publish', 'unpublish'] : [$type] as $kind) {
+        $field = $kind . '_on';
+        [$nodes, $stopped] = $this->waiting($field, $want, $schedulerList);
+        $cut = $cut || $stopped;
+        foreach ($nodes as $node) {
+          $results[] = [
+            'nid' => (int) $node->id(),
+            'title' => $node->getTitle(),
+            'type' => $node->bundle(),
+            'schedule_type' => $kind,
+            'scheduled_date' => date('Y-m-d H:i:s', (int) $node->get($field)->value),
+            'timestamp' => (int) $node->get($field)->value,
+            'status' => $node->isPublished() ? 'published' : 'unpublished',
+          ];
         }
       }
-
-      if ($type === 'unpublish' || $type === 'all') {
-        $query = $nodeStorage->getQuery()
-          ->accessCheck(TRUE)
-          ->condition('unpublish_on', 0, '>')
-          ->sort('unpublish_on', 'ASC')
-          ->range(0, $fetchLimit);
-        // What waits is mostly unpublished: only what the user may see.
-        if (!$schedulerList) {
-          EntityAccess::onlyVisibleNodes($query);
-        }
-
-        $nids = $query->execute();
-        if (!empty($nids)) {
-          $nodes = $nodeStorage->loadMultiple($nids);
-          foreach ($nodes as $node) {
-            if (!$schedulerList && !$this->dateVisible($node, 'unpublish_on')) {
-              continue;
-            }
-            $results[] = [
-              'nid' => (int) $node->id(),
-              'title' => $node->getTitle(),
-              'type' => $node->bundle(),
-              'schedule_type' => 'unpublish',
-              'scheduled_date' => date('Y-m-d H:i:s', (int) (int) $node->get('unpublish_on')->value),
-              'timestamp' => (int) $node->get('unpublish_on')->value,
-              'status' => $node->isPublished() ? 'published' : 'unpublished',
-            ];
-          }
-        }
+      if ($cut && count($results) <= $offset) {
+        return [
+          'success' => FALSE,
+          'error' => sprintf('More than %d items are scheduled, and among those this user has no more. Ask for one item with mcp_scheduler_get_schedule, or connect as a user with "view scheduled content".', static::SCANNED),
+          'code' => 'TOO_MANY',
+        ];
       }
 
       // Sort combined results by timestamp.
@@ -178,7 +147,7 @@ class SchedulerService {
           'pagination' => [
             'limit' => $limit,
             'offset' => $offset,
-            'has_more' => $totalBeforePagination > ($offset + $limit),
+            'has_more' => $cut || $totalBeforePagination > ($offset + $limit),
           ],
         ],
       ];
@@ -186,6 +155,54 @@ class SchedulerService {
     catch (\Exception $e) {
       return ['success' => FALSE, 'error' => 'Failed to retrieve scheduled content: ' . $e->getMessage()];
     }
+  }
+
+  /**
+   * The first nodes that wait, earliest first, of those the user may see.
+   *
+   * Who schedules sees their own dates among everyone's, which a query
+   * cannot tell apart: it is asked on until there are enough. Others' pages
+   * filled a short list, and it was empty when they were taken out.
+   *
+   * @param string $field
+   *   The field: publish_on or unpublish_on.
+   * @param int $want
+   *   How many.
+   * @param bool $schedulerList
+   *   Whether the user sees everything that waits, as in Scheduler's list.
+   *
+   * @return array{0: object[], 1: bool}
+   *   The nodes, and whether it stopped before the last one.
+   */
+  private function waiting(string $field, int $want, bool $schedulerList): array {
+    $storage = $this->entityTypeManager->getStorage('node');
+    $ids = static function (int $start, int $length) use ($storage, $field, $schedulerList): array {
+      $query = $storage->getQuery()
+        ->accessCheck(TRUE)
+        ->condition($field, 0, '>')
+        ->sort($field, 'ASC')
+        ->sort('nid', 'ASC')
+        ->range($start, $length);
+      // What waits is mostly unpublished: only what the user may see.
+      if (!$schedulerList) {
+        EntityAccess::onlyVisibleNodes($query);
+      }
+      return $query->execute();
+    };
+    $page = $schedulerList ? $want : min(max($want, 50), static::SCANNED);
+    $found = [];
+    for ($start = 0; $start < static::SCANNED; $start += $page) {
+      $nids = $ids($start, $page);
+      foreach ($nids ? $storage->loadMultiple($nids) : [] as $node) {
+        if ($schedulerList || $this->dateVisible($node, $field)) {
+          $found[] = $node;
+        }
+      }
+      if (count($found) >= $want || count($nids) < $page) {
+        return [array_slice($found, 0, $want), FALSE];
+      }
+    }
+    return [$found, $ids($start, 1) !== []];
   }
 
   /**
@@ -197,10 +214,30 @@ class SchedulerService {
    *   The field: publish_on or unpublish_on.
    */
   protected function dateVisible(object $node, string $field): bool {
-    if (EntityAccess::denied($node, 'view') !== NULL) {
+    if (EntityAccess::denied($node, 'view') !== NULL || $this->datesDenied($node) !== NULL) {
       return FALSE;
     }
     return !EntityAccess::applies() || !$node->hasField($field) || $node->get($field)->access('view');
+  }
+
+  /**
+   * The refusal when the user may not see this node's dates, or NULL.
+   *
+   * As Scheduler shows them: to "view scheduled content" in its lists, and
+   * to one who schedules on their own tab and on the form of what they
+   * edit.
+   */
+  protected function datesDenied(object $node): ?array {
+    $denied = EntityAccess::permissionDenied('view scheduled content', 'see when content is scheduled');
+    if ($denied === NULL) {
+      return NULL;
+    }
+    $user = $this->currentUser;
+    if ($user !== NULL && $user->hasPermission('schedule publishing of nodes')
+      && (($user->isAuthenticated() && (int) $node->getOwnerId() === (int) $user->id()) || EntityAccess::denied($node, 'update') === NULL)) {
+      return NULL;
+    }
+    return $denied;
   }
 
   /**
@@ -553,6 +590,9 @@ class SchedulerService {
         'success' => FALSE,
         'error' => "Node with ID $entityId not found.",
       ];
+    }
+    if (($denied = $this->datesDenied($node)) !== NULL) {
+      return $denied;
     }
 
     try {

@@ -48,6 +48,20 @@ final class FieldValue {
   }
 
   /**
+   * A yes or no as given, text like "false" too, or NULL when it is neither.
+   *
+   * Inside a map of updates nothing tells a client that a status is a
+   * boolean. Taken as PHP takes it, "false" was yes, and published a page;
+   * null and empty text were no, and took one off the site.
+   */
+  public static function yesOrNo(mixed $value): ?bool {
+    if (is_bool($value)) {
+      return $value;
+    }
+    return !is_scalar($value) || trim((string) $value) === '' ? NULL : filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+  }
+
+  /**
    * The field a model means by a name: as given, or with field_ before it.
    *
    * @param \Drupal\Core\Field\FieldDefinitionInterface[] $definitions

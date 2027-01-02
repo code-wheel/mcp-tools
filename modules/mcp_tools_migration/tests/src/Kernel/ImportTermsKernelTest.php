@@ -120,4 +120,48 @@ final class ImportTermsKernelTest extends KernelTestBase {
     $this->assertSame([], $this->tree());
   }
 
+  /**
+   * The undo does not take a term a person hung under an imported one.
+   *
+   * Drupal deletes the children of a deleted term that have no other
+   * parent, so a term made by hand went with the import's.
+   */
+  public function testTheUndoKeepsATermMadeByHand(): void {
+    $result = $this->import()->importFromJson('food', [['name' => 'Fruit'], ['name' => 'Apple', 'parent' => 'Fruit']], '', ['entity_type' => 'taxonomy_term']);
+    $this->assertSame(2, $result['data']['created_count'], json_encode($result));
+    $fruit = $this->container->get('entity_type.manager')->getStorage('taxonomy_term')->loadByProperties(['name' => 'Fruit']);
+    Term::create(['vid' => 'food', 'name' => 'Banana', 'parent' => [reset($fruit)->id()]])->save();
+    $undo = $this->import()->rollbackImport($result['data']['import_id']);
+    $this->container->get('entity_type.manager')->getStorage('taxonomy_term')->resetCache();
+    $this->assertArrayHasKey('Banana', $this->tree(), 'The undo deleted a term the import did not make: ' . json_encode($undo));
+  }
+
+  /**
+   * The refusal names the terms, and the answers speak of terms.
+   */
+  public function testTheUndoSaysWhatItDeletesByItsKind(): void {
+    $fruit = Term::create(['vid' => 'food', 'name' => 'Fruit']);
+    $fruit->save();
+    $result = $this->import()->importFromJson('food', [['name' => 'Fruit'], ['name' => 'Apple', 'parent' => 'Fruit'], ['name' => 'Pear']], '', ['entity_type' => 'taxonomy_term']);
+    $id = $result['data']['import_id'];
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('mcp_migration_rollback');
+    $this->assertStringContainsString('2 term(s)', (string) $tool->reasonToAsk(['import_id' => $id]));
+
+    $apple = $this->container->get('entity_type.manager')->getStorage('taxonomy_term')->loadByProperties(['name' => 'Apple']);
+    $hand = Term::create(['vid' => 'food', 'name' => 'Banana', 'parent' => [reset($apple)->id()]]);
+    $hand->save();
+    $undo = $this->import()->rollbackImport($id);
+    $this->assertFalse($undo['success'], json_encode($undo));
+    $this->assertStringContainsString('Banana', $undo['error']);
+    $this->assertSame(['Apple' => 'Fruit', 'Banana' => 'Apple', 'Fruit' => '', 'Pear' => ''], $this->tree());
+
+    // Moved out from under it, the undo goes on.
+    $hand->set('parent', [0])->save();
+    $undo = $this->import()->rollbackImport($id);
+    $this->assertTrue($undo['success'], json_encode($undo));
+    $this->assertSame(2, $undo['data']['deleted_count']);
+    $this->assertStringContainsString('2 term(s)', $undo['data']['message']);
+    $this->assertSame(['Banana' => '', 'Fruit' => ''], $this->tree());
+  }
+
 }

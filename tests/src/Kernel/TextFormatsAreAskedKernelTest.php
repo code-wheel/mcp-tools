@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools\Kernel;
 
+use Drupal\Core\Entity\EntityStorageException;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\filter\Entity\FilterFormat;
@@ -169,7 +170,7 @@ final class TextFormatsAreAskedKernelTest extends KernelTestBase {
         $node->getTranslation($through)->save();
         $this->fail("A translation wrote in a format its user may not use, saved through $through.");
       }
-      catch (\Drupal\Core\Entity\EntityStorageException $e) {
+      catch (EntityStorageException $e) {
         $this->assertStringContainsString('full_html', $e->getMessage());
       }
       finally {

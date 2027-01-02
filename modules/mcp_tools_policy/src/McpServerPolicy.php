@@ -107,8 +107,17 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
     if (!is_array($decoded)) {
       return $handler->handle($request);
     }
-    $batch = array_is_list($decoded);
-    $messages = $batch ? $decoded : [$decoded];
+    // One message a request, as on MCP Tools' own endpoint, as MCP has it
+    // since 2025-06-18 and as SDK 0.10 holds to. SDK 0.9 runs several one
+    // after the other: a cache clear rebuilds the container, and the call
+    // after it ran with all its user may do, not with what the token allows.
+    if ($decoded !== [] && array_is_list($decoded)) {
+      return new Response(400, ['Content-Type' => 'application/json'], (string) json_encode([
+        'jsonrpc' => '2.0',
+        'id' => NULL,
+        'error' => ['code' => -32600, 'message' => 'JSON-RPC batching is not supported; send one message per request.'],
+      ]));
+    }
 
     // A call a person approved in Drupal is let in here, and its tool runs
     // later, in a fiber the MCP SDK starts: the approval waits for it until
@@ -116,7 +125,7 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
     // its own.
     $this->callContext?->openDoor();
     try {
-      return $this->judge($messages, $batch, $request, $handler);
+      return $this->judge($decoded, $request, $handler);
     }
     finally {
       $this->callContext?->closeDoor();
@@ -124,71 +133,30 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
   }
 
   /**
-   * Judges each message of the POST, and has MCP Server run it or not.
+   * Judges the message of the POST, and has MCP Server run it or not.
    */
-  private function judge(array $messages, bool $batch, ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface {
-    // One entry per message of the POST, in its order: NULL for what is not
-    // judged here, the refusal, or the tool and its arguments.
-    $verdicts = [];
-    $anyRefused = FALSE;
-    foreach ($messages as $at => $message) {
-      $verdicts[$at] = NULL;
-      $definition = self::isRequest($message) && $message['method'] === 'tools/call'
-        ? $this->toolBehind($message['params']['name'] ?? NULL)
-        : NULL;
-      if ($definition === NULL) {
-        continue;
-      }
-      $arguments = $message['params']['arguments'] ?? [];
-      $arguments = is_array($arguments) ? $arguments : [];
-      $refusal = $this->policy->admit($definition, $arguments);
-      if ($refusal !== NULL) {
-        $verdicts[$at] = $refusal;
-        $anyRefused = TRUE;
-        continue;
-      }
-      $verdicts[$at] = [$definition, $arguments];
-    }
-
-    if (!$anyRefused) {
-      $admitted = FALSE;
-      foreach ($verdicts as $at => $verdict) {
-        if (is_array($verdict)) {
-          $this->pending[self::key($messages[$at]['id'])][] = $verdict;
-          $admitted = TRUE;
-        }
-      }
-      // MCP Server's bridge runs the tools it was let call while this
-      // handles the request, each at once through Tool API's runner. Where
-      // the site stages calls (mcp_tools_workspaces), that is in the stage,
-      // as on every other way in: here they went to Live.
-      if ($admitted && $this->stage !== NULL) {
-        return $this->stage->run(static fn(): ResponseInterface => $handler->handle($request));
-      }
+  private function judge(array $message, ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface {
+    $definition = self::isRequest($message) && $message['method'] === 'tools/call'
+      ? $this->toolBehind($message['params']['name'] ?? NULL)
+      : NULL;
+    if ($definition === NULL) {
       return $handler->handle($request);
     }
-
-    // MCP Server would run the rest of the POST, and part of a POST cannot
-    // be answered from here. So none of it runs: every request in it gets
-    // an answer, and what was counted for the others is given back.
-    $answers = [];
-    foreach ($messages as $at => $message) {
-      $verdict = $verdicts[$at];
-      if (is_array($verdict)) {
-        $this->policy->giveBack($verdict[0], $verdict[1]);
-      }
-      if (!self::isRequest($message)) {
-        continue;
-      }
-      $answers[] = $verdict instanceof ToolRefusal
-        ? self::refusalResult($message['id'], $verdict)
-        : [
-          'jsonrpc' => '2.0',
-          'id' => $message['id'],
-          'error' => ['code' => -32000, 'message' => 'Not run: it was sent together with a tool call that was refused.'],
-        ];
+    $arguments = $message['params']['arguments'] ?? [];
+    $arguments = is_array($arguments) ? $arguments : [];
+    $refusal = $this->policy->admit($definition, $arguments);
+    if ($refusal !== NULL) {
+      return new Response(200, ['Content-Type' => 'application/json'], (string) json_encode(self::refusalResult($message['id'], $refusal)));
     }
-    return new Response(200, ['Content-Type' => 'application/json'], (string) json_encode($batch ? $answers : $answers[0]));
+    $this->pending[self::key($message['id'])][] = [$definition, $arguments];
+    // MCP Server's bridge runs the tool it was let call while this handles
+    // the request, at once through Tool API's runner. Where the site stages
+    // calls (mcp_tools_workspaces), that is in the stage, as on every other
+    // way in: here they went to Live.
+    if ($this->stage !== NULL) {
+      return $this->stage->run(static fn(): ResponseInterface => $handler->handle($request));
+    }
+    return $handler->handle($request);
   }
 
   /**
@@ -271,7 +239,7 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
     }
     $notRun = [Error::PARSE_ERROR, Error::INVALID_REQUEST, Error::METHOD_NOT_FOUND, Error::INVALID_PARAMS];
     if (in_array($event->getError()->code, $notRun, TRUE)) {
-      $this->policy->giveBack($call[0]);
+      $this->policy->giveBack($call[0], $call[1]);
       return;
     }
     $this->policy->record($call[0], $call[1], FALSE);
@@ -306,7 +274,12 @@ final class McpServerPolicy implements MiddlewareInterface, EventSubscriberInter
     if (!is_string($name) || $name === '') {
       return NULL;
     }
-    $offered = $this->mcpServerTools->getDefinition($name, FALSE);
+    // MCP Server 2.0.0-beta9 and later offers a tool under its public name,
+    // which a ToolBuildEvent subscriber can change: a renamed tool is not
+    // found by its plugin ID.
+    $offered = method_exists($this->mcpServerTools, 'getDefinitionByPublicName')
+      ? $this->mcpServerTools->getDefinitionByPublicName($name)
+      : $this->mcpServerTools->getDefinition($name, FALSE);
     $toolId = is_object($offered) ? ($offered->toolId ?? NULL) : NULL;
     if (!is_string($toolId) || $toolId === '') {
       return NULL;

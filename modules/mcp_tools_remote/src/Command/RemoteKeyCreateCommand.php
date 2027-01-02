@@ -53,8 +53,13 @@ class RemoteKeyCreateCommand extends McpToolsCommandBase {
       return self::FAILURE;
     }
 
-    $ttl = (int) ($options['ttl'] ?? 0);
-    $ttl = $ttl > 0 ? $ttl : NULL;
+    // "never" read as 0, which never expires, and "30d" as 30 seconds.
+    $given = trim((string) ($options['ttl'] ?? 0));
+    if ($given !== '' && !ctype_digit($given)) {
+      $io->error('--ttl takes a whole number of seconds (86400 is a day), or 0 for a key that never expires. Not: ' . $given . '. No key was made.');
+      return self::FAILURE;
+    }
+    $ttl = (int) $given > 0 ? (int) $given : NULL;
 
     $created = $this->apiKeyManager->createKey($label, $scopes, $ttl);
 

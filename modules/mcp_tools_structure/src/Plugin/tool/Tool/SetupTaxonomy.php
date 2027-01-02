@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_structure\Plugin\tool\Tool;
 
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\mcp_tools_structure\Service\TaxonomyManagementService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
@@ -44,7 +43,7 @@ use Drupal\tool\TypedData\InputDefinition;
     'terms' => new InputDefinition(
       data_type: 'list',
       label: new TranslatableMarkup('Terms'),
-      description: new TranslatableMarkup('Array of terms to create. Can be simple strings ["Term1", "Term2"] or objects with hierarchy [{"name": "Parent"}, {"name": "Child", "parent": "Parent"}]. For hierarchical terms, use "parent" to specify the parent term name.'),
+      description: new TranslatableMarkup('Array of terms to create. Can be simple strings ["Term1", "Term2"] or objects with hierarchy [{"name": "Parent", "description": "...", "weight": 1}, {"name": "Child", "parent": "Parent"}]. For hierarchical terms, use "parent" to specify the parent term name.'),
       required: FALSE,
     ),
   ],
@@ -93,12 +92,6 @@ class SetupTaxonomy extends McpToolsToolBase {
    * @var \Drupal\mcp_tools_structure\Service\TaxonomyManagementService
    */
   protected TaxonomyManagementService $taxonomyService;
-  /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected EntityTypeManagerInterface $entityTypeManager;
 
   /**
    * {@inheritdoc}
@@ -106,7 +99,6 @@ class SetupTaxonomy extends McpToolsToolBase {
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->taxonomyService = $container->get('mcp_tools_structure.taxonomy');
-    $instance->entityTypeManager = $container->get('entity_type.manager');
     return $instance;
   }
 
@@ -143,6 +135,20 @@ class SetupTaxonomy extends McpToolsToolBase {
       }
     }
 
+    // What would be saved wrong, or left out, is refused before anything.
+    foreach ($terms as $term) {
+      if (!is_array($term)) {
+        continue;
+      }
+      $weight = $term['weight'] ?? 0;
+      if (!is_string($term['description'] ?? '') || filter_var($weight, FILTER_VALIDATE_INT) === FALSE) {
+        return [
+          'success' => FALSE,
+          'error' => "A term's description is text and its weight a whole number. Nothing was made.",
+        ];
+      }
+    }
+
     // Step 1: Create the vocabulary.
     $vocabResult = $this->taxonomyService->createVocabulary($id, $label, $description);
     if (!($vocabResult['success'] ?? FALSE)) {
@@ -162,7 +168,8 @@ class SetupTaxonomy extends McpToolsToolBase {
           continue;
         }
 
-        $termResult = $this->taxonomyService->createTerm($id, $termName);
+        $options = is_array($term) ? array_intersect_key($term, array_flip(['description', 'weight'])) : [];
+        $termResult = $this->taxonomyService->createTerm($id, $termName, $options);
         if ($termResult['success'] ?? FALSE) {
           $tid = $termResult['data']['tid'] ?? $termResult['tid'] ?? NULL;
           $termsCreated[] = ['name' => $termName, 'tid' => $tid];
@@ -221,21 +228,15 @@ class SetupTaxonomy extends McpToolsToolBase {
   /**
    * Update a term's parent.
    *
+   * Through the service, as the term tool: access, the write limit and an
+   * audit line.
+   *
    * @return string|null
    *   Why it failed, or NULL.
    */
   protected function updateTermParent(int $tid, int $parentTid): ?string {
-    try {
-      $term = $this->entityTypeManager->getStorage('taxonomy_term')->load($tid);
-      if ($term) {
-        $term->set('parent', $parentTid);
-        $term->save();
-      }
-      return NULL;
-    }
-    catch (\Exception $e) {
-      return $e->getMessage();
-    }
+    $result = $this->taxonomyService->updateTerm($tid, ['parent' => $parentTid]);
+    return ($result['success'] ?? FALSE) ? NULL : (string) ($result['error'] ?? 'unknown error');
   }
 
 }

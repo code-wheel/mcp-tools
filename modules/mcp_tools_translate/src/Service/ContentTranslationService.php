@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_translate\Service;
 
+use Drupal\mcp_tools\Service\FieldValue;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -437,6 +438,16 @@ class ContentTranslationService {
     }
 
     // Fail loudly on unknown or shared fields before touching anything.
+    if (array_key_exists('status', $updates)) {
+      $updates['status'] = FieldValue::yesOrNo($updates['status']);
+      if ($updates['status'] === NULL) {
+        return [
+          'success' => FALSE,
+          'error' => 'status takes true or false: true publishes this translation, false unpublishes it. Nothing was updated.',
+          'code' => 'VALIDATION_ERROR',
+        ];
+      }
+    }
     $unknown = [];
     $shared = [];
     $resolved = [];

@@ -218,10 +218,11 @@ final class SearchApiServiceTest extends UnitTestCase {
   }
 
   /**
-   * A result the user may not view is left out, and says how many were.
+   * A result the user may not view is left out, and is not counted.
    *
    * Results went back with label, URL and excerpt and no access check: on
    * an index without the content_access processor, unpublished titles.
+   * Then the count still told that a draft has the words (2027-01-01).
    */
   public function testAResultTheUserMayNotSeeIsLeftOut(): void {
     $item = function (string $label, bool $mayView) {
@@ -254,7 +255,7 @@ final class SearchApiServiceTest extends UnitTestCase {
     $result = $this->service->search('content', 'x');
     $this->assertStringNotContainsString('Secret draft', json_encode($result), 'A result the user may not view was given out.');
     $this->assertSame(['Public'], array_column($result['data']['items'], 'label'));
-    $this->assertSame(1, $result['data']['not_shown']);
+    $this->assertSame([1, 0], [$result['data']['total'], $result['data']['not_shown']]);
 
     // A filter on a field the index does not have is refused.
     $this->assertFalse($this->service->search('content', 'x', ['nope' => 1])['success'], 'A filter the index cannot use was dropped.');

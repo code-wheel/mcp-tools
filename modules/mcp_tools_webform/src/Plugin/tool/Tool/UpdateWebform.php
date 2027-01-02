@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_webform\Plugin\tool\Tool;
 
+use Drupal\mcp_tools\Tool\AsksFirstInterface;
 use Drupal\mcp_tools_webform\Service\WebformService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
@@ -94,7 +95,14 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
 )]
-class UpdateWebform extends McpToolsToolBase {
+class UpdateWebform extends McpToolsToolBase implements AsksFirstInterface {
+
+  /**
+   * {@inheritdoc}
+   */
+  public function reasonToAsk(array $arguments): ?string {
+    return $this->webformService->reasonToAsk((string) ($arguments['id'] ?? ''), $arguments);
+  }
 
   protected const MCP_CATEGORY = 'webform';
 

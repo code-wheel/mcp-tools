@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools\Hook;
 
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\mcp_tools\Service\McpToolCallContext;
+use Drupal\mcp_tools\Service\SaveRefusedException;
+use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 
 /**
  * The hooks of MCP Tools.
@@ -15,6 +19,21 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
 final class McpToolsHooks {
 
   use StringTranslationTrait;
+
+  /**
+   * Constructs the hooks.
+   *
+   * Every argument is optional: between an update of the code and the cache
+   * rebuild, Drupal makes this class as the old code had it, with none, and
+   * each save on the site comes by here.
+   */
+  public function __construct(
+    #[AutowireServiceClosure('mcp_tools.save_stamp')]
+    private readonly ?\Closure $saveStamp = NULL,
+    #[AutowireServiceClosure('mcp_tools.save_guard')]
+    private readonly ?\Closure $saveGuard = NULL,
+    private readonly ?ConfigFactoryInterface $configFactory = NULL,
+  ) {}
 
   /**
    * Implements hook_tool_info_alter().
@@ -46,12 +65,16 @@ final class McpToolsHooks {
    */
   #[Hook('entity_presave')]
   public function entityPresave(EntityInterface $entity): void {
-    // No tool call can run before its context exists: every other save on
-    // the site stops here, without building a service.
-    if (\Drupal::getContainer()->initialized('mcp_tools.tool_call_context')) {
-      \Drupal::service('mcp_tools.save_stamp')->stamp($entity);
-      \Drupal::service('mcp_tools.save_guard')->check($entity);
+    // Every save that is not a tool's stops here, without building a
+    // service.
+    if (!McpToolCallContext::isRunning()) {
+      return;
     }
+    if ($this->saveStamp === NULL || $this->saveGuard === NULL) {
+      throw new SaveRefusedException('MCP Tools was updated and the caches are not rebuilt yet, so this save cannot be checked. Nothing was saved. Run "drush cr" first.');
+    }
+    ($this->saveStamp)()->stamp($entity);
+    ($this->saveGuard)()->check($entity);
   }
 
   /**
@@ -63,7 +86,10 @@ final class McpToolsHooks {
    */
   #[Hook('modules_uninstalled')]
   public function modulesUninstalled(array $modules): void {
-    $config = \Drupal::configFactory()->getEditable('mcp_tools.settings');
+    if ($this->configFactory === NULL) {
+      return;
+    }
+    $config = $this->configFactory->getEditable('mcp_tools.settings');
     $chosen = $config->get('access.other_modules');
     if (!$config->isNew() && is_array($chosen) && array_intersect($chosen, $modules) !== []) {
       $config->set('access.other_modules', array_values(array_diff($chosen, $modules)))->save();

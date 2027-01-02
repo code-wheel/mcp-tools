@@ -433,14 +433,7 @@ class MigrateImport {
   }
 
   /**
-   * How many nodes an undo of this import would delete.
-   */
-  public function madeCount(string $id): int {
-    return (int) $this->migrationManager->createInstance($id)->getIdMap()->importedCount();
-  }
-
-  /**
-   * Undoes an import: deletes the nodes it made, keeps the ones it updated.
+   * Undoes an import: deletes what it made, keeps what it only updated.
    *
    * @return bool
    *   Whether the rollback completed.

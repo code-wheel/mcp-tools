@@ -7,7 +7,9 @@ namespace Drupal\mcp_tools_oauth\Hook;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\mcp_tools_oauth\Cimd\CimdClients;
 use Drupal\mcp_tools_oauth\Cimd\ClientDocument;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Hooks of MCP Tools OAuth.
@@ -15,6 +17,18 @@ use Drupal\mcp_tools_oauth\Cimd\ClientDocument;
 final class McpToolsOauthHooks {
 
   use StringTranslationTrait;
+
+  /**
+   * Constructs the hooks.
+   *
+   * Not optional: without it the consent page could not say where an app is
+   * from, and asked for a yes all the same. Between an update and the cache
+   * rebuild that page is an error.
+   */
+  public function __construct(
+    #[Autowire(service: 'mcp_tools_oauth.cimd_clients')]
+    private readonly CimdClients $clients,
+  ) {}
 
   /**
    * Says on the consent page where such a client is from and where it goes.
@@ -32,7 +46,7 @@ final class McpToolsOauthHooks {
       return;
     }
     $clientId = (string) $request->getClient()->getIdentifier();
-    if (!\Drupal::service('mcp_tools_oauth.cimd_clients')->isManaged($clientId)) {
+    if (!$this->clients->isManaged($clientId)) {
       return;
     }
     // A login that names no redirect address goes to the client's one.

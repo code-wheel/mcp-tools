@@ -174,4 +174,24 @@ final class RemoteCommandsKernelTest extends KernelTestBase {
     $this->assertStringContainsString('wrtie', $out);
   }
 
+  /**
+   * A --ttl that is no whole number of seconds is said, and no key is made.
+   *
+   * "never" and "abc" made a key that never expires, "30d" one of 30 seconds.
+   */
+  public function testATtlThatIsNoNumberOfSeconds(): void {
+    $manager = $this->container->get('mcp_tools_remote.api_key_manager');
+    foreach (['never', 'abc', '30d', '1.5', '-60', '1e3'] as $ttl) {
+      [$code, $out] = $this->runCommand('mcp-tools:remote-key-create', ['--ttl' => $ttl]);
+      $this->assertSame([], $manager->listKeys(), "--ttl=$ttl made a key.");
+      $this->assertSame(1, $code, $ttl);
+      $this->assertStringContainsString('seconds', $out);
+    }
+    foreach (['0', NULL] as $ttl) {
+      [$code] = $this->runCommand('mcp-tools:remote-key-create', ['--ttl' => $ttl]);
+      $this->assertSame(0, $code);
+    }
+    $this->assertSame([NULL, NULL], array_values(array_column($manager->listKeys(), 'expires')));
+  }
+
 }

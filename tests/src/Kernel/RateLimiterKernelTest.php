@@ -7,6 +7,8 @@ namespace Drupal\Tests\mcp_tools\Kernel;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Core\Session\UserSession;
+use Symfony\Component\HttpFoundation\Request;
 use Drupal\mcp_tools\Service\RateLimiter;
 
 /**
@@ -259,6 +261,96 @@ class RateLimiterKernelTest extends KernelTestBase {
     $result2 = $this->rateLimiter->checkReadLimit('content_search');
     $this->assertFalse($result2['allowed']);
     $this->assertArrayHasKey('retry_after', $result2);
+  }
+
+  /**
+   * A signed-in user without a client id is counted by account, not address.
+   *
+   * Counted by IP alone, as through MCP Server or the AI bridge, a new
+   * address was a fresh limit, and two people behind one address shared one.
+   */
+  public function testASignedInUserIsCountedByAccount(): void {
+    $this->config('mcp_tools.settings')
+      ->set('rate_limiting.enabled', TRUE)
+      ->set('rate_limiting.max_writes_per_minute', 1)
+      ->save();
+    $limiter = $this->limiter(FALSE);
+    $write = function (int $uid, string $ip, string $client = '') use ($limiter): bool {
+      $this->container->get('current_user')->setAccount(new UserSession(['uid' => $uid]));
+      $request = Request::create('/', 'POST', [], [], [], ['REMOTE_ADDR' => $ip]);
+      if ($client !== '') {
+        $request->attributes->set('mcp_tools.client_id', $client);
+      }
+      $this->container->get('request_stack')->push($request);
+      $allowed = $limiter->checkLimit('write')['allowed'];
+      $this->container->get('request_stack')->pop();
+      return $allowed;
+    };
+
+    $this->assertTrue($write(5, '192.0.2.1'));
+    $this->assertFalse($write(5, '192.0.2.2'), 'A new address was a fresh limit.');
+    $this->assertTrue($write(6, '192.0.2.1'), 'Two users behind one address shared a limit.');
+    // The server's client id still comes first.
+    $this->assertTrue($write(5, '192.0.2.1', 'key-a'));
+    // Anonymous stays by address.
+    $this->assertTrue($write(0, '192.0.2.1'));
+    $this->assertFalse($write(0, '192.0.2.1'));
+    $this->assertTrue($write(0, '192.0.2.2'));
+  }
+
+  /**
+   * On the command line one reset is for every user, as Drush runs as none.
+   *
+   * Drush gives each command a request, so a STDIO server had one too. Was
+   * it counted by account, "drush mcp:reset-limits" said it had reset the
+   * limits and had not.
+   */
+  public function testAResetOnTheCommandLineReachesTheServer(): void {
+    $this->config('mcp_tools.settings')
+      ->set('rate_limiting.enabled', TRUE)
+      ->set('rate_limiting.max_writes_per_minute', 1)
+      ->save();
+    $this->container->get('request_stack')->push(Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => '127.0.0.1']));
+    $limiter = $this->container->get('mcp_tools.rate_limiter');
+    $this->container->get('current_user')->setAccount(new UserSession(['uid' => 5]));
+    $this->assertTrue($limiter->checkLimit('write')['allowed']);
+    $this->assertFalse($limiter->checkLimit('write')['allowed']);
+
+    $this->container->get('current_user')->setAccount(new UserSession(['uid' => 0]));
+    $limiter->resetLimits();
+    $this->container->get('current_user')->setAccount(new UserSession(['uid' => 5]));
+    $allowed = $limiter->checkLimit('write')['allowed'];
+    $this->container->get('request_stack')->pop();
+    $this->assertTrue($allowed, 'The reset did not reach the server of another user.');
+  }
+
+  /**
+   * The limiter, as on the command line or as behind a web server.
+   */
+  private function limiter(bool $commandLine): RateLimiter {
+    return new class(
+      $commandLine,
+      $this->container->get('config.factory'),
+      $this->container->get('state'),
+      $this->container->get('request_stack'),
+      $this->container->get('private_key'),
+      $this->container->get('lock'),
+      $this->container->get('keyvalue'),
+      $this->container->get('current_user'),
+    ) extends RateLimiter {
+
+      public function __construct(private readonly bool $asCommandLine, mixed ...$services) {
+        parent::__construct(...$services);
+      }
+
+      /**
+       * {@inheritdoc}
+       */
+      protected function onCommandLine(): bool {
+        return $this->asCommandLine;
+      }
+
+    };
   }
 
 }

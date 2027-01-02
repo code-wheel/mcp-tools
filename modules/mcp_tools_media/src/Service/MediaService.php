@@ -38,6 +38,27 @@ class MediaService {
   private const MAX_UPLOAD_BYTES = 10485760;
 
   /**
+   * Folders at the top of a stream that Drupal writes itself.
+   *
+   * Image derivatives, CSS and JavaScript aggregates, compiled PHP and
+   * interface translations; "config_*" holds configuration.
+   */
+  private const DRUPALS_DIRECTORIES = ['styles', 'css', 'js', 'php', 'translations'];
+
+  /**
+   * What a caller is told of such a folder.
+   */
+  public const DRUPALS_DIRECTORY_ERROR = 'Invalid directory: Drupal writes styles, css, js, php, translations and config_* itself. Use another folder, for example public://mcp-uploads. Nothing was saved.';
+
+  /**
+   * Whether a stream wrapper directory is inside one of Drupal's own.
+   */
+  public static function isDrupalsDirectory(string $directory): bool {
+    $top = strtolower(explode('/', ltrim((string) substr($directory, (int) strpos($directory, '://') + 3), '/'))[0]);
+    return in_array($top, self::DRUPALS_DIRECTORIES, TRUE) || str_starts_with($top, 'config_');
+  }
+
+  /**
    * The extensions an upload may have: images, documents, audio and video.
    *
    * No markup that a browser runs: not html, xhtml, svg, xml or js.
@@ -233,6 +254,9 @@ class MediaService {
           'success' => FALSE,
           'error' => 'Invalid directory. Only public:// and private:// stream wrappers allowed.',
         ];
+      }
+      if (self::isDrupalsDirectory($directory)) {
+        return ['success' => FALSE, 'error' => self::DRUPALS_DIRECTORY_ERROR];
       }
 
       // Support data URIs (data:*;base64,...) by stripping the prefix.

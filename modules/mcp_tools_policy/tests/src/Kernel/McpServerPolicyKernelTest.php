@@ -336,11 +336,9 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
    * And 1 is not "1": JSON-RPC keeps them apart, so this does too.
    */
   public function testCallsThatShareAnId(): void {
-    $this->assertTrue($this->post([
-      $this->call('foreign_test_write', 5),
-      $this->call('foreign_test_write', 5),
-      $this->call('foreign_test_write', '5'),
-    ])['reached']);
+    foreach ([5, 5, '5'] as $id) {
+      $this->assertTrue($this->post($this->call('foreign_test_write', $id))['reached']);
+    }
 
     $this->ended('foreign_test_write', 5, FALSE);
     $this->ended('foreign_test_write', 5, TRUE);
@@ -376,34 +374,64 @@ final class McpServerPolicyKernelTest extends KernelTestBase {
   }
 
   /**
-   * Several messages in one POST: one refusal stops all of them.
+   * Several messages in one POST are refused, and none of them runs.
    *
-   * MCP Server would run the others, and this module cannot answer for
-   * part of a POST. So none runs, every request in it gets an answer, and
-   * what was counted for the others is given back.
+   * MCP SDK 0.9 runs them one after the other in one request: a cache clear
+   * among them rebuilds the container, and the call after it ran with all
+   * its user may do, not with what the token allows.
    */
-  public function testABatchWithARefusedCall(): void {
+  public function testABatchIsRefused(): void {
     $this->config('mcp_tools.settings')
       ->set('rate_limiting.enabled', TRUE)
       ->set('rate_limiting.max_writes_per_minute', 1)
       ->save();
 
-    $answer = $this->post([
-      $this->call('foreign_test_write', 'a'),
-      $this->call('foreign_test_write', 'b'),
-      ['jsonrpc' => '2.0', 'id' => 'c', 'method' => 'tools/list'],
-      ['jsonrpc' => '2.0', 'method' => 'notifications/progress'],
-    ]);
-    $this->assertFalse($answer['reached']);
-    $this->assertSame(200, $answer['status']);
-    $byId = array_column($answer['body'], NULL, 'id');
-    $this->assertSame(['a', 'b', 'c'], array_keys($byId));
-    $this->assertStringContainsStringIgnoringCase('rate limit', $byId['b']['result']['content'][0]['text']);
-    $this->assertArrayHasKey('error', $byId['a']);
-    $this->assertArrayHasKey('error', $byId['c']);
+    $batches = [
+      'two reads' => [$this->call('foreign_test_read', 1), $this->call('foreign_test_read', 2)],
+      'one call' => [$this->call('foreign_test_read', 1)],
+      'two writes, a list and a notification' => [
+        $this->call('foreign_test_write', 'a'),
+        $this->call('foreign_test_write', 'b'),
+        ['jsonrpc' => '2.0', 'id' => 'c', 'method' => 'tools/list'],
+        ['jsonrpc' => '2.0', 'method' => 'notifications/progress'],
+      ],
+    ];
+    foreach ($batches as $what => $batch) {
+      $answer = $this->post($batch);
+      $this->assertFalse($answer['reached'], "MCP Server got a batch: $what.");
+      $this->assertSame(400, $answer['status'], $what);
+      $this->assertSame(-32600, $answer['body']['error']['code'] ?? NULL, $what);
+    }
+    $this->assertCount(0, $this->auditLines());
 
-    // The write that was let in and then not run did not use the limit up.
+    // Nothing of it was counted: the one write of this minute is there.
     $this->assertTrue($this->post($this->call('foreign_test_write', 'd'))['reached']);
+    $this->assertFalse($this->post($this->call('foreign_test_write', 'e'))['reached']);
+  }
+
+  /**
+   * A tool MCP Server offers under another name is judged by that name.
+   *
+   * MCP Server 2.0.0-beta9 and later lets a ToolBuildEvent subscriber rename
+   * a tool. The plugin ID then named nothing, and the call ran unjudged.
+   */
+  public function testARenamedToolIsJudged(): void {
+    $manager = $this->container->get('plugin.manager.mcp_server.tool');
+    if (!method_exists($manager, 'getDefinitionByPublicName')) {
+      $this->markTestSkipped('This MCP Server cannot rename a tool.');
+    }
+    $plugin = $this->wireName('foreign_test_write');
+    $this->container->get('event_dispatcher')->addListener('Drupal\mcp_server\Event\ToolBuildEvent', static function (object $event) use ($plugin): void {
+      if ($event->getPublicName() === $plugin) {
+        $event->setPublicName('renamed_write');
+      }
+    });
+    $manager->clearCachedDefinitions();
+    $this->assertNotNull($manager->getDefinitionByPublicName('renamed_write'), 'The tool was not renamed.');
+    $this->config('mcp_tools.settings')->set('access.read_only_mode', TRUE)->save();
+
+    $answer = $this->post(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'renamed_write', 'arguments' => []]]);
+    $this->assertFalse($answer['reached'], 'A write under its new name passed read-only mode.');
   }
 
   /**

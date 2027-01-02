@@ -108,6 +108,7 @@ class DrupalToolProvider implements ToolProviderInterface {
     // Our server runs gateway calls through ToolApiCallToolHandler. This
     // method is for code that uses the gateway library's own classes. It
     // goes the same way: Tool API's runner, with the site's rules around it.
+    // From the container of now, as ToolApiCallToolHandler::policy() has it.
     try {
       $definition = $this->toolManager->getDefinition($pluginId);
       assert($definition instanceof ToolDefinition);

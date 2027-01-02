@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_menus\Service;
 
+use Drupal\mcp_tools\Service\FieldValue;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Menu\MenuLinkManagerInterface;
 use Drupal\Core\Url;
@@ -367,6 +368,16 @@ class MenuManagementService {
       ];
     }
 
+    foreach (['enabled', 'expanded'] as $key) {
+      if (isset($updates[$key]) && ($updates[$key] = FieldValue::yesOrNo($updates[$key])) === NULL) {
+        return [
+          'success' => FALSE,
+          'error' => "$key takes true or false. Nothing was changed.",
+          'code' => 'VALIDATION_ERROR',
+        ];
+      }
+    }
+
     // Drupal's access, as on the site itself (EntityAccess).
     if (($denied = EntityAccess::denied($menuLink, 'update')) !== NULL) {
       return $denied;
@@ -377,7 +388,7 @@ class MenuManagementService {
         $menuLink->set('title', $updates['title']);
       }
       if (isset($updates['enabled'])) {
-        $menuLink->set('enabled', (bool) $updates['enabled']);
+        $menuLink->set('enabled', $updates['enabled']);
       }
       if (array_key_exists('parent', $updates)) {
         // Empty is the top of the menu.

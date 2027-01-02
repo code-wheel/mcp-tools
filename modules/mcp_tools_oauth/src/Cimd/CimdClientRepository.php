@@ -28,7 +28,13 @@ final class CimdClientRepository implements ClientRepositoryInterface {
     if (!$this->clients->prepare($clientIdentifier)) {
       return NULL;
     }
-    return $this->inner->getClientEntity($clientIdentifier);
+    $client = $this->inner->getClientEntity($clientIdentifier);
+    // Simple OAuth finds an ID whatever its letter case; our limits know
+    // the exact one only. So a client made here is found by that alone.
+    if ($client !== NULL && $client->getIdentifier() !== $clientIdentifier && $this->clients->hasRecord($client->getIdentifier())) {
+      return NULL;
+    }
+    return $client;
   }
 
   /**
@@ -38,7 +44,7 @@ final class CimdClientRepository implements ClientRepositoryInterface {
     // The OAuth server asks this only of a client with a secret, which a
     // client known by its document is not. One that sends a secret anyway
     // is refused before, in CimdAuthorizeSubscriber.
-    return $this->clients->prepare($clientIdentifier) && $this->inner->validateClient($clientIdentifier, $clientSecret, $grantType);
+    return $this->getClientEntity($clientIdentifier) !== NULL && $this->inner->validateClient($clientIdentifier, $clientSecret, $grantType);
   }
 
 }

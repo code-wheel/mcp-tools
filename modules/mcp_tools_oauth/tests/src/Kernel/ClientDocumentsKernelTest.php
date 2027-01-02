@@ -535,7 +535,7 @@ final class ClientDocumentsKernelTest extends KernelTestBase {
     unset($query['redirect_uri']);
     $request = $server->validateAuthorizationRequest($this->container->get('psr7.http_message_factory')->createRequest(Request::create('/oauth/authorize', 'GET', $query)));
     $page = [];
-    (new McpToolsOauthHooks())->consentPage($page, (new FormState())->addBuildInfo('args', [$server, $request]));
+    $this->container->get(McpToolsOauthHooks::class)->consentPage($page, (new FormState())->addBuildInfo('args', [$server, $request]));
     $shown = strip_tags(implode(' | ', array_map('strval', $page['mcp_tools_oauth_client']['#items'] ?? [])));
     $this->assertStringContainsString('sent to 127.0.0.1', $shown, 'The consent page does not say where the login goes.');
     $this->assertCount(3, $page['mcp_tools_oauth_client']['#items'], 'A login that goes to this computer has no warning.');
@@ -667,14 +667,14 @@ final class ClientDocumentsKernelTest extends KernelTestBase {
     $this->assertTrue($this->container->get('module_handler')->hasImplementations('form_simple_oauth_authorize_form_alter', 'mcp_tools_oauth'));
     $page = [];
     $state = (new FormState())->addBuildInfo('args', [$server, $request]);
-    (new McpToolsOauthHooks())->consentPage($page, $state);
+    $this->container->get(McpToolsOauthHooks::class)->consentPage($page, $state);
     $shown = strip_tags(implode(' | ', array_map('strval', $page['mcp_tools_oauth_client']['#items'] ?? [])));
     $this->assertStringContainsString(self::CLIENT, $shown, 'The consent page does not show the address of the document.');
     $this->assertStringContainsString('sent to app.example', $shown, 'The consent page does not show where the login goes.');
     $this->assertCount(2, $page['mcp_tools_oauth_client']['#items']);
     $local = $server->validateAuthorizationRequest($this->container->get('psr7.http_message_factory')->createRequest(Request::create('/oauth/authorize', 'GET', $this->login(['redirect_uri' => 'http://127.0.0.1:3000/callback']))));
     $page = [];
-    (new McpToolsOauthHooks())->consentPage($page, (new FormState())->addBuildInfo('args', [$server, $local]));
+    $this->container->get(McpToolsOauthHooks::class)->consentPage($page, (new FormState())->addBuildInfo('args', [$server, $local]));
     $this->assertCount(3, $page['mcp_tools_oauth_client']['#items'] ?? [], 'A login that goes to this computer has no warning.');
 
     // The answer to the client says who gave it.
@@ -730,6 +730,88 @@ final class ClientDocumentsKernelTest extends KernelTestBase {
     $request->headers->set('Accept', 'application/json, text/event-stream');
     $request->headers->set('Authorization', 'Bearer ' . $bearer);
     return $this->container->get('http_kernel')->handle($request);
+  }
+
+  /**
+   * The client's address in other letters is not a way past its scopes.
+   *
+   * Simple OAuth finds a client ID whatever its letter case, and the limit
+   * on scopes knew it only as the document has it: the same client, asked
+   * for as HTTPS://... or with another case in its path, got any scope.
+   */
+  public function testTheAddressInAnotherCaseIsNotTheClient(): void {
+    $this->turnOn();
+    $this->answer();
+    $this->assertNotNull($this->client());
+    $kernel = $this->container->get('http_kernel');
+    foreach (['HTTPS://app.example/oauth/client.json', 'https://APP.example/oauth/client.json', 'https://app.example/OAuth/client.json'] as $variant) {
+      $response = $kernel->handle(Request::create('/oauth/authorize', 'GET', $this->login(['client_id' => $variant, 'scope' => 'site:admin'])));
+      $this->assertGreaterThanOrEqual(400, $response->getStatusCode(), "$variant got a scope the site does not give such clients: " . $response->headers->get('Location'));
+      $this->assertNull($this->client($variant), "$variant was taken for the client.");
+    }
+    // The client itself is still taken.
+    $this->assertNotNull($this->client());
+  }
+
+  /**
+   * Nor once its host is taken away, while its record is still there.
+   */
+  public function testAnotherCaseOfATakenAwayClientIsRefused(): void {
+    $this->turnOn();
+    $this->answer();
+    $this->assertNotNull($this->client());
+    // By settings.php, which removes no record.
+    $GLOBALS['config']['mcp_tools_oauth.settings']['cimd']['hosts'] = ['another.example'];
+    $this->container->get('config.factory')->reset('mcp_tools_oauth.settings');
+    $this->assertNotNull($this->record());
+    $clients = $this->container->get('simple_oauth.repositories.client');
+    foreach ([self::CLIENT, 'HTTPS://app.example/oauth/client.json', 'https://app.example/OAuth/client.json'] as $variant) {
+      $this->assertNull($this->client($variant), "$variant was taken for the client.");
+      $this->assertFalse($clients->validateClient($variant, NULL, 'authorization_code'), "$variant passed as the client.");
+    }
+
+    // A client a person registered keeps Simple OAuth's own rule.
+    Consumer::create(['client_id' => 'By-Hand', 'label' => 'By hand', 'grant_types' => ['authorization_code']])->save();
+    $this->assertNotNull($this->client('by-hand'));
+  }
+
+  /**
+   * A client an administrator unpublished stays so when its document changes.
+   */
+  public function testAnUnpublishedClientStaysUnpublished(): void {
+    $this->turnOn();
+    $this->answer();
+    $this->assertNotNull($this->client());
+    $this->record()->set('status', FALSE)->save();
+
+    $this->expire();
+    $this->answer(['redirect_uris' => ['https://app.example/callback2']]);
+    $this->assertNull($this->client(), 'A changed document published the client again.');
+    $this->assertSame(['https://app.example/callback2'], array_column($this->record()->get('redirect')->getValue(), 'value'));
+    $this->assertFalse((bool) $this->record()->get('status')->value);
+  }
+
+  /**
+   * Nor does it come back when its document went away for a while.
+   *
+   * Who publishes the document decides that: gone once, then there again.
+   */
+  public function testAnUnpublishedClientStaysSoWhenItsDocumentWasGone(): void {
+    $this->turnOn();
+    $this->answer();
+    $this->assertNotNull($this->client());
+    $this->record()->set('status', FALSE)->save();
+
+    foreach ([404 => 0, 503 => 86401] as $status => $age) {
+      $this->expire($age);
+      $this->answer($status);
+      $this->assertNull($this->client());
+      $this->assertNotNull($this->record(), "HTTP $status removed the client an administrator unpublished.");
+      $this->expire();
+      $this->answer();
+      $this->assertNull($this->client(), "The client was published again after HTTP $status.");
+      $this->assertFalse((bool) $this->record()->get('status')->value);
+    }
   }
 
 }

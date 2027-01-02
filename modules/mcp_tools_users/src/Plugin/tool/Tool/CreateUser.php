@@ -132,7 +132,7 @@ class CreateUser extends McpToolsToolBase implements AsksFirstInterface {
       $options['roles'] = $input['roles'];
     }
     if (isset($input['status'])) {
-      $options['status'] = (bool) $input['status'];
+      $options['status'] = $input['status'];
     }
 
     return $this->userService->createUser($username, $email, $options);

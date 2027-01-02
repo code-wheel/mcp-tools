@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_undo;
 
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityListBuilder;
+use Drupal\Core\Entity\EntityStorageInterface;
+use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Url;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * The tool calls that changed something, newest first, with an undo.
@@ -18,6 +22,17 @@ class McpToolCallListBuilder extends EntityListBuilder {
    * {@inheritdoc}
    */
   protected $limit = 50;
+
+  public function __construct(EntityTypeInterface $entity_type, EntityStorageInterface $storage, protected DateFormatterInterface $dateFormatter) {
+    parent::__construct($entity_type, $storage);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function createInstance(ContainerInterface $container, EntityTypeInterface $entity_type): static {
+    return new static($entity_type, $container->get('entity_type.manager')->getStorage($entity_type->id()), $container->get('date.formatter'));
+  }
 
   /**
    * {@inheritdoc}
@@ -44,7 +59,7 @@ class McpToolCallListBuilder extends EntityListBuilder {
   public function buildRow(EntityInterface $entity): array {
     $owner = $entity->get('uid')->entity;
     return [
-      'time' => \Drupal::service('date.formatter')->format((int) $entity->get('created')->value, 'short'),
+      'time' => $this->dateFormatter->format((int) $entity->get('created')->value, 'short'),
       'user' => $owner ? $owner->getDisplayName() : $this->t('Anonymous'),
       'summary' => (string) $entity->get('summary')->value,
       'state' => $entity->get('state')->value === 'undone' ? $this->t('Undone') : $this->t('Applied'),

@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_tools\Tool\McpToolsToolBase;
+use Drupal\mcp_tools_scheduler\Service\SchedulerService;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
@@ -262,4 +263,102 @@ final class SchedulerModeratedKernelTest extends KernelTestBase {
       $this->assertNotNull($why, "Nobody is asked for '$given'.");
     }
   }
+
+  /**
+   * The dates are shown to who Scheduler shows them to.
+   *
+   * Its list of what waits asks "view scheduled content", and a user's own
+   * tab "schedule publishing of nodes" too: anyone who may view a page
+   * was told when it is published and taken down.
+   */
+  public function testTheDatesAreShownAsSchedulerShowsThem(): void {
+    $this->withScheduler();
+    $when = $this->container->get('datetime.time')->getRequestTime() + 86400;
+    $node = Node::create(['type' => 'page', 'title' => 'Sale ends', 'status' => 1, 'unpublish_on' => $when]);
+    $node->save();
+    $service = $this->container->get('mcp_tools_scheduler.scheduler');
+
+    $this->setUpCurrentUser([], ['access content']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read']);
+    foreach (['get' => $service->getSchedule('node', (int) $node->id()), 'list' => $service->getScheduledContent('all')] as $what => $result) {
+      $this->assertSame('ACCESS_DENIED', $result['code'] ?? NULL, "$what: " . json_encode($result));
+      $this->assertStringNotContainsString((string) $when, json_encode($result));
+    }
+
+    // Who schedules their own content sees their own dates, no others'.
+    $author = $this->createUser(['access content', 'schedule publishing of nodes']);
+    $own = Node::create(['type' => 'page', 'title' => 'My offer', 'status' => 1, 'uid' => $author->id(), 'unpublish_on' => $when]);
+    $own->save();
+    $this->setCurrentUser($author);
+    $listed = json_encode($service->getScheduledContent('all'));
+    $this->assertStringContainsString('My offer', $listed);
+    $this->assertStringNotContainsString('Sale ends', $listed);
+    $this->assertTrue($service->getSchedule('node', (int) $own->id())['success']);
+    $this->assertSame('ACCESS_DENIED', $service->getSchedule('node', (int) $node->id())['code'] ?? NULL);
+
+    $this->setUpCurrentUser([], ['access content', 'view scheduled content']);
+    $this->assertSame($when, $service->getSchedule('node', (int) $node->id())['data']['unpublish_on']['timestamp']);
+    $this->assertStringContainsString('Sale ends', json_encode($service->getScheduledContent('all')));
+  }
+
+  /**
+   * A short list has the user's own dates, and says when there are more.
+   *
+   * Others' pages that are published earlier filled the list, and were then
+   * taken out of it: it was empty, and said there was no more.
+   */
+  public function testAShortListHasTheUsersOwnDates(): void {
+    $this->withScheduler();
+    $when = $this->container->get('datetime.time')->getRequestTime() + 86400;
+    foreach (range(1, 60) as $n) {
+      Node::create(['type' => 'page', 'title' => "Other $n", 'status' => 1, 'unpublish_on' => $when + $n])->save();
+    }
+    $author = $this->createUser(['access content', 'schedule publishing of nodes']);
+    foreach ([1, 2, 3] as $n) {
+      Node::create(['type' => 'page', 'title' => "Mine $n", 'status' => 1, 'uid' => $author->id(), 'unpublish_on' => $when + 100 + $n])->save();
+    }
+    $service = $this->container->get('mcp_tools_scheduler.scheduler');
+    $admin = $this->container->get('current_user')->getAccount();
+    $this->setCurrentUser($author);
+    foreach (['unpublish', 'all'] as $type) {
+      $first = $service->getScheduledContent($type, 2)['data'];
+      $this->assertSame(['Mine 1', 'Mine 2'], array_column($first['items'], 'title'), $type);
+      $this->assertTrue($first['pagination']['has_more'], "$type: a third one waits.");
+      $rest = $service->getScheduledContent($type, 2, 2)['data'];
+      $this->assertSame(['Mine 3'], array_column($rest['items'], 'title'), $type);
+      $this->assertFalse($rest['pagination']['has_more'], $type);
+    }
+    // One kind alone never said there was more, to anyone.
+    $this->setCurrentUser($admin);
+    $this->assertTrue($service->getScheduledContent('unpublish', 2)['data']['pagination']['has_more']);
+    $this->assertFalse($service->getScheduledContent('unpublish', 63)['data']['pagination']['has_more']);
+  }
+
+  /**
+   * The search for one's own dates ends, and says so only where it must.
+   *
+   * With as many dates as it looks through and not one more, it said that
+   * there are more.
+   */
+  public function testTheSearchForOwnDatesEnds(): void {
+    $this->withScheduler();
+    $when = $this->container->get('datetime.time')->getRequestTime() + 86400;
+    foreach (range(1, 4) as $n) {
+      Node::create(['type' => 'page', 'title' => "Other $n", 'status' => 1, 'unpublish_on' => $when + $n])->save();
+    }
+    $author = $this->createUser(['access content', 'schedule publishing of nodes']);
+    $this->setCurrentUser($author);
+    $arguments = array_map($this->container->get(...), ['entity_type.manager', 'mcp_tools.access_manager', 'mcp_tools.audit_logger', 'datetime.time', 'config.factory', 'content_moderation.moderation_information', 'current_user']);
+    $service = new class(...$arguments) extends SchedulerService {
+
+      protected const SCANNED = 4;
+
+    };
+    $none = $service->getScheduledContent('unpublish', 2);
+    $this->assertSame([[], FALSE], [$none['data']['items'] ?? NULL, $none['data']['pagination']['has_more'] ?? NULL], json_encode($none));
+
+    Node::create(['type' => 'page', 'title' => 'Mine', 'status' => 1, 'uid' => $author->id(), 'unpublish_on' => $when + 100])->save();
+    $this->assertSame('TOO_MANY', $service->getScheduledContent('unpublish', 2)['code'] ?? NULL);
+  }
+
 }

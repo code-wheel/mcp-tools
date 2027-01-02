@@ -46,9 +46,9 @@ passed there with the official JavaScript and Python clients.
 the connections, it puts our rules in front of that server's endpoint.
 It runs wherever MCP Server and its bridge run.
 
-Every submodule is marked experimental in Drupal while MCP Tools is in
-beta; the base module is not. `mcp_tools_mcp_server` (MCP Server 1.x) is
-marked deprecated.
+The base module and every submodule are marked experimental in Drupal while
+MCP Tools is in beta. `mcp_tools_mcp_server` (MCP Server 1.x) is marked
+deprecated.
 
 ## Where to use it
 
@@ -167,32 +167,33 @@ What we ran on Drupal 12.0.1 (2026-12-22): our unit and kernel tests (PHP
 8.5), with the submodules for Pathauto, Migrate Plus, Search API, Trash,
 Metatag, Redirect (1.14.0), Drupal AI (1.6.0) and `mcp_tools_policy` (MCP
 Server 2.0.0-beta9 and its Tool Bridge 1.0.0-beta7) on their Drupal 12
-releases. On 12.0.0-beta2 and 12.0.0-rc1
+releases. Since 2027-01-01 also `mcp_tools_paragraphs` with Paragraphs
+1.24.0, the first release that allows Drupal 12, and the translation
+tests that need it, and `mcp_tools_ultimate_cron` with Ultimate Cron
+2.0.0-rc1, its first release that does. On 12.0.0-beta2 and 12.0.0-rc1
 also: a new site built with these steps, our server over STDIO and HTTP
 with the official JavaScript and Python clients. On rc1 also the tests
 of `mcp_tools_ai` with Drupal AI 1.6.0-beta1 (on a new site with
 `field_validation` 3.0.2 and no lenient entry for it, 2026-12-08), and of the submodules for
 Pathauto, Migrate Plus, Search API, Trash and Metatag (2.2.8) with their
-Drupal 12 releases. On 12.0.1 (2026-12-29), with Tool API's unreleased
-1.0.x branch, we called every tool whose module runs there: 223 tools,
-Paragraphs and Entity Clone among them.
+Drupal 12 releases. On 12.0.1 (2027-01-01), with Tool API's unreleased
+1.0.x branch, we called every tool whose module runs there: 229 tools,
+Paragraphs, Ultimate Cron and Entity Clone among them.
 
 Some submodules are third-party integrations with a module that does
 not allow Drupal 12 yet (checked 2026-12-21). They can be enabled there
 once it does:
-`mcp_tools_paragraphs` (Paragraphs),
 `mcp_tools_webform` (Webform),
 `mcp_tools_scheduler` (Scheduler), `mcp_tools_sitemap` (Simple XML
-Sitemap), `mcp_tools_ultimate_cron` (Ultimate Cron),
-`mcp_tools_entity_clone` (Entity Clone), `mcp_tools_oauth` (Simple
-OAuth) and `mcp_tools_mcp_server` (MCP Server 1.x). The base module and
-the other submodules work without them.
+Sitemap), `mcp_tools_entity_clone` (Entity Clone), `mcp_tools_oauth`
+(Simple OAuth) and `mcp_tools_mcp_server` (MCP Server 1.x). The base
+module and the other submodules work without them.
 
-Do not force Webform, Scheduler, Simple XML Sitemap, Ultimate Cron or
-Consumers (which Simple OAuth needs) onto Drupal 12 with the lenient
-plugin. Their releases of 2026-12-29 use code Drupal 12 removed. With
-Webform, Scheduler or Consumers turned on, our test site stopped with a
-fatal error.
+Do not force Webform, Scheduler, Simple XML Sitemap or Consumers (which
+Simple OAuth needs) onto Drupal 12 with the lenient plugin. Their
+releases of 2026-12-29 use code Drupal 12 removed. With Webform,
+Scheduler or Consumers turned on, our test site stopped with a fatal
+error.
 
 To run the tools on Drupal 12, use MCP Tools' own server: STDIO
 (`drush mcp-tools:serve`) or the HTTP endpoint (`mcp_tools_remote`). It
@@ -478,9 +479,9 @@ Each connection has scopes: `read`, `write`, `admin`.
 
 - `read`: tools that change nothing.
 - `write`: tools that change the site.
-- `admin`: five tools that reach further (writing and applying
+- `admin`: six tools that reach further (writing and applying
   recipes, applying and exporting site templates, exporting
-  configuration), and granting a permission that Drupal marks for
+  configuration, enabling a module), and granting a permission that Drupal marks for
   trusted roles only. Give this scope only to an agent you would let
   change any config of the site.
 
@@ -661,9 +662,15 @@ run a profile. Leave it out to allow both.
 | Core views | Cannot be deleted |
 | Active themes | The default and the admin theme cannot be disabled |
 
+The user, role, menu, view and theme tools hold to this table. **A recipe
+does not:** it can change any configuration, administrator roles among it.
+Applying one needs the `admin` scope and, where tools follow Drupal's
+access, "administer modules". A recipe written through MCP asks a person
+first; one that a person put in the code base does not.
+
 ### Permissions that are not granted
 
-These are never granted through MCP, with any scope:
+The role tools never grant these, with any scope (a recipe can):
 
 - Every permission of MCP Tools itself. They say which tools a user may
   call.

@@ -5,7 +5,7 @@ Drupal Paragraphs integration for MCP Tools. Provides tools for managing paragra
 ## Requirements
 
 - MCP Tools (mcp_tools)
-- Paragraphs module (paragraphs)
+- Paragraphs module (paragraphs); on Drupal 12, 1.24 or later
 
 ## Installation
 

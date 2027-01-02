@@ -603,7 +603,8 @@ class ToolApiCallToolHandler implements RequestHandlerInterface {
    * A tool of another module may return an entity and take one (Tool
    * Belt's do). Over MCP an entity is a handle: a text Tool API keeps for
    * the user, which a later call gives back. MCP Tools' own tools take
-   * and give IDs, and never get here.
+   * and give IDs, and never get here. From the container of now: see
+   * policy().
    */
   private function entityHandles(): ?object {
     return \Drupal::hasContainer() && \Drupal::hasService('tool.entity_handle_transformer')

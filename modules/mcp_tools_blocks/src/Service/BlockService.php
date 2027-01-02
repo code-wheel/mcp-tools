@@ -63,7 +63,7 @@ class BlockService {
       $rest = str_contains($pluginId, ':') ? substr($pluginId, strpos($pluginId, ':') + 1) : '';
       // Or without its display, as views_block:newest_recipes for
       // views_block:newest_recipes-block_1.
-      $near = array_values(array_filter(array_keys($definitions), static fn(string $id): bool => ($rest !== '' && str_ends_with($id, ':' . $rest)) || str_starts_with($id, $pluginId . '-')));
+      $near = array_values(array_filter(array_keys(array_filter($definitions, $this->isPlaceable(...), ARRAY_FILTER_USE_BOTH)), static fn(string $id): bool => ($rest !== '' && str_ends_with($id, ':' . $rest)) || str_starts_with($id, $pluginId . '-')));
       // A menu's block is there once the menu is.
       if (str_starts_with($pluginId, 'system_menu_block:') && $near === []) {
         return [
@@ -75,6 +75,16 @@ class BlockService {
         'success' => FALSE,
         'error' => "Block plugin '$pluginId' not found." . ($near !== [] ? " Did you mean '" . implode("' or '", array_slice($near, 0, 3)) . "'?" : '')
           . ' mcp_list_available_blocks (with query) lists the blocks there are.',
+      ];
+    }
+
+    if (!$this->isPlaceable($definitions[$pluginId], $pluginId)) {
+      $why = str_starts_with($pluginId, 'inline_block:')
+        ? 'belongs to Layout Builder: it is made inside a layout, not placed in a theme region'
+        : 'is not one to place: Drupal\'s block page does not offer it';
+      return [
+        'success' => FALSE,
+        'error' => "Block '$pluginId' $why. Nothing was changed. mcp_list_available_blocks lists the blocks to place.",
       ];
     }
 
@@ -399,6 +409,9 @@ class BlockService {
       $blocks = [];
 
       foreach ($definitions as $pluginId => $definition) {
+        if (!$this->isPlaceable($definition, $pluginId)) {
+          continue;
+        }
         $label = (string) ($definition['admin_label'] ?? $pluginId);
         $category = (string) ($definition['category'] ?? 'Other');
         if ($query !== NULL && mb_stripos("$pluginId $label $category", $query) === FALSE) {
@@ -507,6 +520,17 @@ class BlockService {
   }
 
   /**
+   * Whether a block is one to place in a theme region.
+   *
+   * Not those Drupal's block page leaves out: the ones marked hidden, and
+   * Layout Builder's inline blocks, which a hook of that page removes. An
+   * inline block placed by a tool could be given a serialized object.
+   */
+  protected function isPlaceable(array $definition, string $pluginId): bool {
+    return empty($definition['_block_ui_hidden']) && !str_starts_with($pluginId, 'inline_block:');
+  }
+
+  /**
    * Why some settings are not the block's, or NULL when all of them are.
    *
    * Settings a block does not have were merged in and stored, and the call
@@ -522,6 +546,11 @@ class BlockService {
     if (!is_array($given)) {
       return 'settings must be an object of the block\'s own settings.';
     }
+    // Inline blocks have it among their settings, and Drupal unserializes it
+    // with any class: it is nobody's to set, wherever it is.
+    if ($this->hasKey($given, 'block_serialized')) {
+      return 'block_serialized is not a setting to set: Drupal reads it as stored PHP data. Nothing was changed.';
+    }
     // The plugin id and its provider are the block's, not settings to set.
     $settable = array_diff(array_keys($defaults), ['id', 'provider']);
     $unknown = array_values(array_diff(array_keys($given), $settable));
@@ -529,6 +558,18 @@ class BlockService {
       return NULL;
     }
     return 'This block has no setting ' . implode(', ', $unknown) . ' to set. Its settings are: ' . implode(', ', $settable) . '.';
+  }
+
+  /**
+   * Whether a key is anywhere in some settings, at any depth.
+   */
+  private function hasKey(array $values, string $name): bool {
+    foreach ($values as $key => $value) {
+      if ($key === $name || (is_array($value) && $this->hasKey($value, $name))) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**

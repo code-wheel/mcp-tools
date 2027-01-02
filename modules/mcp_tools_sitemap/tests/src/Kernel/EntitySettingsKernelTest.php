@@ -172,4 +172,42 @@ final class EntitySettingsKernelTest extends KernelTestBase {
     $this->assertTrue($service->updateSettings('default', ['global' => ['max_links' => 100]])['success']);
   }
 
+  /**
+   * "false" as text is no, and other text is refused: both were saved as yes.
+   */
+  public function testAYesOrNoGivenAsTextIsNotTakenAsYes(): void {
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('node');
+    $this->installEntitySchema('path_alias');
+    $this->installEntitySchema('simple_sitemap');
+    $this->installSchema('simple_sitemap', ['simple_sitemap', 'simple_sitemap_entity_overrides']);
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'node', 'simple_sitemap', 'mcp_tools']);
+    NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
+    $this->setUpCurrentUser([], [], TRUE);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write']);
+    $service = $this->container->get('mcp_tools_sitemap.sitemap');
+    $this->assertTrue($service->setEntitySettings('node', 'page', ['index' => FALSE, 'include_images' => FALSE])['success']);
+    foreach (['index', 'include_images'] as $key) {
+      $saved = fn(): bool => (bool) $this->config('simple_sitemap.bundle_settings.default.node.page')->get($key);
+      foreach (['off', 'hidden', '', NULL] as $given) {
+        $result = $service->setEntitySettings('node', 'page', [$key => $given]);
+        $this->assertFalse($saved(), "$key: " . json_encode($given) . ' was saved as yes.');
+        $this->assertSame($given === 'off', $result['success'], "$key: " . json_encode([$given, $result]));
+      }
+      $this->assertTrue($service->setEntitySettings('node', 'page', [$key => 1])['success']);
+      $this->assertTrue($saved());
+      $this->assertTrue($service->setEntitySettings('node', 'page', [$key => 'false'])['success']);
+      $this->assertFalse($saved(), "$key: \"false\" was saved as yes.");
+    }
+    $storage = $this->container->get('entity_type.manager')->getStorage('simple_sitemap');
+    $this->assertTrue($service->updateSettings('default', ['enabled' => FALSE])['success']);
+    foreach (['false' => TRUE, 'hidden' => FALSE, '' => FALSE] as $given => $taken) {
+      $result = $service->updateSettings('default', ['enabled' => $given]);
+      $storage->resetCache();
+      $this->assertFalse($storage->load('default')->status(), "enabled: \"$given\" turned the sitemap on.");
+      $this->assertSame($taken, $result['success'], "enabled: \"$given\": " . json_encode($result));
+    }
+  }
+
 }

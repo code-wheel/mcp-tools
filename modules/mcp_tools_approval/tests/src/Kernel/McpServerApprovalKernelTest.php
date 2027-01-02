@@ -15,6 +15,9 @@ use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use GuzzleHttp\Psr7\Response as HttpResponse;
 use GuzzleHttp\Psr7\ServerRequest;
+use Mcp\Schema\JsonRpc\Error;
+use Mcp\Schema\Request\CallToolRequest;
+use Mcp\Server\Session\SessionInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -152,8 +155,9 @@ final class McpServerApprovalKernelTest extends KernelTestBase {
     $decoded = json_decode((string) $response->getBody(), TRUE);
     $answers = [];
     foreach (array_is_list($decoded) ? $decoded : [$decoded] as $answer) {
-      // The door's own answer is JSON-RPC: a refusal, or "not run".
-      $answers[$answer['id']] = isset($answer['jsonrpc'])
+      // The door's own answer is JSON-RPC: a refusal, or an error, which has
+      // no ID when several messages came at once.
+      $answers[(string) $answer['id']] = isset($answer['jsonrpc'])
         ? ['ran' => FALSE, 'text' => (string) json_encode($answer['result'] ?? $answer['error'])]
         : ['ran' => $answer['ran'], 'text' => $answer['text']];
     }
@@ -204,35 +208,48 @@ final class McpServerApprovalKernelTest extends KernelTestBase {
   }
 
   /**
-   * Two approved calls in one POST both run, each on its own approval.
+   * Two approved calls in one POST are refused, and keep their approvals.
+   *
+   * Sent one by one, each runs on its own.
    */
   public function testTwoApprovedCallsInOnePost(): void {
-    $this->post($this->deleteRole(1, 'builder'), $this->deleteRole(2, 'other'));
+    $this->post($this->deleteRole(1, 'builder'));
+    $this->post($this->deleteRole(2, 'other'));
     $this->assertSame('pending', $this->statusOf(1));
     $this->assertSame('pending', $this->statusOf(2));
     $this->approve(1);
     $this->approve(2);
 
     $answers = $this->post($this->deleteRole(3, 'builder'), $this->deleteRole(4, 'other'));
-    $this->assertTrue($answers[3]['ran'], $answers[3]['text']);
-    $this->assertTrue($answers[4]['ran'], 'The second call of the POST lost its approval to the first: ' . $answers[4]['text']);
+    $this->assertSame([''], array_keys($answers), 'A batch has one answer, with no ID.');
+    $this->assertStringContainsString('batching is not supported', $answers['']['text']);
+    $this->assertTrue($this->exists('builder'));
+    $this->assertTrue($this->exists('other'));
+    $this->assertSame('approved', $this->statusOf(1), 'A call that never ran spent its approval.');
+    $this->assertSame('approved', $this->statusOf(2), 'A call that never ran spent its approval.');
+
+    $answers = $this->post($this->deleteRole(5, 'builder'));
+    $this->assertTrue($answers[5]['ran'], $answers[5]['text']);
+    $answers = $this->post($this->deleteRole(6, 'other'));
+    $this->assertTrue($answers[6]['ran'], 'The second call lost its approval to the first: ' . $answers[6]['text']);
     $this->assertFalse($this->exists('builder'));
     $this->assertFalse($this->exists('other'));
     $this->assertNull($this->statusOf(3));
   }
 
   /**
-   * A POST the door refuses runs nothing, and gives the approval back.
+   * A POST the door refuses runs nothing, and leaves the approval there.
    */
   public function testARefusedPostGivesTheApprovalBack(): void {
     $this->post($this->deleteRole(1, 'builder'));
     $this->approve(1);
 
-    // Sent with a call nobody approved: the door refuses the whole POST.
+    // Sent with a call nobody approved: the door refuses the whole POST, and
+    // asks nobody about either.
     $answers = $this->post($this->deleteRole(2, 'builder'), $this->deleteRole(3, 'other'));
-    $this->assertFalse($answers[2]['ran']);
-    $this->assertFalse($answers[3]['ran']);
-    $this->assertStringContainsString('approval request #2', $answers[3]['text']);
+    $this->assertSame([''], array_keys($answers), 'A batch has one answer, with no ID.');
+    $this->assertFalse($answers['']['ran']);
+    $this->assertNull($this->statusOf(2), 'A batch opened an approval request.');
     $this->assertTrue($this->exists('builder'));
     $this->assertSame('approved', $this->statusOf(1), 'A call that never ran spent its approval.');
 
@@ -240,6 +257,53 @@ final class McpServerApprovalKernelTest extends KernelTestBase {
     $this->assertTrue($answers[4]['ran'], $answers[4]['text']);
     $this->assertFalse($this->exists('builder'));
     $this->assertSame('used', $this->statusOf(1));
+  }
+
+  /**
+   * A call the MCP SDK rejects did not run: its approval stands.
+   */
+  public function testACallTheSdkRejectsKeepsTheApproval(): void {
+    $this->post($this->deleteRole(1, 'builder'));
+    $this->approve(1);
+
+    $message = $this->deleteRole(2, 'builder');
+    $handler = new class($this->container->get('event_dispatcher'), $this->createStub(SessionInterface::class), self::errorEvent()) implements RequestHandlerInterface {
+
+      public function __construct(private object $events, private SessionInterface $session, private string $errorEvent) {}
+
+      /**
+       * {@inheritdoc}
+       */
+      public function handle(ServerRequestInterface $request): ResponseInterface {
+        $message = json_decode((string) $request->getBody(), TRUE);
+        $call = (new CallToolRequest($message['params']['name'], $message['params']['arguments']))->withId($message['id']);
+        $this->events->dispatch(new ($this->errorEvent)(Error::forInvalidParams('Invalid parameters', $message['id']), $call, $this->session, NULL));
+        return new HttpResponse(200);
+      }
+
+    };
+    $this->container->get('mcp_tools_policy.mcp_server')
+      ->process(new ServerRequest('POST', 'http://localhost/mcp', ['Content-Type' => 'application/json'], (string) json_encode($message)), $handler);
+
+    $this->assertTrue($this->exists('builder'));
+    $this->assertSame('approved', $this->statusOf(1), 'A call that never ran spent its approval.');
+  }
+
+  /**
+   * The installed MCP SDK's class of its error event.
+   *
+   * Mcp\Event up to mcp/sdk 0.9, Mcp\Server\Event from 0.10.
+   *
+   * @return class-string
+   *   The class name.
+   */
+  private static function errorEvent(): string {
+    foreach (['Mcp\Server\Event\ErrorEvent', 'Mcp\Event\ErrorEvent'] as $class) {
+      if (class_exists($class)) {
+        return $class;
+      }
+    }
+    throw new \LogicException('mcp/sdk has no ErrorEvent');
   }
 
 }

@@ -11,6 +11,7 @@ use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\mcp_tools\Service\EntityAccess;
 use Drupal\mcp_tools\Service\AccessManager;
 use Drupal\mcp_tools\Service\AuditLogger;
+use Drupal\mcp_tools\Service\FieldValue;
 use Drupal\simple_sitemap\Manager\Generator;
 use Drupal\simple_sitemap\Queue\QueueWorker;
 
@@ -275,6 +276,14 @@ class SitemapService {
         ];
       }
       $settings['global'] = $global;
+      // Cast, any text is yes: "false" turned the sitemap on.
+      if (array_key_exists('enabled', $settings) && ($settings['enabled'] = FieldValue::yesOrNo($settings['enabled'])) === NULL) {
+        return [
+          'success' => FALSE,
+          'error' => 'enabled takes true or false. Nothing was changed.',
+          'code' => 'VALIDATION_ERROR',
+        ];
+      }
 
       // Update global settings if provided.
       if (!empty($settings['global'])) {
@@ -288,9 +297,9 @@ class SitemapService {
 
       // Update sitemap enabled status.
       if (isset($settings['enabled'])) {
-        $sitemap->setStatus((bool) $settings['enabled']);
+        $sitemap->setStatus($settings['enabled']);
         $sitemap->save();
-        $updatedSettings['enabled'] = (bool) $settings['enabled'];
+        $updatedSettings['enabled'] = $settings['enabled'];
       }
 
       // Update sitemap label.
@@ -532,6 +541,16 @@ class SitemapService {
       $bundleSettings = array_intersect_key($settings, array_flip($keys));
       if ($bundleSettings === []) {
         return ['success' => FALSE, 'error' => 'Give at least one of index, priority, changefreq, include_images.'];
+      }
+
+      foreach (['index', 'include_images'] as $key) {
+        if (array_key_exists($key, $bundleSettings) && ($bundleSettings[$key] = FieldValue::yesOrNo($bundleSettings[$key])) === NULL) {
+          return [
+            'success' => FALSE,
+            'error' => "$key takes true or false. Nothing was changed.",
+            'code' => 'VALIDATION_ERROR',
+          ];
+        }
       }
 
       // Validate priority.

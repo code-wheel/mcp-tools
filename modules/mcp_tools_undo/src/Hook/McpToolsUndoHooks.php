@@ -7,6 +7,10 @@ namespace Drupal\mcp_tools_undo\Hook;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\mcp_tools\Service\McpToolCallContext;
+use Drupal\mcp_tools\Service\SaveRefusedException;
+use Drupal\mcp_tools_undo\Service\ChangeJournal;
+use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 
 /**
  * Writes down what a tool call changes, so that it can be undone.
@@ -14,12 +18,24 @@ use Drupal\Core\Hook\Attribute\Hook;
 final class McpToolsUndoHooks {
 
   /**
+   * Constructs the hooks.
+   *
+   * Optional, as in the base module's hooks: before the cache rebuild that
+   * follows an update, Drupal makes this class without arguments, and each
+   * save on the site comes by here.
+   */
+  public function __construct(
+    #[AutowireServiceClosure('mcp_tools_undo.journal')]
+    private readonly ?\Closure $journal = NULL,
+  ) {}
+
+  /**
    * Implements hook_entity_insert().
    */
   #[Hook('entity_insert')]
   public function entityInsert(EntityInterface $entity): void {
     if ($this->journaled($entity)) {
-      \Drupal::service('mcp_tools_undo.journal')->entityMade($entity);
+      $this->journal()->entityMade($entity);
     }
   }
 
@@ -29,7 +45,7 @@ final class McpToolsUndoHooks {
   #[Hook('entity_update')]
   public function entityUpdate(EntityInterface $entity): void {
     if ($this->journaled($entity)) {
-      \Drupal::service('mcp_tools_undo.journal')->entityChanged($entity);
+      $this->journal()->entityChanged($entity);
     }
   }
 
@@ -39,7 +55,7 @@ final class McpToolsUndoHooks {
   #[Hook('entity_delete')]
   public function entityDelete(EntityInterface $entity): void {
     if ($this->journaled($entity)) {
-      \Drupal::service('mcp_tools_undo.journal')->entityDeleted($entity);
+      $this->journal()->entityDeleted($entity);
     }
   }
 
@@ -48,13 +64,29 @@ final class McpToolsUndoHooks {
    */
   #[Hook('cron')]
   public function cron(): void {
-    \Drupal::service('mcp_tools_undo.journal')->removeOld();
+    if ($this->journal !== NULL) {
+      $this->journal()->removeOld();
+    }
+  }
+
+  /**
+   * The journal, made when it is needed.
+   *
+   * @throws \Drupal\mcp_tools\Service\SaveRefusedException
+   *   Where there is none yet: the change would be one that cannot be
+   *   undone. Drupal takes it back, as for any error in these hooks.
+   */
+  private function journal(): ChangeJournal {
+    if ($this->journal === NULL) {
+      throw new SaveRefusedException('MCP Tools was updated and the caches are not rebuilt yet, so this change cannot be noted for undo. Nothing was changed. Run "drush cr" first.');
+    }
+    return ($this->journal)();
   }
 
   /**
    * Whether a change to this entity goes into the journal.
    *
-   * No tool call can run before its context exists: other saves stop here.
+   * A save that is not a tool's stops here, without building a service.
    */
   private function journaled(EntityInterface $entity): bool {
     // Not the journal's own entity, and not Content Moderation's record of a
@@ -62,7 +94,7 @@ final class McpToolsUndoHooks {
     // undo of it by itself was a second, wrong change.
     return $entity instanceof ContentEntityInterface
       && !in_array($entity->getEntityTypeId(), ['mcp_tool_call', 'content_moderation_state'], TRUE)
-      && \Drupal::getContainer()->initialized('mcp_tools.tool_call_context');
+      && McpToolCallContext::isRunning();
   }
 
 }

@@ -77,7 +77,10 @@ class DeleteField extends McpToolsToolBase implements AsksFirstInterface {
    * {@inheritdoc}
    */
   protected function configToDelete(array $arguments): ?ConfigEntityInterface {
-    $parts = [$arguments['entity_type'] ?? 'node', $arguments['bundle'] ?? '', $arguments['field_name'] ?? ''];
+    $name = (string) ($arguments['field_name'] ?? '');
+    // The name as the service takes it: "caption" is field_caption.
+    $name = $name === '' || str_starts_with($name, 'field_') ? $name : 'field_' . $name;
+    $parts = [$arguments['entity_type'] ?? 'node', $arguments['bundle'] ?? '', $name];
     return in_array('', $parts, TRUE) ? NULL : self::configEntity('field_config', implode('.', array_map('strval', $parts)));
   }
 

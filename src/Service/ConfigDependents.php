@@ -209,13 +209,19 @@ final class ConfigDependents {
    * What a person is told before the delete, or NULL where nothing goes.
    *
    * For the question a tool asks first (AsksFirstInterface).
+   *
+   * @param \Drupal\Core\Config\Entity\ConfigEntityInterface $entity
+   *   The config that is to be deleted.
+   * @param string|null $content
+   *   What goes of the content (ContentAtStake::question()).
    */
-  public static function question(ConfigEntityInterface $entity): ?string {
+  public static function question(ConfigEntityInterface $entity, ?string $content = NULL): ?string {
     $dependents = self::of($entity);
-    if ($dependents['delete'] === [] && $dependents['update'] === []) {
+    if ($dependents['delete'] === [] && $dependents['update'] === [] && $content === NULL) {
       return NULL;
     }
-    return sprintf("This deletes '%s' (%s). %s", (string) ($entity->label() ?? $entity->id()), $entity->getConfigDependencyName(), self::words($dependents, FALSE));
+    $said = array_filter([$content, self::words($dependents, FALSE)]);
+    return sprintf("This deletes '%s' (%s). %s", (string) ($entity->label() ?? $entity->id()), $entity->getConfigDependencyName(), implode(' ', $said));
   }
 
   /**

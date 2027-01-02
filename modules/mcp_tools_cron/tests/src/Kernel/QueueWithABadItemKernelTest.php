@@ -54,4 +54,22 @@ final class QueueWithABadItemKernelTest extends KernelTestBase {
     $this->assertSame('poison', $queue->claimItem()->data ?? NULL, 'The failed item was left claimed for its lease.');
   }
 
+  /**
+   * A run where every item failed leaves a line in the audit log.
+   */
+  public function testARunWhereAllFailedIsLogged(): void {
+    $this->installSchema('dblog', ['watchdog']);
+    $this->installConfig(['system', 'mcp_tools']);
+    $queue = $this->container->get('queue')->get('mcp_tools_queue_test_poison');
+    $queue->createQueue();
+    $queue->createItem('poison');
+    $this->actAsSiteAdmin();
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+
+    $call = $this->container->get('tool.runner')->run('mcp_cron_run_queue', ['queue' => 'mcp_tools_queue_test_poison']);
+    $this->assertFalse($call->getResult()->isSuccess());
+    $lines = implode("\n", $this->container->get('database')->select('watchdog', 'w')->fields('w', ['variables'])->condition('type', 'mcp_tools')->execute()->fetchCol());
+    $this->assertStringContainsString('mcp_cron_run_queue', $lines, 'A run where everything failed left no audit line.');
+  }
+
 }

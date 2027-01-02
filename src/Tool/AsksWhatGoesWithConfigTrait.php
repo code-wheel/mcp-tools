@@ -6,6 +6,7 @@ namespace Drupal\mcp_tools\Tool;
 
 use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\mcp_tools\Service\ConfigDependents;
+use Drupal\mcp_tools\Service\ContentAtStake;
 
 /**
  * For a tool that deletes config: the question names what goes with it.
@@ -31,12 +32,14 @@ trait AsksWhatGoesWithConfigTrait {
    *   The arguments of the call.
    *
    * @return string|null
-   *   What goes or changes with the config, or NULL where nothing does.
+   *   What goes or changes with it, content included, or NULL where nothing.
    */
   public function reasonToAsk(array $arguments): ?string {
     try {
       $entity = $this->configToDelete($arguments);
-      return $entity instanceof ConfigEntityInterface ? ConfigDependents::question($entity) : NULL;
+      return $entity instanceof ConfigEntityInterface
+        ? ConfigDependents::question($entity, ContentAtStake::question(\Drupal::entityTypeManager(), $entity, !empty($arguments['force'])))
+        : NULL;
     }
     catch (\Throwable) {
       // The call itself will say what is wrong.

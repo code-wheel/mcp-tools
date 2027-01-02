@@ -284,4 +284,20 @@ final class FieldGroupKernelTest extends KernelTestBase {
     $this->assertSame('ACCESS_DENIED', $list()['code'] ?? NULL);
   }
 
+  /**
+   * An HTML element group takes plain attributes, not ones that run script.
+   */
+  public function testAnAttributeThatRunsScriptIsRefused(): void {
+    foreach (['onmouseover="alert(1)"', 'class="a" onclick="x"', 'x/onfocus="x"', 'style="color:red"', 'data-a=""onclick="x"', 'autofocus', 'data-hx-get="/x"'] as $given) {
+      $result = $this->set('box', ['format_type' => 'html_element', 'format_settings' => ['attributes' => $given]]);
+      $this->assertFalse($result['success'], "$given: " . json_encode($result));
+    }
+    foreach (['script', 'style', 'IFRAME', 'div onclick'] as $element) {
+      $result = $this->set('box', ['format_type' => 'html_element', 'format_settings' => ['element' => $element]]);
+      $this->assertFalse($result['success'], "$element: " . json_encode($result));
+    }
+    $result = $this->set('box', ['format_type' => 'html_element', 'format_settings' => ['element' => 'section', 'attributes' => 'class="a b" role="note" aria-label="Notes" data-x="1" lang="en" title="T" dir="ltr" id="n"']]);
+    $this->assertTrue($result['success'], json_encode($result));
+  }
+
 }

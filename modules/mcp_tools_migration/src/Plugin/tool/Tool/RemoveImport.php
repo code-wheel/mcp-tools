@@ -20,7 +20,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'mcp_migration_rollback',
   label: new TranslatableMarkup('Undo an import'),
-  description: new TranslatableMarkup('Undo one import: delete the nodes it made. Nodes it only updated are kept as they are now. Other content is not touched.'),
+  description: new TranslatableMarkup('Undo one import: delete what it made (content items, terms or redirects). What it only updated is kept as it is now. As with any delete in Drupal, the comments, menu links and URL aliases of a deleted item go with it. A term import is not undone while a term it did not make hangs only under its terms.'),
   operation: ToolOperation::Write,
   destructive: TRUE,
   input_definitions: [
@@ -40,7 +40,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'deleted_count' => new OutputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Deleted'),
-      description: new TranslatableMarkup('Nodes deleted.'),
+      description: new TranslatableMarkup('Content items, terms or redirects deleted.'),
     ),
     'message' => new OutputDefinition(
       data_type: 'string',
@@ -82,7 +82,8 @@ class RemoveImport extends McpToolsToolBase implements AsksFirstInterface {
    * {@inheritdoc}
    */
   public function reasonToAsk(array $arguments): ?string {
-    return sprintf("This deletes every node the import '%s' made.", (string) ($arguments['import_id'] ?? ''));
+    $importId = $arguments['import_id'] ?? NULL;
+    return is_string($importId) ? $this->migrationService->whyAskToUndo($importId) : NULL;
   }
 
 }

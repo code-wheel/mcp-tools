@@ -351,9 +351,24 @@ class ToolApiSchemaConverter {
    */
   private function addRegexConstraint(array &$schema, array|object $constraint): void {
     $pattern = is_array($constraint) ? ($constraint['pattern'] ?? NULL) : ($constraint->pattern ?? NULL);
-    if ($pattern !== NULL) {
-      $schema['pattern'] = $pattern;
+    // With match FALSE the value must not match: JSON Schema's pattern says
+    // the opposite, so the constraint alone checks it.
+    $match = is_array($constraint) ? ($constraint['match'] ?? TRUE) : ($constraint->match ?? TRUE);
+    if ($pattern === NULL || !$match) {
+      return;
     }
+    // A Symfony pattern has delimiters, a JSON Schema pattern has none: with
+    // them, every value was refused. A flag or another delimiter is left
+    // out of the schema, and the constraint alone checks the value.
+    $open = substr((string) $pattern, 0, 1);
+    $close = strtr($open, '([{<', ')]}>');
+    if (preg_match('/^[^a-z0-9\\\\\s]$/i', $open) && preg_match('/' . preg_quote($close, '/') . '[a-z]*$/i', substr((string) $pattern, 1), $end)) {
+      if ($open !== '/' || $end[0] !== '/') {
+        return;
+      }
+      $pattern = substr((string) $pattern, 1, -1);
+    }
+    $schema['pattern'] = $pattern;
   }
 
   /**

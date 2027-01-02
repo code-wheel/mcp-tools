@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_tools_remote_media\Kernel;
 
+use GuzzleHttp\Psr7\Request;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Http\Message\StreamInterface;
@@ -250,6 +251,94 @@ final class RemoteFetchSafetyKernelTest extends KernelTestBase {
       $this->assertSame(0, $result['requests']);
     }
     $this->assertSame([], File::loadMultiple());
+  }
+
+  /**
+   * The folders Drupal writes itself take no fetched file.
+   */
+  public function testAFetchDoesNotWriteWhereDrupalWrites(): void {
+    foreach (['public://styles', 'public://css', 'public://js', 'public://php', 'private://translations'] as $directory) {
+      $this->container->set('http_client', new Client(['handler' => HandlerStack::create(new MockHandler([new Response(200, ['Content-Type' => 'image/png'], $this->png())]))]));
+      $this->container->set('mcp_tools_remote_media.remote_image', NULL);
+      $result = $this->container->get('mcp_tools_remote_media.remote_image')->fetchRemoteImage(self::PUBLIC . '/a.png', 'Probe', $directory, 'image', FALSE);
+      $this->assertFalse($result['success'], "Saved into $directory.");
+    }
+    $this->assertSame([], File::loadMultiple());
+  }
+
+  /**
+   * A file the media type does not take is refused, and nothing stays.
+   *
+   * With create_media the file was saved for good first, and an SVG became
+   * an image media item: saving one checks no extension.
+   */
+  public function testTheMediaTypeDecidesBeforeTheFileIsSaved(): void {
+    $this->installEntitySchema('media');
+    $this->installConfig(['field', 'image', 'media']);
+    $this->createMediaType('image', ['id' => 'image']);
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>';
+    $result = $this->fetchAs(self::PUBLIC . '/x.svg', TRUE, new Response(200, ['Content-Type' => 'image/svg+xml'], $svg));
+    $this->assertFalse($result['success'], 'An image type took an SVG.');
+    $this->assertStringContainsString('svg', (string) $result['error']);
+
+    $result = $this->container->get('mcp_tools_remote_media.remote_image')->fetchRemoteImage(self::PUBLIC . '/x.png', 'Probe', 'public://mcp-uploads', 'no_such_type');
+    $this->assertFalse($result['success']);
+
+    // Refused by the media save itself: the file goes too.
+    $this->container->get('database')->schema()->dropTable('media');
+    $result = $this->fetchAs(self::PUBLIC . '/y.png', TRUE, new Response(200, ['Content-Type' => 'image/png'], $this->png()));
+    $this->assertFalse($result['success']);
+
+    $this->assertSame([], File::loadMultiple(), 'A refused fetch left a file.');
+    $this->assertSame([], glob($this->container->get('file_system')->realpath('public://') . '/mcp-uploads/*') ?: []);
+  }
+
+  /**
+   * A fetch that was made and failed leaves a line: host and reason.
+   *
+   * Never the address's query or a user name and password in it.
+   */
+  public function testAFailedFetchIsLoggedWithoutTheQuery(): void {
+    $url = 'http://user:s3cret@93.184.215.14/a.png?token=hunter2';
+    $answers = [
+      new Response(404),
+      new Response(200, ['Content-Type' => 'text/html'], 'x'),
+      new RequestException('cURL error 7: Failed to connect for ' . $url, new Request('GET', $url)),
+    ];
+    foreach ($answers as $answer) {
+      $this->container->get('database')->truncate('watchdog')->execute();
+      $this->container->set('http_client', new Client(['handler' => HandlerStack::create(new MockHandler([$answer]))]));
+      $this->container->set('mcp_tools_remote_media.remote_image', NULL);
+      $result = $this->container->get('mcp_tools_remote_media.remote_image')->fetchRemoteImage($url, 'Probe', 'public://mcp-uploads', 'image', FALSE);
+      $this->assertFalse($result['success']);
+      $lines = implode("\n", $this->container->get('database')->select('watchdog', 'w')->fields('w', ['variables'])->condition('type', 'mcp_tools')->execute()->fetchCol());
+      $this->assertStringContainsString('fetch_remote_image', $lines, 'No audit line: ' . $result['error']);
+      $this->assertStringContainsString('93.184.215.14', $lines);
+      $this->assertStringNotContainsString('hunter2', $lines);
+      $this->assertStringNotContainsString('s3cret', $lines);
+    }
+  }
+
+  /**
+   * The top of the stream is a folder too, and the log keeps no query.
+   */
+  public function testAFileAtTheTopOfTheStream(): void {
+    $url = 'http://user:s3cret@93.184.215.14/a.png?token=hunter2';
+    foreach (['public://', 'public://mcp-uploads'] as $directory) {
+      $this->container->set('http_client', new Client(['handler' => HandlerStack::create(new MockHandler([new Response(200, ['Content-Type' => 'image/png'], $this->png())]))]));
+      $this->container->set('mcp_tools_remote_media.remote_image', NULL);
+      $result = $this->container->get('mcp_tools_remote_media.remote_image')->fetchRemoteImage($url, 'Probe', $directory, 'image', FALSE);
+      $this->assertTrue($result['success'], json_encode($result));
+    }
+    foreach (File::loadMultiple() as $file) {
+      $this->assertMatchesRegularExpression('#^public://[^/]#', $file->getFileUri());
+      $this->assertFileExists($file->getFileUri());
+    }
+    $this->assertCount(2, File::loadMultiple());
+    $lines = implode("\n", $this->container->get('database')->select('watchdog', 'w')->fields('w', ['variables'])->condition('type', 'mcp_tools')->execute()->fetchCol());
+    $this->assertStringContainsString('93.184.215.14/a.png', $lines);
+    $this->assertStringNotContainsString('hunter2', $lines);
+    $this->assertStringNotContainsString('s3cret', $lines);
   }
 
 }

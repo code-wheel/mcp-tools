@@ -228,6 +228,9 @@ abstract class AbstractRemoteFileService {
         'error' => 'Invalid directory. Only public:// and private:// stream wrappers allowed.',
       ];
     }
+    if (MediaService::isDrupalsDirectory($directory)) {
+      return ['success' => FALSE, 'error' => MediaService::DRUPALS_DIRECTORY_ERROR];
+    }
 
     return NULL;
   }
@@ -504,7 +507,10 @@ abstract class AbstractRemoteFileService {
       FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS
     );
 
-    $destination = rtrim($directory, '/') . '/' . $safeFilename;
+    // "public://" is a folder too: cut like a path, it became "public:".
+    [$scheme, $path] = explode('://', $directory, 2);
+    $path = trim($path, '/');
+    $destination = $scheme . '://' . ($path === '' ? '' : $path . '/') . $safeFilename;
     $uri = $this->fileSystem->saveData($body, $destination, FileExists::Rename);
 
     // Use current time rather than REQUEST_TIME, which is frozen in
@@ -526,8 +532,9 @@ abstract class AbstractRemoteFileService {
     $file->save();
     $fid = (int) $file->id();
 
+    // Without the query or a user name in it: those can be a key.
     $this->auditLogger->logSuccess($this->getOperationName(), 'file', (string) $fid, [
-      'url' => $sourceUrl,
+      'url' => parse_url($sourceUrl, PHP_URL_SCHEME) . '://' . parse_url($sourceUrl, PHP_URL_HOST) . parse_url($sourceUrl, PHP_URL_PATH),
       'filename' => $safeFilename,
       'uri' => $uri,
     ]);
@@ -567,9 +574,10 @@ abstract class AbstractRemoteFileService {
     $result = $this->mediaService->createMedia($bundle, $name, $fid);
 
     if (!$result['success']) {
-      // Preserve file data so callers know the file was saved.
-      $result['data'] = $fileData;
-      $result['error'] .= " File was saved (fid: $fid).";
+      // The file was saved for this media item alone: it goes with it.
+      $this->entityTypeManager->getStorage('file')->load($fid)?->delete();
+      $this->auditLogger->logFailure($this->getOperationName(), 'file', (string) $fid, ['error' => 'No media item was made: the fetched file was removed again.']);
+      $result['error'] .= ' The fetched file was removed again.';
       return $result;
     }
 
@@ -580,6 +588,55 @@ abstract class AbstractRemoteFileService {
         'media_uuid' => $result['data']['uuid'],
       ]),
     ];
+  }
+
+  /**
+   * Why a media type takes no file of this extension, or NULL.
+   *
+   * Saving a media item checks no extension, so it is asked here, before the
+   * file is saved.
+   */
+  protected function mediaTypeRefusal(string $bundle, string $extension): ?array {
+    $type = $this->entityTypeManager->getStorage('media_type')->load($bundle);
+    if ($type === NULL) {
+      return [
+        'success' => FALSE,
+        'error' => "Media type '$bundle' not found. Use mcp_list_media_types to see available types.",
+      ];
+    }
+    $field = $type->getSource()->getSourceFieldDefinition($type);
+    $allowed = $field?->getSetting('file_extensions');
+    if ($allowed === NULL) {
+      return [
+        'success' => FALSE,
+        'error' => "Media type '$bundle' does not hold a file. Use a type that does, or create_media false.",
+      ];
+    }
+    $taken = preg_split('/[\s,]+/', strtolower((string) $allowed), -1, PREG_SPLIT_NO_EMPTY);
+    if ($taken !== [] && !in_array($extension, $taken, TRUE)) {
+      return [
+        'success' => FALSE,
+        'error' => "Media type '$bundle' does not take $extension files, only: " . implode(', ', $taken) . '. Nothing was saved.',
+      ];
+    }
+    return NULL;
+  }
+
+  /**
+   * Leaves the audit line of a fetch that was made and failed.
+   *
+   * The host and the reason only: an address's query, or a user name in it,
+   * can be a key to the file.
+   *
+   * @return array
+   *   The error as it was given.
+   */
+  protected function fetchFailed(string $url, array $error): array {
+    $this->auditLogger->logFailure($this->getOperationName(), 'file', 'new', [
+      'host' => (string) parse_url($url, PHP_URL_HOST),
+      'error' => preg_replace('#[a-z][a-z0-9+.-]*://\S+#i', '[address]', (string) ($error['error'] ?? '')),
+    ]);
+    return $error;
   }
 
   /**
@@ -635,7 +692,7 @@ abstract class AbstractRemoteFileService {
     try {
       $fetchResult = $this->fetchFromRemote($url);
       if (isset($fetchResult['error'])) {
-        return $fetchResult;
+        return $this->fetchFailed($url, $fetchResult);
       }
 
       $response = $fetchResult['response'];
@@ -643,17 +700,17 @@ abstract class AbstractRemoteFileService {
       $mimeType = $this->parseMimeFromContentType($contentType);
 
       if ($error = $this->validateMimeType($mimeType)) {
-        return $error;
+        return $this->fetchFailed($url, $error);
       }
 
       $body = (string) $response->getBody();
 
       if ($error = $this->validateBody($body)) {
-        return $error;
+        return $this->fetchFailed($url, $error);
       }
 
       if ($error = $this->validateContentMime($body)) {
-        return $error;
+        return $this->fetchFailed($url, $error);
       }
       // What the file is, not what the server called it, decides how it
       // is cleaned and named: an SVG sent as image/png was saved uncleaned.
@@ -661,18 +718,22 @@ abstract class AbstractRemoteFileService {
 
       $sanitizeResult = $this->sanitizeContent($body, $mimeType);
       if (isset($sanitizeResult['error'])) {
-        return $sanitizeResult;
+        return $this->fetchFailed($url, $sanitizeResult);
       }
       $body = $sanitizeResult['body'];
 
       $safeFilename = $this->buildFilename($url, $name, $mimeType);
 
       if ($error = $this->validateExtension($safeFilename)) {
-        return $error;
+        return $this->fetchFailed($url, $error);
+      }
+      $extension = strtolower((string) pathinfo($safeFilename, PATHINFO_EXTENSION));
+      if ($createMedia && ($error = $this->mediaTypeRefusal($bundle, $extension))) {
+        return $this->fetchFailed($url, $error);
       }
       // And for what the file turned out to be (an SVG is no editor image).
-      if (!$createMedia && ($error = $this->mediaService->uploadDenied(strtolower((string) pathinfo($safeFilename, PATHINFO_EXTENSION))))) {
-        return $error;
+      if (!$createMedia && ($error = $this->mediaService->uploadDenied($extension))) {
+        return $this->fetchFailed($url, $error);
       }
 
       $fileData = $this->saveFileEntity(
@@ -691,10 +752,7 @@ abstract class AbstractRemoteFileService {
       );
     }
     catch (\Exception $e) {
-      $this->auditLogger->logFailure(
-        $this->getOperationName(), 'file', 'new',
-        ['url' => $url, 'error' => $e->getMessage()],
-      );
+      $this->fetchFailed($url, ['error' => $e->getMessage()]);
       return [
         'success' => FALSE,
         'error' => 'Failed to fetch remote file: ' . $e->getMessage(),

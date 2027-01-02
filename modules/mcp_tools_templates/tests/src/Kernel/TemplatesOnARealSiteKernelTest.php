@@ -228,4 +228,29 @@ final class TemplatesOnARealSiteKernelTest extends KernelTestBase {
     $this->assertCount(1, $result['created']);
   }
 
+  /**
+   * An export shows what the account could see on the site itself.
+   *
+   * Content types and vocabularies went into the template of an account that
+   * may open neither list.
+   */
+  public function testAnExportAsksDrupalsPermissions(): void {
+    // Field UI defines "administer node fields".
+    $this->enableModules(['field_ui']);
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    NodeType::create(['type' => 'news', 'name' => 'News'])->save();
+    Vocabulary::create(['vid' => 'tags', 'name' => 'Tags'])->save();
+    $service = $this->container->get('mcp_tools_templates.template');
+
+    $this->setUpCurrentUser([], []);
+    foreach ([[['news'], []], [[], ['tags']]] as [$types, $vocabularies]) {
+      $result = $service->exportAsTemplate('mine', $types, $vocabularies, []);
+      $this->assertSame('ACCESS_DENIED', $result['code'] ?? NULL, json_encode($result));
+    }
+
+    $this->setUpCurrentUser([], ['administer content types', 'administer node fields', 'administer taxonomy']);
+    $result = $service->exportAsTemplate('mine', ['news'], ['tags'], []);
+    $this->assertTrue($result['success'], json_encode($result));
+  }
+
 }

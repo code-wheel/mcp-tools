@@ -86,7 +86,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'total' => new OutputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Total Results'),
-      description: new TranslatableMarkup('Total number of matching items (before pagination).'),
+      description: new TranslatableMarkup('Total number of matching items (before pagination). Up to 200, those this user may not view are not counted; above, it is the count of the search backend.'),
     ),
     'has_more' => new OutputDefinition(
       data_type: 'boolean',
@@ -96,7 +96,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'not_shown' => new OutputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Not shown'),
-      description: new TranslatableMarkup('Results on this page left out because this user may not view them.'),
+      description: new TranslatableMarkup('In a result of more than 200: how many of this page were left out: content this user may not view or that cannot be loaded, items found by a field hidden from this user, and items with a word to leave out. Otherwise 0.'),
     ),
   ],
 )]

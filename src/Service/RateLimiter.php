@@ -9,6 +9,7 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\KeyValueStore\KeyValueFactoryInterface;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\PrivateKey;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\State\StateInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -66,6 +67,7 @@ class RateLimiter implements RateLimiterInterface {
     protected ?PrivateKey $privateKey = NULL,
     protected ?LockBackendInterface $lock = NULL,
     protected ?KeyValueFactoryInterface $keyValue = NULL,
+    protected ?AccountInterface $currentUser = NULL,
   ) {}
 
   /**
@@ -495,10 +497,13 @@ class RateLimiter implements RateLimiterInterface {
    *
    * SECURITY: This identifier is used for rate limiting. We use multiple
    * factors to make spoofing more difficult:
-   * - HTTP: IP address (+ the client ID header when it is trusted)
-   * - HTTP (trusted): the server-provided client ID attribute alone, from
-   *   any address
-   * - CLI: Process ID + parent PID + user ID (harder to spoof than env vars)
+   * - HTTP: the server-provided client ID attribute alone, from any
+   *   address; else the IP address and the client ID header when it is
+   *   trusted; else the signed-in user, from any address; else the IP
+   * - Drush (STDIO), which has a request of its own: that request's address,
+   *   one for every command, so that a reset reaches the server
+   * - CLI without a request: Process ID + parent PID + user ID (harder to
+   *   spoof than env vars)
    *
    * @return string
    *   Client identifier (SHA-256 hash).
@@ -532,6 +537,15 @@ class RateLimiter implements RateLimiterInterface {
       }
       if ($clientId) {
         return hash('sha256', $ip . ':' . $clientId);
+      }
+
+      // Through MCP Server or the AI bridge there is no client id: by
+      // address alone, a new one was a fresh limit, and two people behind
+      // one shared a limit. Not on the command line: Drush runs "mcp:reset-
+      // limits" and "mcp:status" as nobody, and they are for the STDIO
+      // server of any user.
+      if (!$this->onCommandLine() && $this->currentUser?->isAuthenticated()) {
+        return hash('sha256', 'user:' . $this->currentUser->id());
       }
 
       return hash('sha256', $ip);
@@ -615,6 +629,13 @@ class RateLimiter implements RateLimiterInterface {
     }
 
     return $status;
+  }
+
+  /**
+   * Whether this runs on the command line, and not behind a web server.
+   */
+  protected function onCommandLine(): bool {
+    return PHP_SAPI === 'cli';
   }
 
   /**

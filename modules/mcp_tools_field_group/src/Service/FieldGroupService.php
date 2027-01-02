@@ -409,6 +409,28 @@ final class FieldGroupService {
       return "\0" . sprintf('%s is text.', $key);
     }
     $value = trim((string) $value);
+    // The attributes as Field Group reads them: name="value" pairs. It
+    // prints any name, an event handler too. data-hx-* is htmx, which
+    // Drupal core brings: it loads and runs things as a handler does.
+    if ($key === 'attributes' && $value !== '') {
+      if (!preg_match('/^(?:[^\s="]+="[^"]+"(?:\s+|$))+$/', $value)) {
+        return "\0" . 'attributes are name="value" pairs, each value in double quotes and not empty.';
+      }
+      preg_match_all('/([^\s=]+)="[^"]+"/', $value, $pairs);
+      $bad = preg_grep('/^(?:class|id|role|title|lang|dir|aria-[a-z0-9_.-]+|data-(?!hx-)[a-z0-9_.-]+)$/i', $pairs[1], PREG_GREP_INVERT);
+      if ($bad !== []) {
+        return "\0" . sprintf('The attribute %s is not set via MCP. Only class, id, role, title, lang, dir, aria-* and data-* are.', implode(', ', $bad));
+      }
+    }
+    // The tag names: not one that runs or loads what it holds.
+    $loads = [
+      'script', 'style', 'iframe', 'frame', 'object', 'embed', 'applet',
+      'base', 'meta', 'link',
+    ];
+    if (in_array($key, ['element', 'label_element'], TRUE) && $value !== ''
+      && (!preg_match('/^[a-z][a-z0-9-]*$/i', $value) || in_array(strtolower($value), $loads, TRUE))) {
+      return "\0" . sprintf("'%s' is not an HTML element %s takes via MCP, such as div, section or h3.", $value, $key);
+    }
     if ($key === 'id' && $value !== '' && !preg_match(self::NAME, $value)) {
       return "\0" . sprintf("id '%s' is not an HTML id: a letter first, then letters, digits, - and _.", $value);
     }

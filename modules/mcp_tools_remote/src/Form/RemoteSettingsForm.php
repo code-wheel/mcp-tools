@@ -9,6 +9,7 @@ use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Password\PasswordGeneratorInterface;
 use Drupal\Core\Url;
+use Drupal\mcp_tools_remote\Access\AllowedIpLine;
 use Drupal\mcp_tools_remote\Service\ApiKeyManager;
 use Drupal\user\Entity\User;
 use Drupal\user\PermissionHandlerInterface;
@@ -58,6 +59,19 @@ class RemoteSettingsForm extends ConfigFormBase {
    */
   public function buildForm(array $form, FormStateInterface $form_state): array {
     $config = $this->config('mcp_tools_remote.settings');
+
+    // Enter in a text field presses the first button of the form. That was
+    // "Create MCP Executor Account", which changes the account of every key,
+    // or a Revoke. So a Save comes first, not seen and not reached by Tab.
+    $form['save_on_enter'] = [
+      '#type' => 'submit',
+      '#value' => $this->t('Save configuration'),
+      '#attributes' => [
+        'class' => ['visually-hidden'],
+        'tabindex' => '-1',
+        'aria-hidden' => 'true',
+      ],
+    ];
 
     $form['warning'] = [
       '#type' => 'markup',
@@ -366,6 +380,13 @@ class RemoteSettingsForm extends ConfigFormBase {
   public function validateForm(array &$form, FormStateInterface $form_state): void {
     parent::validateForm($form, $form_state);
 
+    foreach (self::ipLines($form_state) as $line) {
+      if (!AllowedIpLine::isValid($line)) {
+        $form_state->setErrorByName('allowed_ips', $this->t('%line is not an IP address or a range. Write an address (192.0.2.1, 2001:db8::1), or an address and its bits (10.0.0.0/8: 0 to 32 for IPv4, 0 to 128 for IPv6). Nothing was saved.', ['%line' => $line]));
+        break;
+      }
+    }
+
     $useUid1 = (bool) $form_state->getValue(['execution_user_wrapper', 'use_uid1']);
     $uid = $useUid1 ? 1 : (int) $form_state->getValue(['execution_user_wrapper', 'execution_user']);
     $enabled = (bool) $form_state->getValue('enabled');
@@ -393,8 +414,14 @@ class RemoteSettingsForm extends ConfigFormBase {
    * {@inheritdoc}
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
-    $allowedIps = preg_split('/\\R+/', (string) $form_state->getValue('allowed_ips'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-    $allowedIps = array_values(array_filter(array_map('trim', $allowedIps)));
+    // Save is the first button, so Drupal takes it for a button that is gone,
+    // such as the Revoke of a revoked key. That click saves nothing.
+    if ($form_state->getTriggeringElement() && !$form_state->isProgrammed() && !self::clicked($form_state)) {
+      $this->notClicked($form_state);
+      return;
+    }
+
+    $allowedIps = self::ipLines($form_state);
 
     $allowedOrigins = preg_split('/\\R+/', (string) $form_state->getValue('allowed_origins'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
     $allowedOrigins = array_values(array_filter(array_map('trim', $allowedOrigins)));
@@ -416,6 +443,18 @@ class RemoteSettingsForm extends ConfigFormBase {
       ->save();
 
     parent::submitForm($form, $form_state);
+  }
+
+  /**
+   * The lines of the IP list, as they are saved.
+   *
+   * @return string[]
+   *   Trimmed lines, without the blank ones.
+   */
+  private static function ipLines(FormStateInterface $form_state): array {
+    $lines = preg_split('/\\R+/', (string) $form_state->getValue('allowed_ips'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    // "0" stays: dropped, a list of it alone was saved empty, no limit.
+    return array_values(array_filter(array_map('trim', $lines), 'strlen'));
   }
 
   /**

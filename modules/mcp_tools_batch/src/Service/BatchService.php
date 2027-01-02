@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_batch\Service;
 
+use Drupal\node\NodeInterface;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -114,11 +115,29 @@ class BatchService {
 
     foreach ($items as $index => $item) {
       $this->clientBridge?->progress($index + 1, count($items), sprintf('Creating item %d of %d', $index + 1, count($items)));
+      if (!is_array($item) || !is_array($item['fields'] ?? [])) {
+        $errors[] = [
+          'index' => $index,
+          'error' => "An item is an object with 'title' and, if wanted, 'fields' as an object of field names and values.",
+          'data' => $item,
+        ];
+        continue;
+      }
       $title = $item['title'] ?? '';
       if (empty($title)) {
         $errors[] = [
           'index' => $index,
           'error' => 'Title is required.',
+          'data' => $item,
+        ];
+        continue;
+      }
+
+      // As in an update: "true" was saved as no, and the call said nothing.
+      if (isset($item['status']) && ($item['status'] = FieldValue::yesOrNo($item['status'])) === NULL) {
+        $errors[] = [
+          'index' => $index,
+          'error' => 'status takes true or false: true publishes, false leaves it unpublished.',
           'data' => $item,
         ];
         continue;
@@ -186,7 +205,7 @@ class BatchService {
           'url' => $node->toUrl()->toString(),
         ];
       }
-      catch (\Exception $e) {
+      catch (\Throwable $e) {
         $errors[] = [
           'index' => $index,
           'error' => $e->getMessage(),
@@ -245,6 +264,14 @@ class BatchService {
 
     foreach ($updates as $index => $update) {
       $this->clientBridge?->progress($index + 1, count($updates), sprintf('Updating item %d of %d', $index + 1, count($updates)));
+      if (!is_array($update) || !is_array($update['fields'] ?? []) || !is_scalar($update['id'] ?? $update['nid'] ?? 0)) {
+        $errors[] = [
+          'index' => $index,
+          'error' => "An update is an object with 'id' (a node ID) and 'fields' as an object of field names and values.",
+          'data' => $update,
+        ];
+        continue;
+      }
       $nid = $update['id'] ?? $update['nid'] ?? NULL;
       if (empty($nid)) {
         $errors[] = [
@@ -295,6 +322,17 @@ class BatchService {
           $errors[] = ['index' => $index, 'data' => $update, 'error' => $why];
           continue;
         }
+        if (array_key_exists('status', $fields)) {
+          $fields['status'] = FieldValue::yesOrNo($fields['status']);
+          if ($fields['status'] === NULL) {
+            $errors[] = [
+              'index' => $index,
+              'error' => 'status takes true or false: true publishes, false unpublishes.',
+              'data' => $update,
+            ];
+            continue;
+          }
+        }
         $given = [];
         foreach (array_keys($fields) as $fieldName) {
           $given[] = (string) FieldValue::fieldName($fieldDefinitions, (string) $fieldName);
@@ -341,7 +379,7 @@ class BatchService {
           'revision_id' => $node->getRevisionId(),
         ] + ($waits ? ['draft' => TRUE] : []);
       }
-      catch (\Exception $e) {
+      catch (\Throwable $e) {
         $errors[] = [
           'index' => $index,
           'error' => $e->getMessage(),
@@ -421,7 +459,7 @@ class BatchService {
         }
 
         // Safety check: don't delete published content unless forced.
-        if (!$force && $node->isPublished()) {
+        if (!$force && self::isPublishedInAnyLanguage($node)) {
           $skipped[] = [
             'index' => $index,
             'nid' => (int) $nid,
@@ -443,7 +481,7 @@ class BatchService {
           'used_by_count' => (int) ($pointedAt[$nid] ?? 0),
         ];
       }
-      catch (\Exception $e) {
+      catch (\Throwable $e) {
         $errors[] = [
           'index' => $index,
           'nid' => $nid,
@@ -595,7 +633,7 @@ class BatchService {
           'status' => $action,
         ];
       }
-      catch (\Exception $e) {
+      catch (\Throwable $e) {
         $errors[] = [
           'index' => $index,
           'nid' => $nid,
@@ -772,7 +810,7 @@ class BatchService {
           'username' => $user->getAccountName(),
         ];
       }
-      catch (\Exception $e) {
+      catch (\Throwable $e) {
         $errors[] = [
           'index' => $index,
           'uid' => $uid,
@@ -867,7 +905,15 @@ class BatchService {
         $termData = ['name' => $termData];
       }
 
-      $name = $termData['name'] ?? '';
+      if (!is_array($termData) || !is_scalar($termData['name'] ?? '')) {
+        $errors[] = [
+          'index' => $index,
+          'error' => "A term is its name as text, or an object with 'name' as text.",
+          'data' => $termData,
+        ];
+        continue;
+      }
+      $name = (string) ($termData['name'] ?? '');
       if (empty($name)) {
         $errors[] = [
           'index' => $index,
@@ -930,7 +976,7 @@ class BatchService {
           'name' => $name,
         ];
       }
-      catch (\Exception $e) {
+      catch (\Throwable $e) {
         $errors[] = [
           'index' => $index,
           'error' => $e->getMessage(),
@@ -997,6 +1043,24 @@ class BatchService {
       $said .= ' ' . (count($indexes) === 1 ? 'Item ' : 'Items ') . implode(', ', $indexes) . ': ' . $notice;
     }
     return $said;
+  }
+
+  /**
+   * Whether any language version of a page is published.
+   *
+   * A delete takes them all: a draft with a published translation was
+   * deleted as an unpublished page.
+   */
+  public static function isPublishedInAnyLanguage(NodeInterface $node): bool {
+    if ($node->isPublished()) {
+      return TRUE;
+    }
+    foreach (array_keys($node->getTranslationLanguages()) as $langcode) {
+      if ($node->getTranslation($langcode)->isPublished()) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**

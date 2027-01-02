@@ -4,6 +4,122 @@ All notable changes to the MCP Tools module will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.0.0-beta56] - 2027-01-01
+
+A review of the code that no earlier audit had read. Each fix below has a
+test that failed before it.
+
+### Security
+
+- **`mcp_place_block` and `mcp_configure_block` could make Drupal unserialize
+  any class.** Both took `block_serialized`, a setting of Layout Builder's
+  inline blocks, and Drupal unserializes it when a visitor opens the page.
+  With a suitable class on the site, that can run code. It took the write
+  scope, the block tools, Layout Builder and a custom block type, and
+  "administer blocks" on a site where tools follow Drupal's access. Every
+  release before this one has it. No tool takes that setting now, at any
+  depth, and blocks that Drupal's own block page does not offer are not
+  listed or placed. **A block that was placed with it is still there after
+  the update:** the release notes have a command that lists such blocks. A
+  site that cannot update, on Drupal 10 or before 11.4, closes the hole by
+  uninstalling `mcp_tools_blocks`.
+- **Several messages in one request through MCP Server** are refused by
+  `mcp_tools_policy`, as MCP Tools' own endpoint does. With MCP SDK 0.9 a
+  cache clear among them made the calls after it run with all the user may
+  do, and not with what the OAuth token allows. SDK 0.10 refuses them by
+  itself.
+- **OAuth clients known by their document** (`mcp_tools_oauth`). A client ID
+  in another letter case got round the limit on its scopes, up to what the
+  user approved on the consent screen. Only the exact ID is taken now. A
+  client that an administrator unpublished stays so when its document
+  changes or was gone for a while.
+- **The IP list of the remote server.** A line like `10.0.0.0/` allowed every
+  IPv4 address, and `/33` or a netmask made every request an error. The form
+  refuses such a line, and one that is stored already matches nobody, one
+  that happened to work too, such as `10.0.0.0/8 # office`. **If
+  every line of your list is wrong, nobody gets in until you correct it.**
+  Requests needed a key all along.
+- **MCP Server tools under another name** (`mcp_tools_policy`). A tool that
+  other code renames was not judged: no scope, mode, limit or audit line.
+- `mcp_search_api_search` searched, filtered on and quoted fields the user
+  may not view, also where a field is hidden on some items only. Its counts
+  told of them too, and of the words of content the user may not view: up
+  to 200 results are now checked before they are counted, and that content
+  is not counted (`not_shown` is 0 then). A word to leave out ("-word")
+  looks at the fields the user may view only. Words are refused for an index
+  without a text field: a short one found every item.
+- `mcp_scheduler_get_schedule` and the list of scheduled content show dates
+  to who Scheduler shows them to: "view scheduled content", or "schedule
+  publishing of nodes" for what one owns or may edit.
+- A webform element's custom display format is Twig, and needs "edit webform
+  twig" as in Webform's own form.
+- A field group takes plain attributes only, and no element such as `script`.
+- A file is not fetched or uploaded into a folder Drupal writes itself, such
+  as `styles` or `css`.
+- `mcp_templates_export` asks Drupal's permissions for content types, their
+  fields and vocabularies, as it did for roles.
+- The audit line of a fetched file keeps no query or user name of its
+  address.
+
+### Changed
+
+- **Text is no longer taken as yes.** In a map of updates, a status of
+  "false" or "unpublished" published the page in `mcp_update_content`, the
+  batch update and the translation update; "blocked" activated an account;
+  "false" put content in the sitemap and showed a menu link. Such text now
+  means what it says, or the call is refused. So is an empty or null status,
+  which took a live page off the site.
+- **More calls say what goes, or ask first.** The question before a delete of
+  a content type, field, menu, role or webform counts the content, links or
+  accounts that go with it. `mcp_update_webform` asks before it turns on a
+  purge of submissions, or takes away elements that drafts have answered. A
+  batch delete says that every language goes.
+- **The undo of a term import** is refused while a term that a person made
+  hangs only under the imported ones: Drupal deleted it too.
+- **Write limits** through MCP Server over HTTP and the Drupal AI bridge
+  count per signed-in user, not per address.
+- Between this update and `drush cr`, a tool's change to content is refused
+  where `mcp_tools_undo` is on: it could not be written down for an undo.
+- `mcp-tools:remote-key-create` refuses a `--ttl` that is not a number of
+  seconds: "never" made a key for ever, and "30d" one for 30 seconds.
+- **`mcp_tools_paragraphs` can be enabled on Drupal 12** with Paragraphs
+  1.24.0, the first Paragraphs release that allows it. Its tests, and the
+  translation, content and media tests that use Paragraphs, pass on Drupal
+  12.0.1. The README no longer lists it as waiting.
+- **`mcp_tools_ultimate_cron` can be enabled on Drupal 12** with Ultimate
+  Cron 2.0.0-rc1, its first release that allows it. Its tests pass on
+  Drupal 12.0.1. The README no longer lists it as waiting. The submodule's
+  install command names the release candidate: there is no stable 2.x yet,
+  and on a site that takes only stable releases Composer refused the old
+  command.
+
+### Fixed
+
+- A batch delete without `force` kept a published page, but deleted an
+  unpublished one whose translation was published.
+- A new page in a batch with the status "true" was saved unpublished, and the
+  call did not say so.
+- The list of scheduled content says when there is more of one kind: with
+  `type` "publish" or "unpublish" it never did. It said to ask with an
+  offset, which the tool does not take: it is a higher `limit`.
+- A clone keeps no Scheduler date: cron published a copy that the answer
+  called unpublished.
+- A batch or redirect import with an item of the wrong shape reports that
+  item and does the rest. It stopped halfway and did not say what it saved.
+- `mcp_fetch_remote_image` saved the file before the media type refused it,
+  and failed for the folder `public://`.
+- Failed publishes, fetches, display changes and queue runs leave an audit
+  line.
+- `mcp_update_webform` with both `elements` and `set_elements` dropped the
+  first and said it had worked.
+- `mcp_structure_setup_taxonomy` keeps a term's description and weight.
+- `mcp_structure_list_content_types` counts only what the user may see.
+- Enter in a text field of the remote settings form saves the form. It
+  pressed "Create MCP Executor Account" or the first Revoke.
+- A call through MCP Server that its SDK rejects no longer uses up the
+  approval a person gave.
+- The notice for 1.0.0-beta55 below said less than was true: see there.
+
 ## [1.0.0-beta55] - 2026-12-31
 
 ### Security
@@ -11,8 +127,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **`mcp_update_user` could make an account an administrator.** A role given
   as `{"target_id": "administrator"}` in `updates.roles` passed the check
   that no tool gives an administrator role, from beta21 to beta54. It took a
-  connection with the write scope whose user has "administer users" and
-  "administer permissions", as an administrator's has. Roles are now machine
+  connection with the write scope and the user tools. In beta21 and beta22
+  that was enough; beta23 to beta30 also asked "administer users" on a site
+  where tools follow Drupal's access; beta31 to beta54 asked "administer
+  permissions" as well. (Corrected after the release: this said that all of
+  them needed both permissions.) Roles are now machine
   names and nothing else, in the four tools that give them. **Update, and
   look at who has an administrator role on the People page.**
 

@@ -5,14 +5,22 @@ declare(strict_types=1);
 namespace Drupal\mcp_tools_search_api\Service;
 
 use Drupal\mcp_tools\Service\EntityAccess;
+use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\search_api\IndexInterface;
+use Drupal\search_api\Utility\Utility;
 
 /**
  * Service for Search API operations.
  */
 class SearchApiService {
+
+  /**
+   * Up to how many results are checked one by one before they are counted.
+   */
+  private const CHECKED = 200;
 
   /**
    * Items one indexing call does at most.
@@ -21,6 +29,8 @@ class SearchApiService {
 
   public function __construct(
     protected EntityTypeManagerInterface $entityTypeManager,
+    protected ?EntityFieldManagerInterface $entityFieldManager = NULL,
+    protected ?EntityTypeBundleInfoInterface $bundleInfo = NULL,
   ) {}
 
   /**
@@ -487,9 +497,45 @@ class SearchApiService {
     try {
       $query = $index->query();
 
+      // A match, a filter or an excerpt on a field the user may not view
+      // tells its value.
+      $hidden = $this->hiddenFields($index);
+      $hiddenText = $hidden === [] ? [] : array_intersect($index->getFulltextFields(), $hidden);
+
       // Set search keywords.
+      $searched = [];
+      $leavesOut = FALSE;
       if (!empty($keywords)) {
+        // The backend finds every item by a word it drops as too short, and
+        // stops with an error at a longer one.
+        if ($index->getFulltextFields() === []) {
+          return [
+            'success' => FALSE,
+            'error' => "Index '$indexId' has no text field to search for words. Search without keywords, or use another index.",
+          ];
+        }
+        $searched = array_values(array_diff((array) $index->getFulltextFields(), $hidden));
+        if ($hiddenText !== []) {
+          if ($searched === []) {
+            return [
+              'success' => FALSE,
+              'error' => "This user may view none of the fields that index '$indexId' searches. Search without keywords, or use another index.",
+              'code' => 'ACCESS_DENIED',
+            ];
+          }
+          $query->setFulltextFields($searched);
+        }
         $query->keys($keywords);
+        // A word to leave out ("-word") would leave an item out for a field
+        // that is hidden on it, and its absence told. So it is found
+        // without those words, and they are applied below, to what the user
+        // may view of each item.
+        $keys = $query->getKeys();
+        $wanted = self::withoutExclusions($keys);
+        $leavesOut = $wanted !== $keys;
+        if ($leavesOut) {
+          $query->keys($wanted);
+        }
       }
 
       // Apply filters. One the index cannot use is refused: it was dropped,
@@ -501,36 +547,60 @@ class SearchApiService {
             'error' => "Index '$indexId' has no field '$field' to filter on. mcp_search_api_get_index lists its fields.",
           ];
         }
+        if (in_array($field, $hidden, TRUE)) {
+          return [
+            'success' => FALSE,
+            'error' => "This user may not view the field '$field' of index '$indexId', so they may not filter on it. Leave that filter out.",
+            'code' => 'ACCESS_DENIED',
+          ];
+        }
         $query->addCondition($field, $value);
       }
 
       // Set pagination.
-      $query->range($offset, min($limit, 100));
+      $offset = max(0, $offset);
+      $length = max(0, min($limit, 100));
+      $query->range($offset, $length);
 
       // Execute search.
       $results = $query->execute();
       // The database backend counts as a string.
       $total = (int) $results->getResultCount();
+      $found = $results->getResultItems();
+
+      // The backend's count answers questions about what the user may not
+      // see: a word of a title and a guess at a hidden value, or at the text
+      // of a draft, gave 1 or 0, also for a page after the last. So a small
+      // result is checked item by item, and counted then. A large one has
+      // the backend's count, which tells of one item only to who can make
+      // the rest of it just that large; and it counts what the pages leave
+      // out: what the user may not view, and items with a word to leave out.
+      $checked = $offset === 0 && $total <= count($found);
+      // Words come with the fields they were searched in: an index that has
+      // none for them refused them above.
+      $asked = $searched !== [] || $filters !== [] || empty($keywords);
+      if (!$checked && $asked && $total > 0 && $total <= self::CHECKED) {
+        $whole = $query->getOriginalQuery();
+        $whole->range(0, self::CHECKED);
+        $found = $whole->execute()->getResultItems();
+        $checked = TRUE;
+      }
+      $rows = $this->mayBeTold($index, $found, $keywords, $searched, array_keys($filters), $leavesOut);
+      $notShown = 0;
+      if ($checked) {
+        $total = count($rows);
+        $rows = array_slice($rows, $offset, $length, TRUE);
+      }
+      else {
+        // Said, so that a short page is not taken for the last one.
+        $notShown = count($found) - count($rows);
+      }
 
       $items = [];
-      $notShown = 0;
-      foreach ($results->getResultItems() as $resultItem) {
-        // Only what the user may view: label, URL and excerpt went out for
-        // every result, unpublished ones too, on an index without the
-        // content_access processor. One that cannot be loaded is left out.
-        try {
-          $original = $resultItem->getOriginalObject()?->getValue();
-        }
-        catch (\Exception $e) {
-          $original = NULL;
-        }
-        if (!$original instanceof EntityInterface || !$original->access('view')) {
-          $notShown++;
-          continue;
-        }
+      foreach ($rows as ['item' => $resultItem, 'entity' => $original, 'score' => $score]) {
         $item = [
           'id' => $resultItem->getId(),
-          'score' => $resultItem->getScore(),
+          'score' => $score,
         ];
 
         // Try to get the original entity.
@@ -560,7 +630,9 @@ class SearchApiService {
 
         // Include excerpt if available.
         $excerpt = $resultItem->getExcerpt();
-        if ($excerpt) {
+        // The backend's excerpt is of any text field: none where one of
+        // them is not for this user.
+        if ($excerpt && $hiddenText === [] && $this->showsAll($original, $index, (array) $index->getFulltextFields())) {
           $item['excerpt'] = strip_tags($excerpt);
         }
 
@@ -578,7 +650,7 @@ class SearchApiService {
           // Counted on what the backend gave, not on what is shown: with a
           // result the user may not see, it said there was more after the
           // last page.
-          'has_more' => ($offset + count($results->getResultItems())) < $total,
+          'has_more' => $offset + ($checked ? $length : count($found)) < $total,
           'index' => $indexId,
           'keywords' => $keywords,
         ],
@@ -591,6 +663,209 @@ class SearchApiService {
         'code' => 'SEARCH_ERROR',
       ];
     }
+  }
+
+  /**
+   * The fields of an index the current user may not view.
+   *
+   * @return string[]
+   *   Their IDs in the index.
+   */
+  protected function hiddenFields(IndexInterface $index): array {
+    if (!EntityAccess::applies()) {
+      return [];
+    }
+    $hidden = [];
+    foreach ($index->getFields() as $id => $field) {
+      foreach ($this->sources($field) as [$datasourceId, $path]) {
+        if ($this->pathHidden($index, $datasourceId, $path)) {
+          $hidden[] = (string) $id;
+          break;
+        }
+      }
+    }
+    return $hidden;
+  }
+
+  /**
+   * Where an indexed field takes its value from.
+   *
+   * @return array<int, array{0: string|null, 1: string}>
+   *   Datasource ID and property path of each source: an aggregated field
+   *   has several.
+   */
+  private function sources(object $field): array {
+    $combined = $field->getConfiguration()['fields'] ?? [];
+    if ($field->getDatasourceId() !== NULL || !is_array($combined) || $combined === []) {
+      return [[$field->getDatasourceId(), $field->getPropertyPath()]];
+    }
+    return array_map(static fn($id): array => Utility::splitCombinedId((string) $id), array_values($combined));
+  }
+
+  /**
+   * Whether a field on the way of a property path is not for this user.
+   */
+  private function pathHidden(IndexInterface $index, ?string $datasourceId, string $path): bool {
+    $datasource = $datasourceId === NULL ? NULL : $index->getDatasource($datasourceId);
+    $type = $datasource?->getEntityTypeId();
+    if ($type === NULL) {
+      return FALSE;
+    }
+    $bundles = array_keys($datasource->getBundles());
+    $segments = explode(':', $path);
+    while ($segments !== []) {
+      $name = array_shift($segments);
+      $next = NULL;
+      foreach ($bundles as $bundle) {
+        $definition = $this->entityFieldManager?->getFieldDefinitions($type, (string) $bundle)[$name] ?? NULL;
+        if ($definition === NULL) {
+          continue;
+        }
+        if (!$this->entityTypeManager->getAccessControlHandler($type)->fieldAccess('view', $definition)) {
+          return TRUE;
+        }
+        $next = $definition->getSetting('target_type');
+      }
+      // On to the referenced entity's fields: "uid:entity:mail".
+      if ($next === NULL || array_shift($segments) !== 'entity') {
+        break;
+      }
+      $type = $next;
+      $bundles = array_keys($this->bundleInfo?->getBundleInfo($type) ?? []);
+    }
+    return FALSE;
+  }
+
+  /**
+   * What the user may be told of these results, in order, by item ID.
+   *
+   * Only what the user may view is shown: label, URL and excerpt went out
+   * for every result, unpublished ones too, on an index without the
+   * content_access processor. An item they may not view, or that cannot be
+   * loaded, is not told of at all: counted, it told that it has the words.
+   * Nor is an item that was found by a field hidden on it: a field can be
+   * hidden on one item and not on another.
+   *
+   * @param \Drupal\search_api\IndexInterface $index
+   *   The index.
+   * @param \Drupal\search_api\Item\ItemInterface[] $found
+   *   The results.
+   * @param string $keywords
+   *   What was searched for.
+   * @param string[] $searched
+   *   The fields that were searched.
+   * @param string[] $filtered
+   *   The fields that were filtered on.
+   * @param bool $leavesOut
+   *   Whether the keywords have words to leave out, which the results were
+   *   found without: each is then searched again.
+   *
+   * @return array<string, array{item: object, entity: \Drupal\Core\Entity\EntityInterface, score: mixed}>
+   *   The results, by item ID. Without those the user may not view: also to
+   *   count one would tell that it has the words.
+   */
+  private function mayBeTold(IndexInterface $index, array $found, string $keywords, array $searched, array $filtered, bool $leavesOut): array {
+    $rows = [];
+    $narrower = [];
+    foreach ($found as $item) {
+      $id = (string) $item->getId();
+      try {
+        $entity = $item->getOriginalObject()?->getValue();
+      }
+      catch (\Exception) {
+        $entity = NULL;
+      }
+      if (!$entity instanceof EntityInterface || !$entity->access('view') || !$this->showsAll($entity, $index, $filtered)) {
+        continue;
+      }
+      $rows[$id] = ['item' => $item, 'entity' => $entity, 'score' => $item->getScore()];
+      $shown = array_values(array_filter($searched, fn(string $field): bool => $this->showsAll($entity, $index, [$field])));
+      if ($leavesOut || count($shown) < count($searched)) {
+        $narrower[implode(' ', $shown)][] = $id;
+      }
+    }
+    // Searched again by the fields each of them shows: one query for all
+    // that show the same.
+    foreach ($narrower as $fields => $ids) {
+      $scores = $this->scoresBy($index, $keywords, array_filter(explode(' ', (string) $fields)), $ids);
+      foreach ($ids as $id) {
+        if (isset($scores[$id])) {
+          $rows[$id]['score'] = $scores[$id];
+        }
+        else {
+          unset($rows[$id]);
+        }
+      }
+    }
+    // The order came from the hidden fields too.
+    if ($narrower !== []) {
+      uasort($rows, static fn(array $a, array $b): int => $b['score'] <=> $a['score']);
+    }
+    return $rows;
+  }
+
+  /**
+   * Search keys without the words to leave out, or NULL when none is left.
+   */
+  private static function withoutExclusions(mixed $keys): mixed {
+    if (!is_array($keys)) {
+      return $keys;
+    }
+    if (!empty($keys['#negation'])) {
+      return NULL;
+    }
+    $wanted = [];
+    $words = 0;
+    foreach ($keys as $name => $key) {
+      if (is_int($name)) {
+        $key = self::withoutExclusions($key);
+        if ($key === NULL) {
+          continue;
+        }
+        $words++;
+      }
+      $wanted[$name] = $key;
+    }
+    return $words === 0 ? NULL : $wanted;
+  }
+
+  /**
+   * The scores of these items when only these fields are searched.
+   *
+   * @return array<string, float>
+   *   By item ID. Without those that are not found so, and empty when the
+   *   backend cannot say: they are then not shown.
+   */
+  private function scoresBy(IndexInterface $index, string $keywords, array $fields, array $itemIds): array {
+    if ($fields === []) {
+      return [];
+    }
+    try {
+      $query = $index->query();
+      $query->setFulltextFields(array_values($fields));
+      $query->keys($keywords);
+      $query->addCondition('search_api_id', $itemIds, 'IN');
+      $query->range(0, count($itemIds));
+      return array_map(static fn(object $item): float => (float) $item->getScore(), $query->execute()->getResultItems());
+    }
+    catch (\Exception) {
+      return [];
+    }
+  }
+
+  /**
+   * Whether this item shows the user every one of these indexed fields.
+   */
+  private function showsAll(EntityInterface $entity, IndexInterface $index, array $fieldIds): bool {
+    foreach ($fieldIds as $id) {
+      $field = $index->getField((string) $id);
+      foreach ($field === NULL ? [] : $this->sources($field) as [$datasourceId, $path]) {
+        if ($datasourceId === 'entity:' . $entity->getEntityTypeId() && !EntityAccess::showsField($entity, explode(':', $path)[0])) {
+          return FALSE;
+        }
+      }
+    }
+    return TRUE;
   }
 
   /**

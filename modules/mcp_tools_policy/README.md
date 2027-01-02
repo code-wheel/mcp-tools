@@ -133,8 +133,9 @@ SDK sees the request. How a call ended comes from the SDK's
   line that says it failed, also when Tool API refused it for its input
   or its access check. MCP Tools' own server knows the difference and
   gives the count back.
-- **Several messages in one POST.** When one of them is a refused call,
-  none of them runs, and each request in the POST gets an answer.
+- **Several messages in one POST** are refused, and none of them runs: send
+  one message per request. MCP has asked for that since its 2025-06-18
+  version, and MCP SDK 0.10 holds to it by itself.
 - **Other callers.** ECA, Drupal AI agents and code of the site call
   tools without MCP Server and are not covered.
 

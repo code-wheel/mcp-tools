@@ -54,13 +54,14 @@ class ContentTypeService {
           return $field instanceof FieldConfigInterface;
         });
 
-        // Count content of this type.
-        $contentCount = $this->entityTypeManager->getStorage('node')
+        // Count the content of this type its user may see: not how much is
+        // hidden from them.
+        $query = $this->entityTypeManager->getStorage('node')
           ->getQuery()
-          ->accessCheck(FALSE)
-          ->condition('type', $nodeType->id())
-          ->count()
-          ->execute();
+          ->accessCheck(EntityAccess::applies())
+          ->condition('type', $nodeType->id());
+        EntityAccess::onlyVisibleNodes($query);
+        $contentCount = $query->count()->execute();
 
         $types[] = [
           'id' => $nodeType->id(),

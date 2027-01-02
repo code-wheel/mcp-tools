@@ -243,6 +243,53 @@ final class ToolApiSchemaConverterTest extends UnitTestCase {
     $this->assertSame('object', $properties['meta']['type']);
   }
 
+  /**
+   * A Symfony pattern has delimiters, a JSON Schema pattern has none.
+   *
+   * Copied with them, "/^[a-z]+$/" refused every value.
+   */
+  public function testARegexConstraintLosesItsDelimiters(): void {
+    $cases = [
+      '/^[a-z]+$/' => '^[a-z]+$',
+      '/a\/b/' => 'a\/b',
+      // No flag or other delimiter means the same in JSON Schema: left out.
+      '/^abc$/i' => NULL,
+      '#^abc$#' => NULL,
+      '~abc~u' => NULL,
+      '{abc}' => NULL,
+    ];
+    $inputs = [];
+    foreach (array_keys($cases) as $n => $pattern) {
+      $inputs["p$n"] = $this->mockInputDefinition(
+        dataType: 'string',
+        required: FALSE,
+        description: NULL,
+        constraints: ['Regex' => ['pattern' => $pattern]],
+      );
+    }
+    $inputs['not'] = $this->mockInputDefinition(
+      dataType: 'string',
+      required: FALSE,
+      description: NULL,
+      constraints: ['Regex' => ['pattern' => '/[<>]/', 'match' => FALSE]],
+    );
+    $definition = new ToolDefinition([
+      'id' => 'mcp_tools:test',
+      'provider' => 'mcp_tools',
+      'label' => $this->markup('Test'),
+      'description' => $this->markup('Test tool'),
+      'operation' => ToolOperation::Read,
+      'destructive' => FALSE,
+      'input_definitions' => $inputs,
+    ]);
+
+    $properties = (new ToolApiSchemaConverter())->toolDefinitionToInputSchema($definition)['properties'];
+    foreach (array_values($cases) as $n => $expected) {
+      $this->assertSame($expected, $properties["p$n"]['pattern'] ?? NULL, (string) array_keys($cases)[$n]);
+    }
+    $this->assertArrayNotHasKey('pattern', $properties['not'], 'A value that must not match was told to match.');
+  }
+
   public function testToolDefinitionToInputSchemaEncodesEmptyPropertiesAsObject(): void {
     $converter = new ToolApiSchemaConverter();
 

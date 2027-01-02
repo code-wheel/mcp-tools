@@ -238,7 +238,8 @@ class CronService {
       'suspended' => $suspended !== NULL,
       'remaining' => $remaining,
       'duration_seconds' => $duration,
-    ];
+      // The work broke: the tool's base class leaves the audit line.
+    ] + ($allFailed ? ['code' => 'EXECUTION_FAILED'] : []);
   }
 
   /**

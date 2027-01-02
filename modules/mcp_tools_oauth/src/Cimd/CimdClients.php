@@ -117,6 +117,13 @@ class CimdClients {
   }
 
   /**
+   * Whether a client was made here from its document, taken or not.
+   */
+  public function hasRecord(string $clientId): bool {
+    return is_array($this->keyValue->get(self::COLLECTION)->get(self::key($clientId)));
+  }
+
+  /**
    * Whether the rules for such clients hold for a client ID.
    *
    * They do for an address the site takes documents from, unless a person
@@ -253,9 +260,16 @@ class CimdClients {
         $store->set($key, ['expires' => $now + self::RETRY] + $record);
         return TRUE;
       }
+      $consumer = $this->consumer($clientId);
+      if ($consumer !== NULL && !$consumer->get('status')->value) {
+        // An administrator unpublished it. Removed, it would be made anew,
+        // and published, as soon as its document is back.
+        $store->set($key, ['expires' => $now + self::RETRY] + $record);
+        return FALSE;
+      }
       // The document is gone or wrong, or no fetch worked for a day: the
       // client is no more, and Simple OAuth takes its tokens with it.
-      $this->consumer($clientId)?->delete();
+      $consumer?->delete();
       $store->delete($key);
       return FALSE;
     }
@@ -276,6 +290,8 @@ class CimdClients {
       ]);
     }
     elseif (($record['hash'] ?? '') !== $hash) {
+      // Published or not is the administrator's word, not the document's.
+      unset($values['status']);
       foreach ($values as $field => $value) {
         $consumer->set($field, $value);
       }

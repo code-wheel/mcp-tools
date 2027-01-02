@@ -236,6 +236,16 @@ class ContentService {
         'code' => 'MODERATED',
       ];
     }
+    if (array_key_exists('status', $updates)) {
+      $updates['status'] = FieldValue::yesOrNo($updates['status']);
+      if ($updates['status'] === NULL) {
+        return [
+          'success' => FALSE,
+          'error' => 'status takes true or false: true publishes, false unpublishes. Nothing was updated.',
+          'code' => 'VALIDATION_ERROR',
+        ];
+      }
+    }
     $unknown = [];
     foreach (array_keys($updates) as $fieldName) {
       if (in_array($fieldName, ['title', 'status'], TRUE)) {
@@ -848,6 +858,7 @@ class ContentService {
         $this->auditLogger->logSuccess($publish ? 'publish_content' : 'unpublish_content', 'node', (string) $nid, count($languages) > 1 ? ['language' => $langcode] : []);
       }
       catch (\Exception $e) {
+        $this->auditLogger->logFailure($publish ? 'publish_content' : 'unpublish_content', 'node', (string) $nid, ['error' => $e->getMessage()]);
         return ['success' => FALSE, 'error' => 'Failed to change publish status: ' . $e->getMessage()];
       }
     }

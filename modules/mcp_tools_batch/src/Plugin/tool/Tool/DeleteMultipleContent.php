@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_batch\Plugin\tool\Tool;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\WhereUsed;
 use Drupal\mcp_tools_batch\Service\BatchService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\tool\TypedData\OutputDefinition;
@@ -21,7 +23,7 @@ use Drupal\tool\TypedData\InputDefinition;
 #[Tool(
   id: 'mcp_batch_delete_content',
   label: new TranslatableMarkup('Batch Delete Content'),
-  description: new TranslatableMarkup('Delete multiple content items (nodes) at once. Maximum 50 items per operation.'),
+  description: new TranslatableMarkup('Delete multiple content items (nodes) at once. Maximum 50 items per operation. Each delete removes every language version of the item.'),
   operation: ToolOperation::Write,
   destructive: TRUE,
   input_definitions: [
@@ -98,21 +100,41 @@ class DeleteMultipleContent extends McpToolsToolBase implements AsksFirstInterfa
     // user may delete, and without force only the unpublished ones.
     $force = !empty($arguments['force']);
     $mine = [];
-    foreach (\Drupal::entityTypeManager()->getStorage('node')->loadMultiple($ids) as $node) {
-      if (EntityAccess::denied($node, 'delete') === NULL && ($force || !$node->isPublished())) {
+    $translated = [];
+    foreach ($this->entityTypeManager->getStorage('node')->loadMultiple($ids) as $node) {
+      if (EntityAccess::denied($node, 'delete') === NULL && ($force || !BatchService::isPublishedInAnyLanguage($node))) {
         $mine[$node->id()] = (string) $node->label();
+        if (count($node->getTranslationLanguages()) > 1) {
+          $translated[$node->id()] = (string) $node->label();
+        }
       }
     }
-    $counts = array_intersect_key(\Drupal::service('mcp_tools.where_used')->countsOf('node', array_keys($mine)), $mine);
+    $languages = '';
+    if ($translated !== []) {
+      $named = [];
+      foreach (array_slice($translated, 0, 5, TRUE) as $nid => $title) {
+        $named[] = sprintf("'%s' (node %s)", self::short($title), $nid);
+      }
+      $languages = sprintf('%d of these %d pages have more than one language version, and the delete removes every language version: %s%s.', count($translated), count($mine), implode(', ', $named), count($translated) > 5 ? ', and ' . (count($translated) - 5) . ' more' : '');
+    }
+    $counts = array_intersect_key($this->whereUsed->countsOf('node', array_keys($mine)), $mine);
     if ($counts === []) {
-      return NULL;
+      return $languages === '' ? NULL : sprintf('This deletes %d pages. %s', count($mine), $languages);
     }
     arsort($counts);
     $named = [];
     foreach (array_slice($counts, 0, 5, TRUE) as $nid => $count) {
-      $named[] = sprintf("'%s' (node %s, %d times)", mb_substr((string) preg_replace('/\s+/u', ' ', $mine[$nid]), 0, 80), $nid, $count);
+      $named[] = sprintf("'%s' (node %s, %d times)", self::short($mine[$nid]), $nid, $count);
     }
-    return sprintf('This deletes %d pages. Other content points at %d of these %d and would show nothing in their place: %s%s. Only reference fields were asked, not links in text.', count($mine), count($counts), count($mine), implode(', ', $named), count($counts) > 5 ? ', and ' . (count($counts) - 5) . ' more' : '');
+    return sprintf('This deletes %d pages. Other content points at %d of these %d and would show nothing in their place: %s%s. Only reference fields were asked, not links in text.', count($mine), count($counts), count($mine), implode(', ', $named), count($counts) > 5 ? ', and ' . (count($counts) - 5) . ' more' : '')
+      . ($languages === '' ? '' : ' ' . $languages);
+  }
+
+  /**
+   * A title on one line, cut for a question.
+   */
+  private static function short(string $title): string {
+    return mb_substr((string) preg_replace('/\s+/u', ' ', $title), 0, 80);
   }
 
   protected const MCP_CATEGORY = 'batch';
@@ -126,11 +148,23 @@ class DeleteMultipleContent extends McpToolsToolBase implements AsksFirstInterfa
   protected BatchService $batchService;
 
   /**
+   * The entity type manager.
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * Tells what uses an item, for the question before a delete.
+   */
+  protected WhereUsed $whereUsed;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->batchService = $container->get('mcp_tools_batch.batch');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->whereUsed = $container->get('mcp_tools.where_used');
     return $instance;
   }
 

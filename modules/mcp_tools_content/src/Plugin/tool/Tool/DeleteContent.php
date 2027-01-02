@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\mcp_tools_content\Plugin\tool\Tool;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mcp_tools\Service\WhereUsed;
 use Drupal\mcp_tools_content\Service\ContentService;
 use Drupal\mcp_tools_translate\Service\ContentTranslationAccess;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -106,8 +108,8 @@ class DeleteContent extends McpToolsToolBase implements AsksFirstInterface {
     if (trim((string) ($arguments['language'] ?? '')) !== '') {
       return NULL;
     }
-    $node = \Drupal::entityTypeManager()->getStorage('node')->load((int) ($arguments['nid'] ?? 0));
-    return $node instanceof ContentEntityInterface ? \Drupal::service('mcp_tools.where_used')->question($node) : NULL;
+    $node = $this->entityTypeManager->getStorage('node')->load((int) ($arguments['nid'] ?? 0));
+    return $node instanceof ContentEntityInterface ? $this->whereUsed->question($node) : NULL;
   }
 
   protected const MCP_CATEGORY = 'content';
@@ -133,6 +135,16 @@ class DeleteContent extends McpToolsToolBase implements AsksFirstInterface {
   protected ?ContentTranslationAccess $translationAccess = NULL;
 
   /**
+   * The entity type manager.
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * Tells what uses an item, for the question before a delete.
+   */
+  protected WhereUsed $whereUsed;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
@@ -141,6 +153,8 @@ class DeleteContent extends McpToolsToolBase implements AsksFirstInterface {
     if ($container->has('mcp_tools_translate.access')) {
       $instance->translationAccess = $container->get('mcp_tools_translate.access');
     }
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->whereUsed = $container->get('mcp_tools.where_used');
     return $instance;
   }
 

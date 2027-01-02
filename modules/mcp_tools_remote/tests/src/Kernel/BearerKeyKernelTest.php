@@ -82,6 +82,51 @@ final class BearerKeyKernelTest extends KernelTestBase {
   }
 
   /**
+   * A line of the IP list that is no address matches nobody.
+   *
+   * "10.0.0.0/" and "10.0.0.0/abc" counted as 0 bits, which is every IPv4
+   * address, and "/33" threw. A list with wrong lines only is not an empty
+   * list: it lets nobody in.
+   */
+  public function testAWrongLineOfTheIpListMatchesNobody(): void {
+    $this->container->get('router.builder')->rebuild();
+    $cases = [
+      '10.0.0.0/' => 404,
+      '10.0.0.0/abc' => 404,
+      '10.0.0.0/33' => 404,
+      '10.0.0.0/255.255.255.0' => 404,
+      '0' => 404,
+      '::/129' => 404,
+      '127.0.0.1' => 200,
+      '127.0.0.0/8' => 200,
+    ];
+    $got = [];
+    foreach (array_keys($cases) as $line) {
+      $line = (string) $line;
+      $got[$line] = $this->statusWithIpList([$line]);
+    }
+    $this->assertSame($cases, $got);
+    $this->assertSame(200, $this->statusWithIpList(['10.0.0.0/', '127.0.0.1']), 'A right line beside a wrong one still counts.');
+  }
+
+  /**
+   * The HTTP status of an initialize request from 127.0.0.1 under a list.
+   */
+  private function statusWithIpList(array $list): int {
+    $this->config('mcp_tools_remote.settings')->set('allowed_ips', $list)->save();
+    $request = Request::create('/_mcp_tools', 'POST', [], [], [], [], json_encode([
+      'jsonrpc' => '2.0',
+      'id' => 1,
+      'method' => 'initialize',
+      'params' => ['protocolVersion' => '2025-06-18', 'capabilities' => new \stdClass(), 'clientInfo' => ['name' => 'test', 'version' => '1']],
+    ]));
+    $request->headers->set('Content-Type', 'application/json');
+    $request->headers->set('Accept', 'application/json, text/event-stream');
+    $request->headers->set('Authorization', 'Bearer ' . $this->key);
+    return $this->container->get('http_kernel')->handle($request)->getStatusCode();
+  }
+
+  /**
    * With Simple OAuth on, the Bearer key still reaches the server.
    */
   public function testTheKeyReachesTheServerOnASiteWithSimpleOauth(): void {

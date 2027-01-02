@@ -230,6 +230,7 @@ class FieldService {
       $display->save();
     }
     catch (\Exception $e) {
+      $this->auditLogger->logFailure($view ? 'set_field_display' : 'set_field_widget', $view ? 'entity_view_display' : 'entity_form_display', "$entityType.$bundle.$mode", ['error' => $e->getMessage()]);
       return ['success' => FALSE, 'error' => 'Failed to save the display: ' . $e->getMessage()];
     }
     $this->auditLogger->logSuccess($view ? 'set_field_display' : 'set_field_widget', $view ? 'entity_view_display' : 'entity_form_display', "$entityType.$bundle.$mode", [

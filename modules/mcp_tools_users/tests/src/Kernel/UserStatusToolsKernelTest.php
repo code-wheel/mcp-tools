@@ -205,4 +205,45 @@ final class UserStatusToolsKernelTest extends KernelTestBase {
     $this->assertNotContains('helper', $account->getRoles());
   }
 
+  /**
+   * A status is yes or no: text is not taken for "yes".
+   *
+   * "blocked" and "false" activated the account, as PHP reads any text as
+   * true. "false" and 0 are no, as in the other tools; the rest is refused.
+   */
+  public function testAStatusThatIsNoYesOrNoIsRefused(): void {
+    $this->container->get('mcp_tools.access_manager')->setScopes(['read', 'write', 'admin']);
+    $users = $this->container->get('mcp_tools_users.user');
+    $uid = (int) $this->createUser()->id();
+    $users->blockUser($uid);
+    $refused = ['blocked', '', NULL, ['value' => TRUE]];
+    foreach ($refused as $given) {
+      $result = $users->updateUser($uid, ['status' => $given]);
+      $this->assertFalse($result['success'], var_export($given, TRUE) . ': ' . json_encode($result));
+      $this->assertFalse($this->isActive($uid), var_export($given, TRUE) . ' activated the account.');
+    }
+    $this->assertTrue($users->updateUser($uid, ['status' => 'true'])['success']);
+    $this->assertTrue($this->isActive($uid));
+    foreach (['false', 0] as $given) {
+      $users->activateUser($uid);
+      $result = $users->updateUser($uid, ['status' => $given]);
+      $this->assertTrue($result['success'], var_export($given, TRUE) . ': ' . json_encode($result));
+      $this->assertFalse($this->isActive($uid), var_export($given, TRUE) . ' did not block the account.');
+    }
+
+    $named = fn(string $name): array => $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => $name]);
+    $result = $users->createUser('new0', 'new0@example.com', ['status' => 'blocked']);
+    $this->assertFalse($result['success'], json_encode($result));
+    $this->assertSame([], $named('new0'));
+    $result = $users->createUser('new1', 'new1@example.com', ['status' => 'false']);
+    $this->assertTrue($result['success'], json_encode($result));
+    $made = $named('new1');
+    $this->assertFalse(reset($made)->isActive(), '"false" made an active account.');
+
+    // Through the tool, as a client calls it.
+    $result = $this->call('mcp_create_user', ['username' => 'tooled', 'email' => 'tooled@example.com', 'status' => 'blocked'], ['read', 'write', 'admin']);
+    $this->assertTrue($result['error'], $result['text']);
+    $this->assertSame([], $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'tooled']));
+  }
+
 }
